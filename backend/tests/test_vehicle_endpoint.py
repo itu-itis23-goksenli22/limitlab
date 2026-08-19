@@ -1,0 +1,141 @@
+"""/api/v1/vehicle/* endpoint testleri — Kişi 2."""
+
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services import session_store
+
+
+@pytest.fixture(autouse=True)
+def _clean_sessions():
+    session_store.clear()
+    yield
+    session_store.clear()
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(app)
+
+
+def _upload(client: TestClient, filename: str = "bmw_3series.jpg", content_type: str = "image/jpeg", data: bytes = b"fake-image-bytes"):
+    return client.post(
+        "/api/v1/vehicle/analyze",
+        files={"image": (filename, io.BytesIO(data), content_type)},
+    )
+
+
+def test_analyze_returns_bmw_for_demo_photo(client: TestClient):
+    """İlk task hedefi: fotoğraf seçilince 'BMW 3 Series olarak tahmin edildi'."""
+    body = _upload(client).json()
+
+    assert body["analysis"]["brand"] == "BMW"
+    assert body["analysis"]["model"] == "3 Series"
+    assert "BMW 3 Series olarak tahmin edildi" in body["message"]
+    assert body["needsClarification"] is False
+    assert body["sessionId"]
+
+
+def test_analyze_includes_new_and_used_price_ranges(client: TestClient):
+    price = _upload(client).json()["price"]
+
+    assert price["newMin"] < price["newMax"]
+    assert price["usedMin"] < price["usedMax"]
+    assert price["currency"] == "TRY"
+    assert price["source"] == "mock"
+
+
+def test_analyze_asks_a_question_when_unsure(client: TestClient):
+    body = _upload(client, filename="blurry_car.jpg").json()
+
+    assert body["analysis"]["confidence"] == "low"
+    assert body["needsClarification"] is True
+    assert body["clarificationField"] == "brand"
+    assert body["clarificationQuestion"]
+
+
+def test_analyze_rejects_non_image(client: TestClient):
+    resp = client.post(
+        "/api/v1/vehicle/analyze",
+        files={"image": ("notes.txt", io.BytesIO(b"merhaba"), "text/plain")},
+    )
+    assert resp.status_code == 415
+
+
+def test_analyze_rejects_empty_file(client: TestClient):
+    assert _upload(client, data=b"").status_code == 400
+
+
+def test_analyze_rejects_oversized_file(client: TestClient):
+    big = b"x" * (11 * 1024 * 1024)
+    assert _upload(client, data=big).status_code == 413
+
+
+def test_clarify_brand_updates_analysis_and_price(client: TestClient):
+    session_id = _upload(client, filename="blurry_car.jpg").json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": session_id, "field": "brand", "value": "Renault"},
+    ).json()
+
+    assert body["analysis"]["brand"] == "Renault"
+    assert body["needsClarification"] is True
+    assert body["clarificationField"] == "model"
+
+
+def test_clarify_model_completes_the_prediction(client: TestClient):
+    session_id = _upload(client, filename="bmw_logo_closeup.jpg").json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": session_id, "field": "model", "value": "3 Series"},
+    ).json()
+
+    assert body["analysis"]["confidence"] == "high"
+    assert body["needsClarification"] is False
+    assert body["price"]["newMin"] == 3_450_000
+
+
+def test_clarify_condition_returns_matching_range(client: TestClient):
+    session_id = _upload(client).json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": session_id, "field": "condition", "value": "used"},
+    ).json()
+
+    assert "2. el" in body["message"]
+
+
+def test_clarify_unknown_session_returns_404(client: TestClient):
+    resp = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": "yok-boyle-bir-oturum", "field": "brand", "value": "BMW"},
+    )
+    assert resp.status_code == 404
+
+
+def test_end_to_end_photo_to_installment(client: TestClient):
+    """Uçtan uca: fotoğraf -> fiyat -> 2. el seçimi -> taksit."""
+    analyze = _upload(client).json()
+    session_id = analyze["sessionId"]
+
+    client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": session_id, "field": "condition", "value": "used"},
+    )
+
+    price = analyze["price"]
+    arac_fiyati = (price["usedMin"] + price["usedMax"]) / 2
+
+    loan = client.post(
+        "/api/v1/loan/simulate",
+        json={"vehiclePrice": arac_fiyati, "downPayment": 500_000, "termMonths": 36},
+    ).json()
+
+    assert loan["loanAmount"] == pytest.approx(arac_fiyati - 500_000)
+    assert loan["monthlyPayment"] > 0

@@ -1,0 +1,74 @@
+"""Asistanın kullanıcıya gösterdiği Türkçe metinler.
+
+Router'ı ince tutmak ve Kişi 3'ün "teklif sunum dili" çalışmasına tek bir yer
+bırakmak için ayrıldı. Sorumlu bankacılık tonu burada korunur: kesin konuşma yok,
+fiyatlar aralık olarak, borçlanmaya yönlendirme yok.
+"""
+
+from __future__ import annotations
+
+from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
+
+CONDITION_QUESTION = "Sıfır mı, ikinci el mi düşünüyorsun?"
+
+
+def format_try(amount: float | None) -> str:
+    if amount is None:
+        return "-"
+    return f"{amount:,.0f} TL".replace(",", ".")
+
+
+def format_range(low: float | None, high: float | None) -> str:
+    if low is None or high is None:
+        return "-"
+    return f"{format_try(low)} – {format_try(high)}"
+
+
+def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) -> str:
+    """Fotoğraf analizinden sonra gösterilecek ilk mesaj."""
+    if analysis.brand and analysis.model:
+        baslik = f"{analysis.brand} {analysis.model} olarak tahmin edildi."
+    elif analysis.brand:
+        baslik = f"{analysis.brand} marka bir araç olarak tahmin edildi."
+    else:
+        baslik = "Fotoğraftaki aracı net olarak tanıyamadım."
+
+    if analysis.confidence.value == "medium":
+        baslik += " Emin olmak için bir sorum var."
+    elif analysis.confidence.value == "low":
+        baslik += " Bu tahminden emin değilim."
+
+    if price is None:
+        return baslik
+
+    satirlar = [
+        baslik,
+        f"Sıfır fiyat aralığı: {format_range(price.newMin, price.newMax)}",
+        f"2. el fiyat aralığı: {format_range(price.usedMin, price.usedMax)}",
+        "Bunlar tahmini aralıklardır.",
+    ]
+    return "\n".join(satirlar)
+
+
+def build_condition_message(
+    analysis: VehicleAnalysis, price: PriceRange, condition: VehicleCondition
+) -> str:
+    """Kullanıcı sıfır/2. el seçtikten sonraki mesaj."""
+    if condition is VehicleCondition.NEW:
+        aralik = format_range(price.newMin, price.newMax)
+        etiket = "Sıfır"
+    else:
+        aralik = format_range(price.usedMin, price.usedMax)
+        etiket = "2. el"
+
+    arac = " ".join(filter(None, [analysis.brand, analysis.model])) or "Bu araç"
+    return (
+        f"{etiket} {arac} için tahmini aralık: {aralik}.\n"
+        "Peşinat ve vadeyi seçersen taksitini hesaplayabilirim."
+    )
+
+
+def build_brand_updated_message(analysis: VehicleAnalysis) -> str:
+    if analysis.model:
+        return f"Teşekkürler — {analysis.brand} {analysis.model} olarak güncelledim."
+    return f"Teşekkürler — {analysis.brand} olarak güncelledim."
