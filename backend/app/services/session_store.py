@@ -1,18 +1,21 @@
 """Basit in-memory oturum deposu.
 
-Prototip için yeterli: sessionId ile son analiz ve fiyat aralığı saklanır, böylece
-kullanıcı clarification sorusuna yanıt verdiğinde fotoğrafı yeniden yüklemesi gerekmez.
+Prototip için yeterli: sessionId ile son analiz, fiyat ve karar saklanır; böylece
+kullanıcı bir soruya yanıt verdiğinde fotoğrafı yeniden yüklemesi gerekmez.
 
 Not: process yeniden başlarsa oturumlar kaybolur. Kalıcılık gerekirse Redis'e taşınır;
-arayüz (get/save) aynı kalacak şekilde tasarlandı.
+arayüz (save/get) aynı kalacak şekilde tasarlandı.
 """
 
 from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from typing import TypeVar
 
+from app.models.product import ProductAnalysis
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
+from app.services.decision_service import AffordabilityDecision
 
 
 @dataclass
@@ -24,20 +27,52 @@ class VehicleSession:
     history: list[str] = field(default_factory=list)
 
 
-_SESSIONS: dict[str, VehicleSession] = {}
+@dataclass
+class ProductSession:
+    session_id: str
+    analysis: ProductAnalysis
+    confirmed_price: float | None = None
+    decision: AffordabilityDecision | None = None
+    offer_outcome: str | None = None
+    """'accept' / 'reject' / None (yanıtsız bırakıldı)."""
+    history: list[str] = field(default_factory=list)
+
+
+Session = VehicleSession | ProductSession
+T = TypeVar("T", VehicleSession, ProductSession)
+
+_SESSIONS: dict[str, Session] = {}
 
 
 def new_session_id() -> str:
     return uuid.uuid4().hex
 
 
-def save(session: VehicleSession) -> VehicleSession:
+def save(session: T) -> T:
     _SESSIONS[session.session_id] = session
     return session
 
 
-def get(session_id: str) -> VehicleSession | None:
+def get(session_id: str) -> Session | None:
     return _SESSIONS.get(session_id)
+
+
+def get_typed(session_id: str, kind: type[T]) -> T | None:
+    """Oturumu yalnızca beklenen türdeyse döner (araç oturumu ürün akışına sızmasın)."""
+    session = _SESSIONS.get(session_id)
+    return session if isinstance(session, kind) else None
+
+
+def pending_offers() -> list[ProductSession]:
+    """Teklif sunulmuş ama yanıtsız bırakılmış oturumlar.
+
+    Yarım kalan sohbet bildirimi (mock push) bu listeyi kullanacak.
+    """
+    return [
+        s
+        for s in _SESSIONS.values()
+        if isinstance(s, ProductSession) and s.decision is not None and s.offer_outcome is None
+    ]
 
 
 def clear() -> None:

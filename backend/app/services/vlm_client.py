@@ -17,13 +17,16 @@ from pathlib import Path
 from typing import Protocol
 
 from app.config import Settings
+from app.models.product import ProductAnalysis, ProductClarificationField
 from app.models.vehicle import ClarificationField, Confidence, VehicleAnalysis
 
 logger = logging.getLogger(__name__)
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[3] / "contracts"
 TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "vehicle_cases.json"
+PRODUCT_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "product_cases.json"
 PROMPT_PATH = CONTRACTS_DIR / "prompts" / "vehicle_analysis_v1.md"
+PRODUCT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "product_analysis_v1.md"
 
 #: Model hiç parse edilemeyen bir şey döndürürse kullanılacak güvenli çıktı.
 #: Uydurmak yerine kullanıcıya sormak tercih edilir.
@@ -36,11 +39,44 @@ FALLBACK_ANALYSIS = VehicleAnalysis(
     clarificationQuestion="Fotoğraftan aracı net seçemedim, markasını yazar mısın?",
 )
 
+#: Ürün tarafının güvenli fallback'i — fiyat da uydurulmaz.
+FALLBACK_PRODUCT_ANALYSIS = ProductAnalysis(
+    confidence=Confidence.LOW,
+    needsClarification=True,
+    clarificationField=ProductClarificationField.BRAND,
+    clarificationQuestion="Fotoğraftan ürünü net seçemedim, ne almak istediğini yazar mısın?",
+)
+
 
 class VLMClient(Protocol):
     """Orchestrator'ın gördüğü arayüz."""
 
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis: ...
+
+    def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis: ...
+
+
+def _extract_json(raw: str) -> dict:
+    """Modelin ham metninden JSON nesnesini çıkarır.
+
+    Model JSON'u markdown bloğuna sarar veya önüne cümle koyarsa ilk '{' ile son '}'
+    arası kesilir.
+    """
+    start, end = raw.index("{"), raw.rindex("}") + 1
+    return json.loads(raw[start:end])
+
+
+def parse_product_output(raw: str) -> ProductAnalysis:
+    """Ürün analizinde modelin ham metnini ProductAnalysis'e çevirir.
+
+    Parse veya şema doğrulaması başarısızsa marka/fiyat uydurulmaz; kullanıcıya
+    soru soran güvenli fallback döner.
+    """
+    try:
+        return ProductAnalysis.model_validate(_extract_json(raw))
+    except (ValueError, TypeError) as exc:
+        logger.warning("VLM ürün çıktısı parse edilemedi (%s); fallback.", exc)
+        return FALLBACK_PRODUCT_ANALYSIS
 
 
 def parse_vlm_output(raw: str) -> VehicleAnalysis:
@@ -51,8 +87,7 @@ def parse_vlm_output(raw: str) -> VehicleAnalysis:
     asla uydurulmuş bir marka/model dönmez.
     """
     try:
-        start, end = raw.index("{"), raw.rindex("}") + 1
-        return VehicleAnalysis.model_validate(json.loads(raw[start:end]))
+        return VehicleAnalysis.model_validate(_extract_json(raw))
     except (ValueError, TypeError) as exc:
         logger.warning("VLM çıktısı parse edilemedi (%s); fallback kullanılıyor.", exc)
         return FALLBACK_ANALYSIS
@@ -67,16 +102,21 @@ class MockVLMClient:
     """
 
     DEFAULT_CASE_ID = "clear_bmw_sedan"
+    DEFAULT_PRODUCT_CASE_ID = "clear_nike_sneaker"
 
-    def __init__(self, cases_path: Path = TEST_CASES_PATH) -> None:
-        self._cases = self._load_cases(cases_path)
+    def __init__(
+        self,
+        cases_path: Path = TEST_CASES_PATH,
+        product_cases_path: Path = PRODUCT_TEST_CASES_PATH,
+    ) -> None:
+        self._cases = self._load_cases(cases_path, VehicleAnalysis)
+        self._product_cases = self._load_cases(product_cases_path, ProductAnalysis)
 
     @staticmethod
-    def _load_cases(path: Path) -> dict[str, VehicleAnalysis]:
+    def _load_cases(path: Path, model: type) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
         return {
-            case["id"]: VehicleAnalysis.model_validate(case["expected"])
-            for case in data["cases"]
+            case["id"]: model.model_validate(case["expected"]) for case in data["cases"]
         }
 
     def _match_case_id(self, filename: str) -> str:
@@ -101,10 +141,32 @@ class MockVLMClient:
                 return case_id
         return self.DEFAULT_CASE_ID
 
+    def _match_product_case_id(self, filename: str) -> str:
+        name = filename.lower()
+        keywords: list[tuple[tuple[str, ...], str]] = [
+            (("nologo", "generic", "jenerik"), "no_brand_visible"),
+            (("logo",), "brand_clear_model_unclear"),
+            (("blurry", "bulanik"), "blurry_product"),
+            (("bag", "canta", "çanta"), "price_unknown"),
+            (("watch", "saat", "luxury"), "expensive_watch"),
+            (("landscape", "manzara", "notproduct"), "not_a_product"),
+            (("adidas", "samba"), "clear_adidas_sneaker"),
+            (("nike", "sneaker", "ayakkabi", "shoe"), "clear_nike_sneaker"),
+        ]
+        for tokens, case_id in keywords:
+            if any(token in name for token in tokens):
+                return case_id
+        return self.DEFAULT_PRODUCT_CASE_ID
+
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:
         case_id = self._match_case_id(filename)
-        logger.info("MockVLM: '%s' -> senaryo '%s'", filename, case_id)
+        logger.info("MockVLM araç: '%s' -> senaryo '%s'", filename, case_id)
         return self._cases[case_id].model_copy(deep=True)
+
+    def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
+        case_id = self._match_product_case_id(filename)
+        logger.info("MockVLM ürün: '%s' -> senaryo '%s'", filename, case_id)
+        return self._product_cases[case_id].model_copy(deep=True)
 
 
 class RealVLMClient:
@@ -119,17 +181,23 @@ class RealVLMClient:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self._system_prompt = self._load_system_prompt()
+        self.vehicle_prompt = self._load_system_prompt(PROMPT_PATH)
+        self.product_prompt = self._load_system_prompt(PRODUCT_PROMPT_PATH)
 
     @staticmethod
-    def _load_system_prompt() -> str:
-        text = PROMPT_PATH.read_text(encoding="utf-8")
-        blocks = text.split("```text")
+    def _load_system_prompt(path: Path) -> str:
+        """Prompt dokümanındaki ilk ```text bloğunu okur — prompt tek yerde yaşasın."""
+        blocks = path.read_text(encoding="utf-8").split("```text")
         if len(blocks) < 2:
-            raise RuntimeError("Prompt dokümanında 'text' kod bloğu bulunamadı.")
+            raise RuntimeError(f"{path.name} içinde 'text' kod bloğu bulunamadı.")
         return blocks[1].split("```")[0].strip()
 
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:
+        raise NotImplementedError(
+            "Gerçek VLM endpointi henüz bağlanmadı. USE_MOCK_VLM=true ile çalışın."
+        )
+
+    def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
         raise NotImplementedError(
             "Gerçek VLM endpointi henüz bağlanmadı. USE_MOCK_VLM=true ile çalışın."
         )

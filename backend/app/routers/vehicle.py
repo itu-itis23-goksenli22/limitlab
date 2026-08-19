@@ -16,30 +16,12 @@ from app.models.vehicle import (
 )
 from app.services import conversation, price_service, session_store
 from app.services.session_store import VehicleSession
+from app.services.upload import read_image
 from app.services.vlm_client import build_vlm_client
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/vehicle", tags=["vehicle"])
-
-_ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
-
-
-def _read_image(file: UploadFile, settings: Settings) -> bytes:
-    if file.content_type not in _ALLOWED_IMAGE_TYPES:
-        raise HTTPException(
-            415,
-            f"Desteklenmeyen dosya tipi: {file.content_type}. "
-            "JPEG, PNG veya WEBP yükleyin.",
-        )
-    data = file.file.read()
-    if not data:
-        raise HTTPException(400, "Boş dosya yüklendi.")
-    limit = settings.max_upload_mb * 1024 * 1024
-    if len(data) > limit:
-        raise HTTPException(413, f"Fotoğraf {settings.max_upload_mb} MB'tan büyük olamaz.")
-    return data
-
 
 def _next_step(
     session: VehicleSession,
@@ -81,7 +63,7 @@ def analyze(
 
     Gerçek VLM bağlanana kadar MockVLMClient kullanılır (bkz. USE_MOCK_VLM).
     """
-    data = _read_image(image, settings)
+    data = read_image(image, settings)
     client = build_vlm_client(settings)
 
     analysis = client.analyze_vehicle(data, image.filename or "")
@@ -116,7 +98,7 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
     brand/model yanıtı geldiğinde tahmin kesinleşir ve fiyat aralığı yeniden hesaplanır;
     condition yanıtı sıfır/2. el seçimini kaydeder.
     """
-    session = session_store.get(payload.sessionId)
+    session = session_store.get_typed(payload.sessionId, VehicleSession)
     if session is None:
         raise HTTPException(404, "Oturum bulunamadı, fotoğrafı tekrar yükler misin?")
 

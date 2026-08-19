@@ -7,7 +7,9 @@ fiyatlar aralık olarak, borçlanmaya yönlendirme yok.
 
 from __future__ import annotations
 
+from app.models.product import ProductAnalysis
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
+from app.services.decision_service import AffordabilityDecision, OfferType
 
 CONDITION_QUESTION = "Sıfır mı, ikinci el mi düşünüyorsun?"
 
@@ -72,3 +74,78 @@ def build_brand_updated_message(analysis: VehicleAnalysis) -> str:
     if analysis.model:
         return f"Teşekkürler — {analysis.brand} {analysis.model} olarak güncelledim."
     return f"Teşekkürler — {analysis.brand} olarak güncelledim."
+
+
+# --- Senaryo A: ürün ---------------------------------------------------
+
+
+def build_product_message(analysis: ProductAnalysis) -> str:
+    """Ürün fotoğrafı analizinden sonraki ilk mesaj."""
+    if analysis.brand and analysis.productName:
+        baslik = f"{analysis.brand} {analysis.productName} olarak tanıdım."
+    elif analysis.brand:
+        baslik = f"{analysis.brand} marka bir ürün olarak tanıdım."
+    else:
+        baslik = "Fotoğraftaki ürünü net olarak tanıyamadım."
+
+    satirlar = [baslik]
+
+    if analysis.attributes:
+        satirlar.append("Gördüklerim: " + ", ".join(analysis.attributes) + ".")
+
+    if analysis.estimatedPriceMin is not None and analysis.estimatedPriceMax is not None:
+        satirlar.append(
+            "Tahmini fiyat aralığı: "
+            f"{format_range(analysis.estimatedPriceMin, analysis.estimatedPriceMax)}."
+        )
+
+    return "\n".join(satirlar)
+
+
+def build_price_question(analysis: ProductAnalysis) -> str:
+    """Fiyat her koşulda kullanıcıya doğrulatılır — halüsinasyon yönetimi."""
+    orta = analysis.price_midpoint
+    if orta is None:
+        return "Bu ürünün fiyatını biliyor musun? Etiket fiyatını yazabilirsin."
+    return f"{analysis.display_name} yaklaşık {format_try(orta)}, doğru mu?"
+
+
+def build_decision_message(
+    analysis: ProductAnalysis, decision: AffordabilityDecision
+) -> str:
+    """Alabilirlik değerlendirmesinin sohbet metni."""
+    satirlar = [decision.headline, ""]
+    satirlar += [f"• {gerekce}" for gerekce in decision.reasons]
+    return "\n".join(satirlar)
+
+
+_OFFER_ACCEPT_MESSAGES = {
+    OfferType.READY_LIMIT: (
+        "Harika — hazır limitini bu alışveriş için kullanıma hazırladım. "
+        "Onay adımını mobil uygulamadan tamamlayabilirsin."
+    ),
+    OfferType.LIMIT_INCREASE: (
+        "Limit artırım talebini aldım. Onaylandığında sana bildirim göndereceğim."
+    ),
+    OfferType.INSTALLMENT: (
+        "Taksitli ödeme tercihini kaydettim. Kasada kartını kullanman yeterli."
+    ),
+    OfferType.SAVINGS_PLAN: (
+        "Birikim planını kurdum. Her ay otomatik aktarım yapacağım, dilediğinde durdurabilirsin."
+    ),
+}
+
+
+def build_offer_accepted_message(offer_type: str) -> str:
+    try:
+        return _OFFER_ACCEPT_MESSAGES[OfferType(offer_type)]
+    except ValueError:
+        return "Tercihini kaydettim."
+
+
+def build_offer_rejected_message() -> str:
+    """Reddedilen teklifte ısrar yok — sorumlu bankacılık."""
+    return (
+        "Anlaşıldı, bu teklifi kapatıyorum. Fikrin değişirse ya da başka bir ürüne "
+        "bakmak istersen buradayım."
+    )

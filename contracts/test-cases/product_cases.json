@@ -1,0 +1,143 @@
+{
+  "version": "v1",
+  "schema": "../product-analysis.schema.json",
+  "description": "Senaryo A ürün analizi test seti. MockVLMClient bu dosyayı okur; gerçek VLM bağlandığında model değerlendirme tablosunun girdisi olur.",
+  "cases": [
+    {
+      "id": "clear_nike_sneaker",
+      "title": "Net Nike Air Force 1 — demo hedefi",
+      "input": { "imageHint": "nike_air_force.jpg", "description": "Mağaza rafında beyaz spor ayakkabı, swoosh ve model net" },
+      "expected": {
+        "category": "sneaker",
+        "brand": "Nike",
+        "productName": "Air Force 1",
+        "attributes": ["beyaz", "deri", "bilek altı"],
+        "estimatedPriceMin": 4000,
+        "estimatedPriceMax": 5200,
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationField": null,
+        "clarificationQuestion": null
+      }
+    },
+    {
+      "id": "clear_adidas_sneaker",
+      "title": "Net Adidas Samba — ikinci pozitif örnek",
+      "input": { "imageHint": "adidas_samba.jpg", "description": "Siyah-beyaz klasik spor ayakkabı, üç şerit net" },
+      "expected": {
+        "category": "sneaker",
+        "brand": "Adidas",
+        "productName": "Samba",
+        "attributes": ["siyah", "süet detay", "düz taban"],
+        "estimatedPriceMin": 3500,
+        "estimatedPriceMax": 4600,
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationField": null,
+        "clarificationQuestion": null
+      }
+    },
+    {
+      "id": "brand_clear_model_unclear",
+      "title": "Marka net, model belirsiz",
+      "input": { "imageHint": "nike_logo_closeup.jpg", "description": "Swoosh net ama ayakkabının tamamı kadrajda değil" },
+      "expected": {
+        "category": "sneaker",
+        "brand": "Nike",
+        "productName": null,
+        "attributes": ["siyah", "tekstil"],
+        "estimatedPriceMin": 3000,
+        "estimatedPriceMax": 6000,
+        "confidence": "medium",
+        "needsClarification": true,
+        "clarificationField": "productName",
+        "clarificationQuestion": "Nike olduğundan eminim — hangi model olduğunu biliyor musun?"
+      }
+    },
+    {
+      "id": "no_brand_visible",
+      "title": "Logo görünmüyor — marka sorulmalı",
+      "input": { "imageHint": "generic_shoe_nologo.jpg", "description": "Jenerik görünümlü ayakkabı, marka işareti yok" },
+      "expected": {
+        "category": "sneaker",
+        "brand": null,
+        "productName": null,
+        "attributes": ["lacivert", "tekstil"],
+        "estimatedPriceMin": 1200,
+        "estimatedPriceMax": 3000,
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Logoyu net seçemedim, ürünün markasını yazar mısın?"
+      }
+    },
+    {
+      "id": "price_unknown",
+      "title": "Fiyat fikri yok — kullanıcıya sorulur",
+      "input": { "imageHint": "leather_bag_price_unknown.jpg", "description": "Deri görünümlü çanta, marka belirsiz, segment kestirilemiyor" },
+      "expected": {
+        "category": "bag",
+        "brand": null,
+        "productName": null,
+        "attributes": ["kahverengi", "deri görünümlü"],
+        "estimatedPriceMin": null,
+        "estimatedPriceMax": null,
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "price",
+        "clarificationQuestion": "Bu ürünün fiyatını biliyor musun?"
+      }
+    },
+    {
+      "id": "blurry_product",
+      "title": "Bulanık fotoğraf",
+      "input": { "imageHint": "blurry_product.jpg", "description": "Hareket halinde çekilmiş, detaylar seçilmiyor" },
+      "expected": {
+        "category": "unknown",
+        "brand": null,
+        "productName": null,
+        "attributes": [],
+        "estimatedPriceMin": null,
+        "estimatedPriceMax": null,
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Fotoğraf biraz bulanık çıkmış, ne almak istediğini yazar mısın?"
+      }
+    },
+    {
+      "id": "expensive_watch",
+      "title": "Yüksek tutarlı ürün — alabilirlik sınırını zorlar",
+      "input": { "imageHint": "luxury_watch.jpg", "description": "Vitrin içinde çelik kasa lüks saat" },
+      "expected": {
+        "category": "watch",
+        "brand": "Omega",
+        "productName": "Seamaster",
+        "attributes": ["çelik kasa", "mavi kadran"],
+        "estimatedPriceMin": 280000,
+        "estimatedPriceMax": 420000,
+        "confidence": "medium",
+        "needsClarification": true,
+        "clarificationField": "price",
+        "clarificationQuestion": "Bu saatin fiyatı geniş bir aralıkta değişiyor — mağazada gördüğün fiyat neydi?"
+      }
+    },
+    {
+      "id": "not_a_product",
+      "title": "Fotoğrafta ürün yok — uydurma yasak",
+      "input": { "imageHint": "landscape.jpg", "description": "Manzara fotoğrafı" },
+      "expected": {
+        "category": "unknown",
+        "brand": null,
+        "productName": null,
+        "attributes": [],
+        "estimatedPriceMin": null,
+        "estimatedPriceMax": null,
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Fotoğrafta bir ürün göremedim, ne almak istediğini yazar mısın?"
+      }
+    }
+  ]
+}

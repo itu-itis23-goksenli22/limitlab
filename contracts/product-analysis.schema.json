@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://limitini-konustur.local/contracts/product-analysis.schema.json",
+  "title": "ProductAnalysis",
+  "description": "Senaryo A — perakende ürün fotoğrafı analizinde VLM'in döndürmesi gereken TEK çıktı. Serbest metin yok.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "brand",
+    "productName",
+    "attributes",
+    "estimatedPriceMin",
+    "estimatedPriceMax",
+    "confidence",
+    "needsClarification",
+    "clarificationField",
+    "clarificationQuestion"
+  ],
+  "properties": {
+    "category": {
+      "type": "string",
+      "description": "Ürün kategorisi. Emin değilsen 'unknown'.",
+      "enum": [
+        "sneaker",
+        "boot",
+        "formal_shoe",
+        "bag",
+        "watch",
+        "clothing",
+        "electronics",
+        "unknown"
+      ]
+    },
+    "brand": {
+      "type": ["string", "null"],
+      "description": "Ürünün markası. Logo okunamıyorsa null.",
+      "examples": ["Nike", "Adidas", null]
+    },
+    "productName": {
+      "type": ["string", "null"],
+      "description": "Model/ürün adı, ör. 'Air Force 1'. Belirsizse null."
+    },
+    "attributes": {
+      "type": "array",
+      "description": "Fiyatı etkileyen gözlemlenebilir özellikler (renk, malzeme, tip).",
+      "items": { "type": "string" },
+      "maxItems": 6
+    },
+    "estimatedPriceMin": {
+      "type": ["number", "null"],
+      "description": "Tahmini fiyat aralığının alt sınırı (TL). Tahmin edilemiyorsa null.",
+      "minimum": 0
+    },
+    "estimatedPriceMax": {
+      "type": ["number", "null"],
+      "description": "Tahmini fiyat aralığının üst sınırı (TL). Tahmin edilemiyorsa null.",
+      "minimum": 0
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["high", "medium", "low"]
+    },
+    "needsClarification": {
+      "type": "boolean",
+      "description": "true ise asistan kullanıcıya soru sormalı, kesin konuşmamalı."
+    },
+    "clarificationField": {
+      "type": ["string", "null"],
+      "description": "Netleştirilmesi gereken bilgi. needsClarification=false ise null.",
+      "enum": ["brand", "productName", "price", null]
+    },
+    "clarificationQuestion": {
+      "type": ["string", "null"],
+      "description": "Kullanıcıya sorulacak Türkçe soru cümlesi."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "needsClarification": { "const": true } } },
+      "then": {
+        "properties": {
+          "clarificationField": { "type": "string" },
+          "clarificationQuestion": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "needsClarification": { "const": false } } },
+      "then": {
+        "properties": {
+          "clarificationField": { "type": "null" },
+          "clarificationQuestion": { "type": "null" }
+        }
+      }
+    }
+  ]
+}
