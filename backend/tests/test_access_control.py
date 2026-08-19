@@ -52,3 +52,12 @@ def test_protection_is_off_by_default():
 
     assert app.dependency_overrides == {}
     assert TestClient(app).get("/api/v1/user/profile").status_code == 200
+
+
+def test_token_with_trailing_newline_is_accepted():
+    """`echo` ile eklenen ortam değişkeni sonuna \\n koyar; anahtar bu yüzden
+    sessizce reddedilmemeli."""
+    from app.config import Settings
+
+    assert Settings(app_access_token="abc123\n").app_access_token == "abc123"
+    assert Settings(gemini_api_key=" key ").gemini_api_key == "key"

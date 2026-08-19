@@ -7,6 +7,8 @@ sabit yazılmaz. Ortam değişkeniyle ezilebilir (bkz. .env.example).
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import field_validator
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -70,6 +72,19 @@ class Settings(BaseSettings):
     # --- Upload / API ----------------------------------------------------
     max_upload_mb: int = 10
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    @field_validator(
+        "app_access_token", "gemini_api_key", "vlm_api_key", "redis_url", "vlm_base_url",
+        mode="before",
+    )
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        """Ortam değişkenlerine sızan boşluk/satır sonunu temizler.
+
+        `echo "$TOKEN" | vercel env add` gibi komutlar değere \n ekler; sabit
+        süreli karşılaştırma bunu yakalamaz ve anahtar sessizce reddedilir.
+        """
+        return v.strip() if isinstance(v, str) else v
 
     @property
     def uses_real_model(self) -> bool:
