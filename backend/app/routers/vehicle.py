@@ -17,7 +17,7 @@ from app.models.vehicle import (
 from app.services import conversation, price_service, session_store
 from app.services.session_store import VehicleSession
 from app.services.upload import read_image
-from app.services.vlm_client import build_vlm_client
+from app.services.vlm_client import VLMError, build_vlm_client
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +64,11 @@ def analyze(
     Gerçek VLM bağlanana kadar MockVLMClient kullanılır (bkz. USE_MOCK_VLM).
     """
     data = read_image(image, settings)
-    client = build_vlm_client(settings)
-
-    analysis = client.analyze_vehicle(data, image.filename or "")
+    try:
+        analysis = build_vlm_client(settings).analyze_vehicle(data, image.filename or "")
+    except VLMError as exc:
+        logger.error("VLM çağrısı başarısız: %s", exc)
+        raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
     price = price_service.get_price_range(
         analysis.brand, analysis.model, analysis.vehicleCategory
     )

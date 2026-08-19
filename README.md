@@ -114,15 +114,22 @@ curl -s -X POST localhost:8000/api/v1/loan/simulate -H 'Content-Type: applicatio
 
 ## Gerçek VLM'e geçiş
 
-Mentörlerden on-prem endpoint (vLLM · GPT-OSS 120B · Qwen-VL) geldiğinde:
+Entegrasyon hazır; yalnızca yapılandırma değişikliği gerekiyor:
 
-1. `backend/.env` içinde `USE_MOCK_VLM=false` ve `VLM_BASE_URL=...` ayarlayın.
-2. `backend/app/services/vlm_client.py` içindeki `RealVLMClient.analyze_vehicle` metodunu doldurun.
-   Sistem prompt'u `contracts/prompts/vehicle_analysis_v1.md` dosyasından otomatik okunur.
-3. Modelin ham yanıtını **asla doğrudan kullanmayın** — `parse_vlm_output()` ile çözün; bozuk çıktıda
-   marka uydurmak yerine kullanıcıya soru soran güvenli bir fallback döner.
+```bash
+USE_MOCK_VLM=false
+VLM_BASE_URL=https://vllm.banka.local:8000
+VLM_MODEL=<served-model-name>
+VLM_API_KEY=<varsa>
+```
 
-Kontrat aynı kaldığı için frontend, kredi servisi ve testlerde **hiçbir değişiklik gerekmez.**
+`RealVLMClient` vLLM'in OpenAI uyumlu `/v1/chat/completions` ucunu kullanır: görseli 1024 px'e
+küçültüp JPEG data-URI olarak gönderir, sistem prompt'unu `contracts/prompts/*.md` dosyasından
+okur, şemayı `guided_json` ile iletir. Ağ/timeout hatası **502** döner; bozuk model çıktısında
+marka veya fiyat uydurulmaz, kullanıcıya soru soran fallback devreye girer.
+
+Kontrat aynı kaldığı için frontend, karar motoru ve kredi servisinde **hiçbir değişiklik gerekmez.**
+Ayrıntı ve mentörlerden istenecekler: **[docs/vlm-entegrasyon.md](docs/vlm-entegrasyon.md)**
 
 ## Testler
 
@@ -182,7 +189,8 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 
 - [x] Senaryo A (ürün) uçtan uca
 - [x] Karar motoru: gelir-gider ve mevcut limite göre alabilirlik
-- [ ] Gerçek VLM endpointinin bağlanması (`RealVLMClient`)
+- [x] `RealVLMClient` yazıldı ve test edildi — endpoint bekleniyor
+- [ ] Sohbet/clarification için GPT-OSS 120B (şu an kural tabanlı Türkçe metinler)
 - [ ] Senaryo B (Restoran): fotoğraftan mekân/semt tahmini, kişi başı ortalama hesap
 - [ ] Yarım kalan sohbet bildirimi — altyapı hazır (`session_store.pending_offers()`),
       mock push ve zamanlayıcı eksik

@@ -13,8 +13,8 @@ Sen bir bankacılık asistanının görsel analiz modülüsün. Sana bir araç f
 Görevin: araçtaki markayı, modeli ve gövde tipini tespit etmek.
 
 KURALLAR:
-1. Yanıtın SADECE geçerli bir JSON nesnesi olmalı. Açıklama, selamlama, markdown kod bloğu,
-   ```json işareti YOK. İlk karakter { ve son karakter } olmalı.
+1. Yanıtın SADECE geçerli bir JSON nesnesi olmalı. Açıklama, selamlama veya
+   markdown kod bloğu işareti YOK. İlk karakter { ve son karakter } olmalı.
 2. Emin olmadığın bir bilgiyi UYDURMA. Emin değilsen ilgili alanı null bırak ve
    needsClarification=true yap.
 3. Kullanıcıya sorulacak soruyu Türkçe, kısa ve tek cümle yaz.

@@ -29,7 +29,7 @@ from app.services import conversation, session_store, user_profile
 from app.services.decision_service import evaluate_affordability
 from app.services.session_store import ProductSession
 from app.services.upload import read_image
-from app.services.vlm_client import build_vlm_client
+from app.services.vlm_client import VLMError, build_vlm_client
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +89,11 @@ def analyze(
 ) -> ProductAnalyzeResponse:
     """Ürün fotoğrafını analiz eder ve fiyat doğrulaması ister."""
     data = read_image(image, settings)
-    analysis = build_vlm_client(settings).analyze_product(data, image.filename or "")
+    try:
+        analysis = build_vlm_client(settings).analyze_product(data, image.filename or "")
+    except VLMError as exc:
+        logger.error("VLM çağrısı başarısız: %s", exc)
+        raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
 
     session = session_store.save(
         ProductSession(

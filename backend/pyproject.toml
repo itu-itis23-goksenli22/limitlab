@@ -9,6 +9,8 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "python-multipart>=0.0.12",
+    "httpx>=0.28.1",
+    "pillow>=12.3.0",
 ]
 
 [dependency-groups]
