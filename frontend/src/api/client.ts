@@ -8,9 +8,24 @@
 import type {
   ClarificationField,
   LoanOptionsResponse,
+  OfferAction,
+  OfferDecisionResponse,
+  OfferType,
+  ProductAnalyzeResponse,
+  ProductClarificationField,
+  UserProfile,
   VehicleAnalyzeResponse,
 } from "../types/contract";
-import { mockAnalyze, mockClarify, mockLoanOptions } from "./mock";
+import {
+  mockAnalyze,
+  mockAnalyzeProduct,
+  mockClarify,
+  mockClarifyProduct,
+  mockConfirmPrice,
+  mockDecideOffer,
+  mockLoanOptions,
+  mockProfile,
+} from "./mock";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000";
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
@@ -75,4 +90,74 @@ export async function fetchLoanOptions(
       body: JSON.stringify({ vehiclePrice, downPayment }),
     }),
   );
+}
+
+// --- Senaryo A: ürün ---------------------------------------------------
+
+export async function analyzeProduct(
+  file: File,
+  sessionId?: string,
+): Promise<ProductAnalyzeResponse> {
+  if (USE_MOCK) return mockAnalyzeProduct();
+
+  const form = new FormData();
+  form.append("image", file);
+  if (sessionId) form.append("sessionId", sessionId);
+
+  return parse<ProductAnalyzeResponse>(
+    await fetch(`${API_BASE}/api/v1/product/analyze`, { method: "POST", body: form }),
+  );
+}
+
+export async function clarifyProduct(
+  sessionId: string,
+  field: ProductClarificationField,
+  value: string,
+): Promise<ProductAnalyzeResponse> {
+  if (USE_MOCK) return mockClarifyProduct(field, value);
+
+  return parse<ProductAnalyzeResponse>(
+    await fetch(`${API_BASE}/api/v1/product/clarify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, field, value }),
+    }),
+  );
+}
+
+export async function confirmPrice(
+  sessionId: string,
+  price: number,
+): Promise<ProductAnalyzeResponse> {
+  if (USE_MOCK) return mockConfirmPrice(price);
+
+  return parse<ProductAnalyzeResponse>(
+    await fetch(`${API_BASE}/api/v1/product/confirm-price`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, price }),
+    }),
+  );
+}
+
+export async function decideOffer(
+  sessionId: string,
+  offerType: OfferType,
+  action: OfferAction,
+): Promise<OfferDecisionResponse> {
+  if (USE_MOCK) return mockDecideOffer(action);
+
+  return parse<OfferDecisionResponse>(
+    await fetch(`${API_BASE}/api/v1/product/offer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, offerType, action }),
+    }),
+  );
+}
+
+export async function fetchUserProfile(): Promise<UserProfile> {
+  if (USE_MOCK) return mockProfile();
+
+  return parse<UserProfile>(await fetch(`${API_BASE}/api/v1/user/profile`));
 }

@@ -1,8 +1,19 @@
 import { useState } from "react";
-import type { ClarificationField } from "../types/contract";
+import type {
+  ClarificationField,
+  ProductClarificationField,
+} from "../types/contract";
+
+type AnyField = ClarificationField | ProductClarificationField;
+
+const PLACEHOLDER: Record<string, string> = {
+  brand: "Marka yaz…",
+  model: "Model yaz…",
+  productName: "Ürün adını yaz…",
+};
 
 interface Props {
-  field: ClarificationField;
+  field: AnyField;
   question: string;
   disabled?: boolean;
   onAnswer: (value: string, label: string) => void;
@@ -73,7 +84,7 @@ export function ClarificationPrompt({ field, question, disabled, onAnswer }: Pro
           type="text"
           value={value}
           disabled={disabled}
-          placeholder={field === "brand" ? "Marka yaz…" : "Model yaz…"}
+          placeholder={PLACEHOLDER[field] ?? "Yanıtını yaz…"}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
         />

@@ -7,6 +7,11 @@ import type {
   ClarificationField,
   LoanOptionsResponse,
   LoanSimulation,
+  OfferAction,
+  OfferDecisionResponse,
+  ProductAnalyzeResponse,
+  ProductClarificationField,
+  UserProfile,
   VehicleAnalyzeResponse,
 } from "../types/contract";
 
@@ -127,4 +132,125 @@ export async function mockLoanOptions(
 ): Promise<LoanOptionsResponse> {
   await delay(300);
   return { options: TERMS.map((t) => buildSimulation(vehiclePrice, downPayment, t)) };
+}
+
+
+// --- Senaryo A: ürün ---------------------------------------------------
+
+const MOCK_PROFILE: UserProfile = {
+  displayName: "Demo Kullanıcı",
+  monthlyIncome: 65_000,
+  monthlyExpenses: 38_000,
+  existingMonthlyDebt: 6_500,
+  totalLimit: 50_000,
+  availableLimit: 32_000,
+  maxLimitIncrease: 25_000,
+  disposableIncome: 20_500,
+};
+
+export async function mockProfile(): Promise<UserProfile> {
+  await delay(200);
+  return MOCK_PROFILE;
+}
+
+const MOCK_PRODUCT: ProductAnalyzeResponse = {
+  sessionId: "mock-product-session",
+  analysis: {
+    category: "sneaker",
+    brand: "Nike",
+    productName: "Air Force 1",
+    attributes: ["beyaz", "deri", "bilek altı"],
+    estimatedPriceMin: 4000,
+    estimatedPriceMax: 5200,
+    confidence: "high",
+    needsClarification: false,
+    clarificationField: null,
+    clarificationQuestion: null,
+  },
+  message:
+    "Nike Air Force 1 olarak tanıdım.\n" +
+    "Gördüklerim: beyaz, deri, bilek altı.\n" +
+    "Tahmini fiyat aralığı: 4.000 TL – 5.200 TL.",
+  needsClarification: true,
+  clarificationField: "price",
+  clarificationQuestion: "Nike Air Force 1 yaklaşık 4.600 TL, doğru mu?",
+  suggestedPrice: 4600,
+  decision: null,
+};
+
+export async function mockAnalyzeProduct(): Promise<ProductAnalyzeResponse> {
+  await delay();
+  return structuredClone(MOCK_PRODUCT);
+}
+
+export async function mockConfirmPrice(price: number): Promise<ProductAnalyzeResponse> {
+  await delay(500);
+  const affordable = price <= MOCK_PROFILE.availableLimit;
+  const term = 3;
+  const monthly = Math.round(annuity(price, MOCK_RATE, term) * 100) / 100;
+
+  return {
+    ...structuredClone(MOCK_PRODUCT),
+    needsClarification: false,
+    clarificationField: null,
+    clarificationQuestion: null,
+    suggestedPrice: price,
+    message: affordable
+      ? "Bu alışverişi rahatlıkla yapabilirsin."
+      : "Bütçen uygun, ama mevcut limitin biraz yetersiz.",
+    decision: {
+      verdict: affordable ? "affordable" : "needs_limit_increase",
+      headline: affordable
+        ? "Bu alışverişi rahatlıkla yapabilirsin."
+        : "Bütçen uygun, ama mevcut limitin biraz yetersiz.",
+      reasons: [
+        "Aylık 65.000 TL gelirin var; gider ve mevcut taksitler sonrası 20.500 TL nefes payı kalıyor.",
+        affordable
+          ? "Bu tutar kullanılabilir hazır limitinin içinde."
+          : "Bu alışveriş için ek limit gerekiyor.",
+      ],
+      metrics: {
+        requestedAmount: price,
+        monthlyIncome: MOCK_PROFILE.monthlyIncome,
+        disposableIncome: MOCK_PROFILE.disposableIncome,
+        availableLimit: MOCK_PROFILE.availableLimit,
+        selectedTermMonths: term,
+        monthlyPayment: monthly,
+        installmentToIncome: monthly / MOCK_PROFILE.monthlyIncome,
+        debtToIncome:
+          (MOCK_PROFILE.existingMonthlyDebt + monthly) / MOCK_PROFILE.monthlyIncome,
+      },
+      offers: [
+        {
+          type: affordable ? "ready_limit" : "limit_increase",
+          title: affordable ? "Hazır limitini kullan" : "Limitini artır",
+          description: `${term} ayda öde, aylık ${Math.round(monthly).toLocaleString("tr-TR")} TL`,
+          amount: price,
+          termMonths: term,
+          monthlyPayment: monthly,
+        },
+      ],
+    },
+  };
+}
+
+export async function mockClarifyProduct(
+  field: ProductClarificationField,
+  value: string,
+): Promise<ProductAnalyzeResponse> {
+  await delay(400);
+  if (field === "price") return mockConfirmPrice(Number(value.replace(/\./g, "")));
+  return structuredClone(MOCK_PRODUCT);
+}
+
+export async function mockDecideOffer(action: OfferAction): Promise<OfferDecisionResponse> {
+  await delay(300);
+  return {
+    sessionId: "mock-product-session",
+    action,
+    message:
+      action === "accept"
+        ? "Harika — hazır limitini bu alışveriş için kullanıma hazırladım."
+        : "Anlaşıldı, bu teklifi kapatıyorum. Fikrin değişirse buradayım.",
+  };
 }

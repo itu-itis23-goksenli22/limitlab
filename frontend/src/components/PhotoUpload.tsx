@@ -2,11 +2,12 @@ import { useRef } from "react";
 
 interface Props {
   disabled?: boolean;
+  scenario: "product" | "vehicle";
   onSelect: (file: File) => void;
 }
 
 /** Fotoğraf seçme alanı — multipart/form-data ile gönderilecek dosyayı alır. */
-export function PhotoUpload({ disabled, onSelect }: Props) {
+export function PhotoUpload({ disabled, scenario, onSelect }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -28,7 +29,7 @@ export function PhotoUpload({ disabled, onSelect }: Props) {
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       >
-        Araç fotoğrafı yükle
+        {scenario === "vehicle" ? "Araç fotoğrafı yükle" : "Ürün fotoğrafı yükle"}
       </button>
       <p className="composer__hint">JPEG, PNG veya WEBP · en fazla 10 MB</p>
     </div>

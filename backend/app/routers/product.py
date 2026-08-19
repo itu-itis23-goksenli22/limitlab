@@ -53,6 +53,20 @@ def _next_step(
     return False, None, None
 
 
+def _suggested_price(session: ProductSession, field: ProductClarificationField | None) -> float | None:
+    """Arayüze "şu fiyat doğru mu?" diye onaylatılacak tutarı verir.
+
+    Model fiyatı kendisi soruyorsa (aralığı çok geniş, emin değil) hiçbir tutar
+    önerilmez — kullanıcıya "evet, doğru" dedirtmek yanıltıcı olurdu; fiyatı
+    serbest yazması istenir.
+    """
+    if session.confirmed_price is not None:
+        return session.confirmed_price
+    if field is ProductClarificationField.PRICE and not session.analysis.needsClarification:
+        return session.analysis.price_midpoint
+    return None
+
+
 def _to_response(session: ProductSession, message: str) -> ProductAnalyzeResponse:
     needs, field, question = _next_step(session)
     return ProductAnalyzeResponse(
@@ -62,7 +76,7 @@ def _to_response(session: ProductSession, message: str) -> ProductAnalyzeRespons
         needsClarification=needs,
         clarificationField=field,
         clarificationQuestion=question,
-        suggestedPrice=session.confirmed_price or session.analysis.price_midpoint,
+        suggestedPrice=_suggested_price(session, field),
         decision=DecisionModel.from_decision(session.decision) if session.decision else None,
     )
 

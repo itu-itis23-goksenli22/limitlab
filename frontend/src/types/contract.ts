@@ -63,3 +63,96 @@ export interface LoanSimulation {
 export interface LoanOptionsResponse {
   options: LoanSimulation[];
 }
+
+// --- Senaryo A: ürün ---------------------------------------------------
+
+export type ProductCategory =
+  | "sneaker"
+  | "boot"
+  | "formal_shoe"
+  | "bag"
+  | "watch"
+  | "clothing"
+  | "electronics"
+  | "unknown";
+
+export type ProductClarificationField = "brand" | "productName" | "price";
+
+export interface ProductAnalysis {
+  category: ProductCategory;
+  brand: string | null;
+  productName: string | null;
+  attributes: string[];
+  estimatedPriceMin: number | null;
+  estimatedPriceMax: number | null;
+  confidence: Confidence;
+  needsClarification: boolean;
+  clarificationField: ProductClarificationField | null;
+  clarificationQuestion: string | null;
+}
+
+export type Verdict = "affordable" | "needs_limit_increase" | "not_affordable";
+
+export type OfferType =
+  | "ready_limit"
+  | "limit_increase"
+  | "installment"
+  | "savings_plan";
+
+export interface Offer {
+  type: OfferType;
+  title: string;
+  description: string;
+  amount: number | null;
+  termMonths: number | null;
+  monthlyPayment: number | null;
+}
+
+export interface AffordabilityMetrics {
+  requestedAmount: number;
+  monthlyIncome: number;
+  disposableIncome: number;
+  availableLimit: number;
+  selectedTermMonths: number | null;
+  monthlyPayment: number | null;
+  installmentToIncome: number | null;
+  debtToIncome: number | null;
+}
+
+export interface Decision {
+  verdict: Verdict;
+  headline: string;
+  reasons: string[];
+  metrics: AffordabilityMetrics;
+  offers: Offer[];
+}
+
+export interface ProductAnalyzeResponse {
+  sessionId: string;
+  analysis: ProductAnalysis;
+  message: string;
+  needsClarification: boolean;
+  clarificationField: ProductClarificationField | null;
+  clarificationQuestion: string | null;
+  suggestedPrice: number | null;
+  decision: Decision | null;
+}
+
+export type OfferAction = "accept" | "reject";
+
+export interface OfferDecisionResponse {
+  sessionId: string;
+  message: string;
+  action: OfferAction;
+}
+
+export interface UserProfile {
+  displayName: string;
+  monthlyIncome: number;
+  monthlyExpenses: number;
+  existingMonthlyDebt: number;
+  totalLimit: number;
+  availableLimit: number;
+  maxLimitIncrease: number;
+  disposableIncome: number;
+}

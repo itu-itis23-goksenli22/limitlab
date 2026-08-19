@@ -227,3 +227,19 @@ def test_user_profile_endpoint(client: TestClient):
 
     assert body["availableLimit"] == 32_000
     assert body["disposableIncome"] == 20_500
+
+
+def test_no_price_is_suggested_when_the_model_asks_for_it(client: TestClient):
+    """Model fiyattan emin değilse arayüze 'şu fiyat doğru mu?' dedirtilmez."""
+    body = _upload(client, filename="luxury_watch.png").json()
+
+    assert body["clarificationField"] == "price"
+    assert body["analysis"]["needsClarification"] is True
+    assert body["suggestedPrice"] is None
+
+
+def test_price_is_suggested_when_the_model_is_confident(client: TestClient):
+    body = _upload(client).json()
+
+    assert body["analysis"]["needsClarification"] is False
+    assert body["suggestedPrice"] == 4600

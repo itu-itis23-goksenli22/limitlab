@@ -1,13 +1,36 @@
 import { useEffect, useRef, useState } from "react";
-import { analyzeVehicle, clarifyVehicle, USE_MOCK } from "./api/client";
+import {
+  analyzeProduct,
+  analyzeVehicle,
+  clarifyProduct,
+  clarifyVehicle,
+  confirmPrice,
+  decideOffer,
+  fetchUserProfile,
+  USE_MOCK,
+} from "./api/client";
 import { ClarificationPrompt } from "./components/ClarificationPrompt";
+import { DecisionCard } from "./components/DecisionCard";
 import { LoanSimulatorCard } from "./components/LoanSimulatorCard";
 import { MessageBubble } from "./components/MessageBubble";
+import { OfferList } from "./components/OfferList";
 import { PhotoUpload } from "./components/PhotoUpload";
+import { PriceConfirmPrompt } from "./components/PriceConfirmPrompt";
+import { ProductResultCard } from "./components/ProductResultCard";
+import { ScenarioPicker, type Scenario } from "./components/ScenarioPicker";
 import { VehicleResultCard } from "./components/VehicleResultCard";
+import { formatTL } from "./format";
 import type {
   ClarificationField,
+  Decision,
+  Offer,
+  OfferAction,
+  OfferType,
   PriceRange,
+  ProductAnalysis,
+  ProductAnalyzeResponse,
+  ProductClarificationField,
+  UserProfile,
   VehicleAnalysis,
   VehicleAnalyzeResponse,
   VehicleCondition,
@@ -25,13 +48,24 @@ type Message =
       analysis: VehicleAnalysis;
       price: PriceRange | null;
     }
+  | { id: number; role: "assistant"; kind: "product"; text: string; analysis: ProductAnalysis }
   | {
       id: number;
       role: "assistant";
       kind: "clarify";
-      field: ClarificationField;
+      scenario: Scenario;
+      field: ClarificationField | ProductClarificationField;
       question: string;
     }
+  | {
+      id: number;
+      role: "assistant";
+      kind: "priceConfirm";
+      question: string;
+      suggestedPrice: number | null;
+    }
+  | { id: number; role: "assistant"; kind: "decision"; text: string; decision: Decision }
+  | { id: number; role: "assistant"; kind: "offers"; offers: Offer[] }
   | {
       id: number;
       role: "assistant";
@@ -41,8 +75,8 @@ type Message =
     };
 
 const GREETING =
-  "Merhaba! Gözüne kestirdiğin bir aracın fotoğrafını yükle — hangi araç olduğunu tahmin edip " +
-  "fiyat aralığını ve taşıt kredisi taksitini birlikte konuşalım.";
+  "Merhaba! Gözüne kestirdiğin bir ürünün ya da aracın fotoğrafını yükle — ne olduğunu " +
+  "tahmin edip fiyatını konuşalım, sonra bütçene uyup uymadığına birlikte bakalım.";
 
 let nextId = 1;
 const id = () => nextId++;
@@ -51,11 +85,22 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([
     { id: id(), role: "assistant", kind: "text", text: GREETING },
   ]);
+  const [scenario, setScenario] = useState<Scenario>("product");
   const [sessionId, setSessionId] = useState<string | undefined>();
+  const [offerOutcome, setOfferOutcome] = useState<{
+    type: OfferType;
+    action: OfferAction;
+  } | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   const chatRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetchUserProfile().then(setProfile).catch(() => setProfile(null));
+  }, []);
 
   /**
    * Sohbeti sona kaydırır. Kart içerikleri (kredi tablosu, fotoğraf) sonradan
@@ -68,8 +113,7 @@ export default function App() {
     if (!el || !inner) return;
 
     // Not: "scroll" olayını dinleyemiyoruz — smooth kaydırma sırasında da tetiklenir
-    // ve kendi kaydırmamızı kullanıcı hareketi sanardık. Bu yüzden doğrudan
-    // kullanıcı girdisini dinliyoruz.
+    // ve kendi kaydırmamızı kullanıcı hareketi sanardık.
     let pinned = true;
     const onUserScroll = () => {
       pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
@@ -91,10 +135,22 @@ export default function App() {
 
   const push = (...items: Message[]) => setMessages((prev) => [...prev, ...items]);
 
-  /** Backend yanıtını sohbet mesajlarına çevirir. */
-  const renderResponse = (res: VehicleAnalyzeResponse) => {
-    setSessionId(res.sessionId);
+  const run = async (work: () => Promise<void>) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await work();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
+  // --- Araç senaryosu --------------------------------------------------
+
+  const renderVehicle = (res: VehicleAnalyzeResponse) => {
+    setSessionId(res.sessionId);
     const yeni: Message[] = [
       {
         id: id(),
@@ -105,22 +161,71 @@ export default function App() {
         price: res.price,
       },
     ];
-
     if (res.needsClarification && res.clarificationField && res.clarificationQuestion) {
       yeni.push({
         id: id(),
         role: "assistant",
         kind: "clarify",
+        scenario: "vehicle",
         field: res.clarificationField,
         question: res.clarificationQuestion,
       });
+    }
+    push(...yeni);
+  };
+
+  // --- Ürün senaryosu --------------------------------------------------
+
+  const renderProduct = (res: ProductAnalyzeResponse) => {
+    setSessionId(res.sessionId);
+    const yeni: Message[] = [];
+
+    if (res.decision) {
+      yeni.push(
+        {
+          id: id(),
+          role: "assistant",
+          kind: "decision",
+          text: res.message,
+          decision: res.decision,
+        },
+        { id: id(), role: "assistant", kind: "offers", offers: res.decision.offers },
+      );
+    } else {
+      yeni.push({
+        id: id(),
+        role: "assistant",
+        kind: "product",
+        text: res.message,
+        analysis: res.analysis,
+      });
+
+      if (res.clarificationField === "price") {
+        yeni.push({
+          id: id(),
+          role: "assistant",
+          kind: "priceConfirm",
+          question: res.clarificationQuestion ?? "Bu ürünün fiyatı ne kadardı?",
+          suggestedPrice: res.suggestedPrice,
+        });
+      } else if (res.needsClarification && res.clarificationField && res.clarificationQuestion) {
+        yeni.push({
+          id: id(),
+          role: "assistant",
+          kind: "clarify",
+          scenario: "product",
+          field: res.clarificationField,
+          question: res.clarificationQuestion,
+        });
+      }
     }
 
     push(...yeni);
   };
 
-  const handlePhoto = async (file: File) => {
-    setError(null);
+  // --- Kullanıcı eylemleri ---------------------------------------------
+
+  const handlePhoto = (file: File) => {
     push({
       id: id(),
       role: "user",
@@ -128,30 +233,35 @@ export default function App() {
       imageUrl: URL.createObjectURL(file),
       fileName: file.name,
     });
+    setOfferOutcome(null);
 
-    setBusy(true);
-    try {
-      renderResponse(await analyzeVehicle(file, sessionId));
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    return run(async () => {
+      if (scenario === "vehicle") {
+        renderVehicle(await analyzeVehicle(file, sessionId));
+      } else {
+        renderProduct(await analyzeProduct(file));
+      }
+    });
   };
 
-  const handleAnswer = async (
-    field: ClarificationField,
+  const handleAnswer = (
+    msgScenario: Scenario,
+    field: ClarificationField | ProductClarificationField,
     value: string,
     label: string,
   ) => {
     if (!sessionId) return;
-    setError(null);
     push({ id: id(), role: "user", kind: "text", text: label });
 
-    setBusy(true);
-    try {
-      const res = await clarifyVehicle(sessionId, field, value);
+    return run(async () => {
+      if (msgScenario === "product") {
+        renderProduct(
+          await clarifyProduct(sessionId, field as ProductClarificationField, value),
+        );
+        return;
+      }
 
+      const res = await clarifyVehicle(sessionId, field as ClarificationField, value);
       if (field === "condition" && res.price) {
         push(
           { id: id(), role: "assistant", kind: "text", text: res.message },
@@ -164,82 +274,147 @@ export default function App() {
           },
         );
       } else {
-        renderResponse(res);
+        renderVehicle(res);
       }
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
-  /** Sadece son clarification sorusu yanıtlanabilir. */
-  const lastClarifyId = [...messages].reverse().find((m) => m.kind === "clarify")?.id;
+  const handlePriceConfirm = (price: number, label: string) => {
+    if (!sessionId) return;
+    push({ id: id(), role: "user", kind: "text", text: label });
+    return run(async () => renderProduct(await confirmPrice(sessionId, price)));
+  };
+
+  const handleOffer = (offer: Offer, action: OfferAction) => {
+    if (!sessionId) return;
+    push({
+      id: id(),
+      role: "user",
+      kind: "text",
+      text: action === "accept" ? `${offer.title} — kabul` : "İlgilenmiyorum",
+    });
+    setOfferOutcome({ type: offer.type, action });
+
+    return run(async () => {
+      const res = await decideOffer(sessionId, offer.type, action);
+      push({ id: id(), role: "assistant", kind: "text", text: res.message });
+    });
+  };
+
+  /** Sadece son soru yanıtlanabilir; eskiler pasifleşir. */
+  const lastPromptId = [...messages]
+    .reverse()
+    .find((m) => m.kind === "clarify" || m.kind === "priceConfirm")?.id;
 
   return (
     <div className="app">
       <header className="header">
         <div>
           <h1 className="header__title">Limitini Konuştur</h1>
-          <p className="header__subtitle">Araç senaryosu · prototip</p>
+          <p className="header__subtitle">
+            {profile
+              ? `Kullanılabilir limit ${formatTL(profile.availableLimit)}`
+              : "Prototip"}
+          </p>
         </div>
         {USE_MOCK && <span className="header__flag">mock veri</span>}
       </header>
 
       <main className="chat" ref={chatRef}>
         <div className="chat__inner" ref={innerRef}>
-        {messages.map((m) => {
-          switch (m.kind) {
-            case "text":
-              return <MessageBubble key={m.id} role={m.role} text={m.text} />;
+          {messages.map((m) => {
+            switch (m.kind) {
+              case "text":
+                return <MessageBubble key={m.id} role={m.role} text={m.text} />;
 
-            case "image":
-              return (
-                <MessageBubble key={m.id} role="user">
-                  <img className="photo" src={m.imageUrl} alt={m.fileName} />
-                </MessageBubble>
-              );
+              case "image":
+                return (
+                  <MessageBubble key={m.id} role="user">
+                    <img className="photo" src={m.imageUrl} alt={m.fileName} />
+                  </MessageBubble>
+                );
 
-            case "vehicle":
-              return (
-                <MessageBubble key={m.id} role="assistant" text={m.text}>
-                  <VehicleResultCard analysis={m.analysis} price={m.price} />
-                </MessageBubble>
-              );
+              case "vehicle":
+                return (
+                  <MessageBubble key={m.id} role="assistant" text={m.text}>
+                    <VehicleResultCard analysis={m.analysis} price={m.price} />
+                  </MessageBubble>
+                );
 
-            case "clarify":
-              return (
-                <MessageBubble key={m.id} role="assistant">
-                  <ClarificationPrompt
-                    field={m.field}
-                    question={m.question}
-                    disabled={busy || m.id !== lastClarifyId}
-                    onAnswer={(value, label) => handleAnswer(m.field, value, label)}
-                  />
-                </MessageBubble>
-              );
+              case "product":
+                return (
+                  <MessageBubble key={m.id} role="assistant" text={m.text}>
+                    <ProductResultCard analysis={m.analysis} />
+                  </MessageBubble>
+                );
 
-            case "loan":
-              return (
-                <MessageBubble key={m.id} role="assistant">
-                  <LoanSimulatorCard price={m.price} condition={m.condition} />
-                </MessageBubble>
-              );
-          }
-        })}
+              case "clarify":
+                return (
+                  <MessageBubble key={m.id} role="assistant">
+                    <ClarificationPrompt
+                      field={m.field}
+                      question={m.question}
+                      disabled={busy || m.id !== lastPromptId}
+                      onAnswer={(value, label) =>
+                        handleAnswer(m.scenario, m.field, value, label)
+                      }
+                    />
+                  </MessageBubble>
+                );
 
-        {busy && (
-          <MessageBubble role="assistant">
-            <span className="typing"><i /><i /><i /></span>
-          </MessageBubble>
-        )}
+              case "priceConfirm":
+                return (
+                  <MessageBubble key={m.id} role="assistant">
+                    <PriceConfirmPrompt
+                      question={m.question}
+                      suggestedPrice={m.suggestedPrice}
+                      disabled={busy || m.id !== lastPromptId}
+                      onConfirm={handlePriceConfirm}
+                    />
+                  </MessageBubble>
+                );
+
+              case "decision":
+                return (
+                  <MessageBubble key={m.id} role="assistant">
+                    <DecisionCard decision={m.decision} />
+                  </MessageBubble>
+                );
+
+              case "offers":
+                return (
+                  <MessageBubble key={m.id} role="assistant">
+                    <OfferList
+                      offers={m.offers}
+                      outcome={offerOutcome}
+                      disabled={busy}
+                      onDecide={handleOffer}
+                    />
+                  </MessageBubble>
+                );
+
+              case "loan":
+                return (
+                  <MessageBubble key={m.id} role="assistant">
+                    <LoanSimulatorCard price={m.price} condition={m.condition} />
+                  </MessageBubble>
+                );
+            }
+          })}
+
+          {busy && (
+            <MessageBubble role="assistant">
+              <span className="typing"><i /><i /><i /></span>
+            </MessageBubble>
+          )}
         </div>
       </main>
 
       {error && <p className="error">{error}</p>}
 
       <footer className="footer">
-        <PhotoUpload disabled={busy} onSelect={handlePhoto} />
+        <ScenarioPicker value={scenario} disabled={busy} onChange={setScenario} />
+        <PhotoUpload disabled={busy} onSelect={handlePhoto} scenario={scenario} />
       </footer>
     </div>
   );
