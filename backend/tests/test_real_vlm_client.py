@@ -256,3 +256,16 @@ def test_router_returns_502_when_the_model_service_is_down(monkeypatch):
 
     assert resp.status_code == 502
     assert "tekrar dener misin" in resp.json()["detail"]
+
+
+def test_truncated_response_names_the_token_limit():
+    """OpenAI uyumlu tarafta kesilme finish_reason='length' ile gelir."""
+    client = _client_with(
+        lambda request: httpx.Response(200, json={"choices": [{
+            "finish_reason": "length",
+            "message": {"content": '{"brand": "BMW", "mod'},
+        }]})
+    )
+
+    with pytest.raises(VLMError, match="VLM_MAX_TOKENS"):
+        client.analyze_vehicle(IMAGE, "bmw.png")

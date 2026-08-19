@@ -173,12 +173,26 @@ def test_blocked_prompt_raises_vlm_error():
         _client_with(handler).analyze_product(IMAGE, "x.png")
 
 
-def test_truncated_response_raises_vlm_error():
+def test_truncated_response_names_the_token_limit():
+    """Kesilen yanıt bozuk JSON üretir; fallback'e düşüp 'model anlamadı' gibi
+    görünmesin — yapılandırma hatası olduğu söylensin."""
     def handler(request):
         return httpx.Response(200, json={"candidates": [{"finishReason": "MAX_TOKENS"}]})
 
-    with pytest.raises(VLMError, match="MAX_TOKENS"):
+    with pytest.raises(VLMError, match="VLM_MAX_TOKENS"):
         _client_with(handler).analyze_product(IMAGE, "x.png")
+
+
+def test_truncated_response_with_partial_content_also_raises():
+    """Gerçekte gözlenen durum: kısmi JSON + MAX_TOKENS birlikte geliyordu."""
+    def handler(request):
+        return httpx.Response(200, json={"candidates": [{
+            "finishReason": "MAX_TOKENS",
+            "content": {"parts": [{"text": '{"venueType": "restaurant", "venueName": "Huqqa", "'}]},
+        }]})
+
+    with pytest.raises(VLMError, match="token sınırına"):
+        _client_with(handler).analyze_restaurant(IMAGE, "x.png")
 
 
 def test_missing_api_key_is_rejected_early():

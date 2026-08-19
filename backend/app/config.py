@@ -43,7 +43,9 @@ class Settings(BaseSettings):
     vlm_timeout_seconds: float = 30.0
     vlm_temperature: float = 0.1
     """Tahmin tutarlılığı yaratıcılıktan önemli."""
-    vlm_max_tokens: int = 512
+    vlm_max_tokens: int = 1536
+    """Yapılandırılmış çıktı için ayrılan token. Restoran şeması en uzun yanıtı
+    üretiyor (13 alan + ipucu listesi); 512 token yanıtı ortasından kesiyordu."""
     vlm_max_image_edge: int = 1024
     """Görselin uzun kenarı bu piksele indirilir — latency için."""
     vlm_structured_output: Literal["guided_json", "json_object", "none"] = "guided_json"

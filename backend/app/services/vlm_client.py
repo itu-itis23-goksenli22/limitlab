@@ -340,8 +340,20 @@ class RealVLMClient:
             raise VLMError(f"Görsel analiz servisine ulaşılamadı: {exc}") from exc
 
         try:
-            return body["choices"][0]["message"]["content"]
+            secim = body["choices"][0]
         except (KeyError, IndexError, TypeError) as exc:
+            raise VLMError("Görsel analiz servisi beklenmedik bir yanıt döndürdü.") from exc
+
+        # Kesilmiş yanıt bozuk JSON demek; fallback'e düşüp hatayı gizlemesin.
+        if secim.get("finish_reason") == "length":
+            raise VLMError(
+                "Model yanıtı token sınırına takıldı; VLM_MAX_TOKENS değerini artırın "
+                f"(şu an {self._settings.vlm_max_tokens})."
+            )
+
+        try:
+            return secim["message"]["content"]
+        except (KeyError, TypeError) as exc:
             raise VLMError("Görsel analiz servisi beklenmedik bir yanıt döndürdü.") from exc
 
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:

@@ -158,3 +158,22 @@ def test_unanswered_restaurant_offer_stays_pending(client: TestClient):
     client.post("/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500})
 
     assert [s.session_id for s in session_store.pending_offers()] == [sid]
+
+
+def test_people_count_is_asked_when_the_photo_cannot_show_it(client: TestClient):
+    """Dış cephe fotoğrafında kuver sayılamaz; kişi başı × kişi sayısı için sorulmalı."""
+    sid = _upload(client, filename="yakin_cekim_tabak.png").json()["sessionId"]
+    body = _clarify(client, sid, "people", "4").json()
+
+    assert body["analysis"]["peopleCount"] == 4
+    assert body["estimatedTotal"] == pytest.approx(
+        ((body["analysis"]["perPersonMin"] + body["analysis"]["perPersonMax"]) / 2) * 4
+    )
+
+
+def test_flow_reaches_the_bill_question_after_people_count(client: TestClient):
+    sid = _upload(client, filename="yakin_cekim_tabak.png").json()["sessionId"]
+    body = _clarify(client, sid, "people", "2").json()
+
+    assert body["clarificationField"] == "price"
+    assert "doğru mu" in body["clarificationQuestion"]

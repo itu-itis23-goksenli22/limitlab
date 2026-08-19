@@ -171,10 +171,19 @@ class GeminiVLMClient:
             sebep = (body.get("promptFeedback") or {}).get("blockReason", "bilinmiyor")
             raise VLMError(f"Model yanıt üretmedi (sebep: {sebep}).")
 
+        bitis = adaylar[0].get("finishReason")
+
+        # Kesilmiş yanıt geçersiz JSON üretir ve fallback'e düşerdi; bu da
+        # yapılandırma hatasını "model anlamadı" gibi gösterirdi. Ayrı ele alınır.
+        if bitis == "MAX_TOKENS":
+            raise VLMError(
+                "Model yanıtı token sınırına takıldı; VLM_MAX_TOKENS değerini artırın "
+                f"(şu an {self._settings.vlm_max_tokens})."
+            )
+
         try:
             return adaylar[0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError, TypeError) as exc:
-            bitis = adaylar[0].get("finishReason", "bilinmiyor")
             raise VLMError(
                 f"Görsel analiz servisi beklenmedik bir yanıt döndürdü (finishReason: {bitis})."
             ) from exc

@@ -37,7 +37,7 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
     Intent.RESTAURANT: (
         "restoran", "restaurant", "lokanta", "kafe", "cafe", "yemek", "hesap",
         "aksam yemegi", "akşam yemeği", "kahvalti", "kahvaltı", "menu", "menü",
-        "garson", "masa", "rezervasyon", "bar",
+        "garson", "masa", "rezervasyon", "bar", "mekan", "mekân", "kafeterya",
     ),
     Intent.PRODUCT: (
         "ayakkabi", "ayakkabı", "sneaker", "spor ayakkabi", "bot", "canta", "çanta",

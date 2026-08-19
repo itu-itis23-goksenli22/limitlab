@@ -185,3 +185,9 @@ def test_turkish_thousand_separator_is_accepted(client: TestClient):
     body = say(client, "4.500", sid)
 
     assert body["decision"]["metrics"]["requestedAmount"] == 4_500
+
+
+def test_venue_word_is_recognised():
+    """'Mekân' hızlı yanıt butonunun etiketi; kullanıcı bunu yazarak da söyleyebilmeli."""
+    for kelime in ("mekan", "mekân", "bir mekandayım"):
+        assert detect_intent(kelime) is Intent.RESTAURANT

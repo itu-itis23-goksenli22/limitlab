@@ -32,7 +32,12 @@ import {
   mockProfile,
 } from "./mock";
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000";
+/**
+ * Boş bırakılırsa istekler aynı origin'e gider — backend derlenmiş arayüzü
+ * kendisi sunduğunda (tek port) ve Vite dev sunucusunda (proxy üzerinden) bu
+ * doğru davranış. Farklı bir adres gerekiyorsa VITE_API_BASE ile ezilir.
+ */
+const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
 export class ApiError extends Error {}

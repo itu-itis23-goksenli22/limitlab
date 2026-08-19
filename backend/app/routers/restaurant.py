@@ -60,6 +60,15 @@ def _next_step(
             conversation.DISTRICT_QUESTION_TEMPLATE.format(semt=a.district),
         )
 
+    # Kişi başı tahmin var ama kişi sayısı yoksa toplam hesaplanamaz.
+    # Dış cephe fotoğraflarında bu sık oluyor — sormak gerekiyor.
+    if a.peopleCount is None and a.perPersonMin is not None:
+        return (
+            True,
+            RestaurantClarificationField.PEOPLE,
+            "Masada kaç kişisiniz?",
+        )
+
     if session.confirmed_total is None:
         return (
             True,
