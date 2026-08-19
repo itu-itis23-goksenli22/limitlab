@@ -41,16 +41,33 @@ def _read_image(file: UploadFile, settings: Settings) -> bytes:
     return data
 
 
-def _to_response(session: VehicleSession, message: str) -> VehicleAnalyzeResponse:
+def _next_step(
+    session: VehicleSession,
+) -> tuple[bool, ClarificationField | None, str | None]:
+    """Sohbette sıradaki adımı belirler.
+
+    VLM'in sorusu önceliklidir. Model emin olduğunda ve fiyat aralığı gösterildiğinde
+    orchestrator ayrı bir adım olarak sıfır/2. el tercihini sorar — bu soru VLM'in
+    işi değildir (bkz. contracts/prompts/vehicle_analysis_v1.md § 2).
+    """
     a = session.analysis
+    if a.needsClarification:
+        return True, a.clarificationField, a.clarificationQuestion
+    if session.price is not None and session.condition is None:
+        return True, ClarificationField.CONDITION, conversation.CONDITION_QUESTION
+    return False, None, None
+
+
+def _to_response(session: VehicleSession, message: str) -> VehicleAnalyzeResponse:
+    needs, field, question = _next_step(session)
     return VehicleAnalyzeResponse(
         sessionId=session.session_id,
-        analysis=a,
+        analysis=session.analysis,
         price=session.price,
         message=message,
-        needsClarification=a.needsClarification,
-        clarificationField=a.clarificationField,
-        clarificationQuestion=a.clarificationQuestion,
+        needsClarification=needs,
+        clarificationField=field,
+        clarificationQuestion=question,
     )
 
 

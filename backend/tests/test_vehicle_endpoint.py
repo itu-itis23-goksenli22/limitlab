@@ -35,8 +35,17 @@ def test_analyze_returns_bmw_for_demo_photo(client: TestClient):
     assert body["analysis"]["brand"] == "BMW"
     assert body["analysis"]["model"] == "3 Series"
     assert "BMW 3 Series olarak tahmin edildi" in body["message"]
-    assert body["needsClarification"] is False
+    assert body["analysis"]["needsClarification"] is False
     assert body["sessionId"]
+
+
+def test_analyze_asks_condition_when_model_is_certain(client: TestClient):
+    """Model emin olduğunda orchestrator sıfır/2. el tercihini sorar."""
+    body = _upload(client).json()
+
+    assert body["needsClarification"] is True
+    assert body["clarificationField"] == "condition"
+    assert "ikinci el" in body["clarificationQuestion"]
 
 
 def test_analyze_includes_new_and_used_price_ranges(client: TestClient):
@@ -96,7 +105,8 @@ def test_clarify_model_completes_the_prediction(client: TestClient):
     ).json()
 
     assert body["analysis"]["confidence"] == "high"
-    assert body["needsClarification"] is False
+    assert body["analysis"]["needsClarification"] is False
+    assert body["clarificationField"] == "condition"
     assert body["price"]["newMin"] == 3_450_000
 
 
