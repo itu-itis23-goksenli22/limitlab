@@ -163,3 +163,47 @@ export interface UserProfile {
 export interface VehicleEvaluateResponse {
   decision: Decision;
 }
+
+// --- Sohbet katmanı ----------------------------------------------------
+
+export type ScenarioName = "product" | "vehicle" | "restaurant";
+
+export type VenueType =
+  | "restaurant" | "cafe" | "bar" | "street_food" | "fine_dining" | "unknown";
+
+export interface RestaurantAnalysis {
+  venueType: VenueType;
+  venueName: string | null;
+  district: string | null;
+  cuisine: string | null;
+  priceTier: "budget" | "mid" | "premium" | "unknown";
+  peopleCount: number | null;
+  perPersonMin: number | null;
+  perPersonMax: number | null;
+  clues: string[];
+  confidence: Confidence;
+  needsClarification: boolean;
+  clarificationField: string | null;
+  clarificationQuestion: string | null;
+}
+
+export interface QuickReply {
+  label: string;
+  value: string;
+}
+
+export interface ChatResponse {
+  sessionId: string | null;
+  message: string;
+  scenario: ScenarioName | null;
+  productAnalysis: ProductAnalysis | null;
+  vehicleAnalysis: VehicleAnalysis | null;
+  restaurantAnalysis: RestaurantAnalysis | null;
+  price: PriceRange | null;
+  estimatedTotal: number | null;
+  decision: Decision | null;
+  needsClarification: boolean;
+  clarificationField: string | null;
+  clarificationQuestion: string | null;
+  quickReplies: QuickReply[];
+}

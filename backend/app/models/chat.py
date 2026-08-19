@@ -1,0 +1,49 @@
+"""Sohbet katmanı modelleri."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel
+
+from app.models.decision import DecisionModel
+from app.models.product import ProductAnalysis
+from app.models.restaurant import RestaurantAnalysis
+from app.models.vehicle import PriceRange, VehicleAnalysis
+
+
+class Scenario(str, Enum):
+    PRODUCT = "product"
+    VEHICLE = "vehicle"
+    RESTAURANT = "restaurant"
+
+
+class QuickReply(BaseModel):
+    """Kullanıcıya sunulan hızlı yanıt butonu."""
+
+    label: str
+    value: str
+
+
+class ChatResponse(BaseModel):
+    """Sohbetin tek yanıt biçimi.
+
+    Hangi senaryoda olursak olalım arayüz aynı zarfı alır; dolu olan analiz
+    alanına göre hangi kartın çizileceğine karar verir.
+    """
+
+    sessionId: str | None = None
+    message: str
+    scenario: Scenario | None = None
+
+    productAnalysis: ProductAnalysis | None = None
+    vehicleAnalysis: VehicleAnalysis | None = None
+    restaurantAnalysis: RestaurantAnalysis | None = None
+    price: PriceRange | None = None
+    estimatedTotal: float | None = None
+    decision: DecisionModel | None = None
+
+    needsClarification: bool = False
+    clarificationField: str | None = None
+    clarificationQuestion: str | None = None
+    quickReplies: list[QuickReply] = []

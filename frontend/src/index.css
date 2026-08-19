@@ -335,3 +335,51 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 .segmented__item--active { background: var(--panel-2); color: var(--text); font-weight: 600; }
 .segmented__item:disabled { cursor: not-allowed; }
+
+/* --- Sohbet giriş alanı -------------------------------------------- */
+.composer__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.composer__input {
+  flex: 1;
+  resize: none;
+  max-height: 120px;
+  padding: 10px 13px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  field-sizing: content;
+}
+.composer__input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.composer__input:disabled { opacity: 0.5; }
+
+.composer__attach,
+.composer__send {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.composer__attach:hover:not(:disabled),
+.composer__send:hover:not(:disabled) { border-color: var(--accent); }
+
+.composer__send {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.composer__attach:disabled,
+.composer__send:disabled { opacity: 0.45; cursor: not-allowed; }

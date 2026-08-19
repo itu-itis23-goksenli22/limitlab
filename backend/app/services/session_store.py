@@ -55,6 +55,10 @@ T = TypeVar("T", VehicleSession, ProductSession, RestaurantSession)
 
 _SESSIONS: dict[str, Session] = {}
 
+#: Senaryosu henüz bilinmeyen fotoğraflar. Kullanıcı "araç" deyince analiz edilir,
+#: böylece fotoğrafı ikinci kez yüklemesi gerekmez.
+_PENDING_IMAGES: dict[str, tuple[bytes, str]] = {}
+
 
 def new_session_id() -> str:
     return uuid.uuid4().hex
@@ -89,6 +93,18 @@ def pending_offers() -> list[ProductSession | RestaurantSession]:
     ]
 
 
+def save_pending_image(session_id: str, data: bytes, filename: str) -> None:
+    _PENDING_IMAGES[session_id] = (data, filename)
+
+
+def take_pending_image(session_id: str | None) -> tuple[bytes, str] | None:
+    """Bekleyen fotoğrafı alır ve kuyruktan düşürür."""
+    if session_id is None:
+        return None
+    return _PENDING_IMAGES.pop(session_id, None)
+
+
 def clear() -> None:
     """Testler için."""
     _SESSIONS.clear()
+    _PENDING_IMAGES.clear()

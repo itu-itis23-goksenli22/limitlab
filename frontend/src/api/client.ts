@@ -6,6 +6,7 @@
  */
 
 import type {
+  ChatResponse,
   ClarificationField,
   LoanOptionsResponse,
   OfferAction,
@@ -177,5 +178,21 @@ export async function evaluateVehicle(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sessionId, vehiclePrice, downPayment }),
     }),
+  );
+}
+
+/** Sohbetin tek giriş noktası: metin, fotoğraf ya da ikisi birden. */
+export async function sendChat(input: {
+  message?: string;
+  image?: File;
+  sessionId?: string;
+}): Promise<ChatResponse> {
+  const form = new FormData();
+  if (input.message) form.append("message", input.message);
+  if (input.image) form.append("image", input.image);
+  if (input.sessionId) form.append("sessionId", input.sessionId);
+
+  return parse<ChatResponse>(
+    await fetch(`${API_BASE}/api/v1/chat`, { method: "POST", body: form }),
   );
 }
