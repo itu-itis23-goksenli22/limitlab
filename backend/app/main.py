@@ -1,0 +1,44 @@
+"""Limitini Konuştur — backend / orchestrator giriş noktası."""
+
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.routers import loan
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-8s %(name)s | %(message)s",
+)
+
+settings = get_settings()
+
+app = FastAPI(
+    title="Limitini Konuştur — Araç Senaryosu API",
+    version="0.1.0",
+    description=(
+        "Araç fotoğrafı analizi, mock fiyat aralığı ve taşıt kredisi simülasyonu. "
+        "Prototip: gerçek VLM ve gerçek fiyat verisi bağlı değildir."
+    ),
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(loan.router)
+
+
+@app.get("/health", tags=["meta"])
+def health() -> dict:
+    return {
+        "status": "ok",
+        "mockVlm": settings.use_mock_vlm,
+        "loanMonthlyRate": settings.loan_monthly_rate,
+    }
