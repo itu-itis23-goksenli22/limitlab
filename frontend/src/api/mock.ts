@@ -13,6 +13,7 @@ import type {
   ProductClarificationField,
   UserProfile,
   VehicleAnalyzeResponse,
+  VehicleEvaluateResponse,
 } from "../types/contract";
 
 const MOCK_RATE = 0.0329;
@@ -252,5 +253,51 @@ export async function mockDecideOffer(action: OfferAction): Promise<OfferDecisio
       action === "accept"
         ? "Harika — hazır limitini bu alışveriş için kullanıma hazırladım."
         : "Anlaşıldı, bu teklifi kapatıyorum. Fikrin değişirse buradayım.",
+  };
+}
+
+export async function mockEvaluateVehicle(
+  vehiclePrice: number,
+  downPayment: number,
+): Promise<VehicleEvaluateResponse> {
+  await delay(300);
+  const kredi = vehiclePrice - downPayment;
+  const taksit = Math.round(annuity(kredi, MOCK_RATE, 48) * 100) / 100;
+  const uygun = taksit <= MOCK_PROFILE.monthlyIncome * 0.3;
+
+  return {
+    decision: {
+      verdict: uygun ? "affordable" : "not_affordable",
+      headline: uygun
+        ? "Bu araç bütçene uyuyor."
+        : "Bu aracı şu an rahat ödeyebileceğini söyleyemem.",
+      reasons: [
+        `Aylık ${MOCK_PROFILE.monthlyIncome.toLocaleString("tr-TR")} TL gelirin var.`,
+        `Bu araç için ${kredi.toLocaleString("tr-TR")} TL kredi gerekiyor.`,
+      ],
+      metrics: {
+        requestedAmount: kredi,
+        monthlyIncome: MOCK_PROFILE.monthlyIncome,
+        disposableIncome: MOCK_PROFILE.disposableIncome,
+        availableLimit: MOCK_PROFILE.availableLimit,
+        selectedTermMonths: uygun ? 48 : null,
+        monthlyPayment: uygun ? taksit : null,
+        installmentToIncome: uygun ? taksit / MOCK_PROFILE.monthlyIncome : null,
+        debtToIncome: uygun
+          ? (MOCK_PROFILE.existingMonthlyDebt + taksit) / MOCK_PROFILE.monthlyIncome
+          : null,
+      },
+      offers: uygun
+        ? [{
+            type: "vehicle_loan", title: "Taşıt kredisi · 48 ay",
+            description: `Aylık ${Math.round(taksit).toLocaleString("tr-TR")} TL`,
+            amount: kredi, termMonths: 48, monthlyPayment: taksit,
+          }]
+        : [{
+            type: "higher_down_payment", title: "Peşinatı artır",
+            description: "Daha yüksek peşinatla bu araç bütçene uyar.",
+            amount: null, termMonths: null, monthlyPayment: null,
+          }],
+    },
   };
 }

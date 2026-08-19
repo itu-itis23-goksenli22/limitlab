@@ -42,6 +42,9 @@ class OfferType(str, Enum):
     LIMIT_INCREASE = "limit_increase"
     INSTALLMENT = "installment"
     SAVINGS_PLAN = "savings_plan"
+    VEHICLE_LOAN = "vehicle_loan"
+    HIGHER_DOWN_PAYMENT = "higher_down_payment"
+    LOWER_PRICE_RANGE = "lower_price_range"
 
 
 @dataclass(frozen=True)
@@ -304,4 +307,177 @@ def _savings_offer(profile: UserProfile, amount: float, savings_rate: float) -> 
         amount=amount,
         term_months=months,
         monthly_payment=monthly_saving,
+    )
+
+
+# --- Taşıt kredisi (Senaryo C) -----------------------------------------
+#
+# Perakendeden farkı: taşıt kredisinin tavanı hazır limit değildir — kredi aracın
+# kendisiyle güvence altındadır. Bu yüzden limit kontrolü uygulanmaz, yalnızca
+# bütçe eşikleri bakılır. Bütçe yetmiyorsa borç büyütmek yerine ne kadar peşinat
+# gerektiği söylenir.
+
+
+def max_affordable_installment(
+    profile: UserProfile,
+    *,
+    dti_limit: float = DEFAULT_DTI_LIMIT,
+    installment_to_income_limit: float = DEFAULT_INSTALLMENT_TO_INCOME_LIMIT,
+) -> float:
+    """Üç eşiği birden sağlayan en yüksek aylık taksit."""
+    return max(
+        0.0,
+        min(
+            profile.monthly_income * installment_to_income_limit,
+            profile.monthly_income * dti_limit - profile.existing_monthly_debt,
+            profile.disposable_income,
+        ),
+    )
+
+
+def _principal_for_installment(installment: float, monthly_rate: float, months: int) -> float:
+    """Verilen taksitle çekilebilecek azami anapara (anüitenin tersi)."""
+    if monthly_rate == 0:
+        return installment * months
+    growth = (1 + monthly_rate) ** months
+    return installment * (growth - 1) / (monthly_rate * growth)
+
+
+def evaluate_vehicle_affordability(
+    profile: UserProfile,
+    vehicle_price: float,
+    down_payment: float,
+    *,
+    term_options: tuple[int, ...] | list[int],
+    monthly_rate: float,
+    dti_limit: float = DEFAULT_DTI_LIMIT,
+    installment_to_income_limit: float = DEFAULT_INSTALLMENT_TO_INCOME_LIMIT,
+) -> AffordabilityDecision:
+    """Bir araç için taşıt kredisi alabilirliği.
+
+    Bütçe yetmiyorsa uzun vadeye kaçmak yerine gereken peşinat hesaplanır.
+    """
+    if vehicle_price <= 0:
+        raise ValueError("Araç fiyatı sıfırdan büyük olmalı.")
+    if down_payment >= vehicle_price:
+        raise ValueError("Peşinat araç fiyatından küçük olmalı.")
+
+    kredi = vehicle_price - down_payment
+    terms = sorted(term_options)
+
+    fits = [
+        fit
+        for term in terms
+        if (
+            fit := _fits(
+                profile,
+                kredi,
+                term,
+                monthly_rate=monthly_rate,
+                term_options=terms,
+                dti_limit=dti_limit,
+                installment_to_income_limit=installment_to_income_limit,
+            )
+        )
+        is not None
+    ]
+    best = fits[0] if fits else None
+
+    metrics = AffordabilityMetrics(
+        requested_amount=kredi,
+        monthly_income=profile.monthly_income,
+        disposable_income=profile.disposable_income,
+        available_limit=profile.available_limit,
+        selected_term_months=best.term_months if best else None,
+        monthly_payment=best.monthly_payment if best else None,
+        installment_to_income=best.installment_to_income if best else None,
+        debt_to_income=best.debt_to_income if best else None,
+    )
+
+    butce = (
+        f"Aylık {_tl(profile.monthly_income)} gelirin var; gider ve mevcut taksitler "
+        f"sonrası {_tl(profile.disposable_income)} nefes payı kalıyor."
+    )
+
+    if best is not None:
+        return AffordabilityDecision(
+            verdict=Verdict.AFFORDABLE,
+            headline="Bu araç bütçene uyuyor.",
+            reasons=[
+                butce,
+                f"{_tl(vehicle_price)} araç, {_tl(down_payment)} peşinat ile "
+                f"{_tl(kredi)} kredi demek.",
+                f"{best.term_months} ay vadede aylık {_tl(best.monthly_payment)} taksit; "
+                f"taksit/gelir oranı {_pct(best.installment_to_income)} "
+                f"(eşiğimiz {_pct(installment_to_income_limit)}).",
+            ],
+            metrics=metrics,
+            offers=[
+                Offer(
+                    type=OfferType.VEHICLE_LOAN,
+                    title=f"Taşıt kredisi · {best.term_months} ay",
+                    description=f"{_tl(kredi)} kredi, aylık {_tl(best.monthly_payment)}",
+                    amount=kredi,
+                    term_months=best.term_months,
+                    monthly_payment=best.monthly_payment,
+                ),
+                *[
+                    Offer(
+                        type=OfferType.INSTALLMENT,
+                        title=f"{fit.term_months} ay vade",
+                        description=f"Aylık {_tl(fit.monthly_payment)}",
+                        amount=kredi,
+                        term_months=fit.term_months,
+                        monthly_payment=fit.monthly_payment,
+                    )
+                    for fit in fits
+                ],
+            ],
+        )
+
+    # Bütçe yetmiyor: uzun vadeye kaçmak yerine gereken peşinatı söyle.
+    azami_taksit = max_affordable_installment(
+        profile,
+        dti_limit=dti_limit,
+        installment_to_income_limit=installment_to_income_limit,
+    )
+    en_uzun = terms[-1]
+    azami_kredi = _principal_for_installment(azami_taksit, monthly_rate, en_uzun)
+    gereken_pesinat = max(0.0, vehicle_price - azami_kredi)
+
+    reasons = [
+        butce,
+        f"Bu araç için {_tl(kredi)} kredi gerekiyor; bütçenle "
+        f"en fazla {_tl(azami_kredi)} kredi kullanabilirsin "
+        f"({en_uzun} ay vadede aylık {_tl(azami_taksit)} taksit).",
+    ]
+
+    offers = [
+        Offer(
+            type=OfferType.HIGHER_DOWN_PAYMENT,
+            title="Peşinatı artır",
+            description=(
+                f"{_tl(gereken_pesinat)} peşinatla bu araç bütçene uyar."
+            ),
+            amount=gereken_pesinat,
+            term_months=en_uzun,
+            monthly_payment=azami_taksit,
+        ),
+        Offer(
+            type=OfferType.LOWER_PRICE_RANGE,
+            title="Daha uygun bir araca bak",
+            description=(
+                f"{_tl(down_payment)} peşinatınla yaklaşık "
+                f"{_tl(down_payment + azami_kredi)} bandındaki araçlar bütçene uyuyor."
+            ),
+            amount=down_payment + azami_kredi,
+        ),
+    ]
+
+    return AffordabilityDecision(
+        verdict=Verdict.NOT_AFFORDABLE,
+        headline="Bu aracı şu an rahat ödeyebileceğini söyleyemem.",
+        reasons=reasons + ["Seni zorlayacak bir teklif sunmayı doğru bulmuyorum."],
+        metrics=metrics,
+        offers=offers,
     )

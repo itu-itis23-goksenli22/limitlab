@@ -10,8 +10,8 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.models.decision import DecisionModel
 from app.models.vehicle import Confidence
-from app.services.decision_service import AffordabilityDecision, Offer
 
 
 class ProductCategory(str, Enum):
@@ -73,68 +73,6 @@ class ProductAnalysis(BaseModel):
         if self.estimatedPriceMin is None or self.estimatedPriceMax is None:
             return None
         return round((self.estimatedPriceMin + self.estimatedPriceMax) / 2, 2)
-
-
-# --- Karar motoru çıktısının API gösterimi -----------------------------
-
-
-class OfferModel(BaseModel):
-    type: str
-    title: str
-    description: str
-    amount: float | None = None
-    termMonths: int | None = None
-    monthlyPayment: float | None = None
-
-    @classmethod
-    def from_offer(cls, offer: Offer) -> "OfferModel":
-        return cls(
-            type=offer.type.value,
-            title=offer.title,
-            description=offer.description,
-            amount=offer.amount,
-            termMonths=offer.term_months,
-            monthlyPayment=offer.monthly_payment,
-        )
-
-
-class AffordabilityMetricsModel(BaseModel):
-    requestedAmount: float
-    monthlyIncome: float
-    disposableIncome: float
-    availableLimit: float
-    selectedTermMonths: int | None = None
-    monthlyPayment: float | None = None
-    installmentToIncome: float | None = None
-    debtToIncome: float | None = None
-
-
-class DecisionModel(BaseModel):
-    verdict: str
-    headline: str
-    reasons: list[str]
-    metrics: AffordabilityMetricsModel
-    offers: list[OfferModel]
-
-    @classmethod
-    def from_decision(cls, decision: AffordabilityDecision) -> "DecisionModel":
-        m = decision.metrics
-        return cls(
-            verdict=decision.verdict.value,
-            headline=decision.headline,
-            reasons=decision.reasons,
-            metrics=AffordabilityMetricsModel(
-                requestedAmount=m.requested_amount,
-                monthlyIncome=m.monthly_income,
-                disposableIncome=m.disposable_income,
-                availableLimit=m.available_limit,
-                selectedTermMonths=m.selected_term_months,
-                monthlyPayment=m.monthly_payment,
-                installmentToIncome=m.installment_to_income,
-                debtToIncome=m.debt_to_income,
-            ),
-            offers=[OfferModel.from_offer(o) for o in decision.offers],
-        )
 
 
 # --- Zarflar -----------------------------------------------------------

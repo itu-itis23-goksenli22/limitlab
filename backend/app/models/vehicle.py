@@ -10,6 +10,8 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.models.decision import DecisionModel
+
 
 class Confidence(str, Enum):
     HIGH = "high"
@@ -96,3 +98,15 @@ class VehicleClarifyRequest(BaseModel):
     sessionId: str
     field: ClarificationField
     value: str = Field(min_length=1, max_length=100)
+
+
+class VehicleEvaluateRequest(BaseModel):
+    """Araç fiyatı ve peşinatla taşıt kredisi alabilirliği sorgusu."""
+
+    sessionId: str | None = None
+    vehiclePrice: float = Field(gt=0)
+    downPayment: float = Field(ge=0, default=0)
+
+
+class VehicleEvaluateResponse(BaseModel):
+    decision: DecisionModel

@@ -97,7 +97,10 @@ export type OfferType =
   | "ready_limit"
   | "limit_increase"
   | "installment"
-  | "savings_plan";
+  | "savings_plan"
+  | "vehicle_loan"
+  | "higher_down_payment"
+  | "lower_price_range";
 
 export interface Offer {
   type: OfferType;
@@ -155,4 +158,8 @@ export interface UserProfile {
   availableLimit: number;
   maxLimitIncrease: number;
   disposableIncome: number;
+}
+
+export interface VehicleEvaluateResponse {
+  decision: Decision;
 }

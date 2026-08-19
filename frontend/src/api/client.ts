@@ -15,6 +15,7 @@ import type {
   ProductClarificationField,
   UserProfile,
   VehicleAnalyzeResponse,
+  VehicleEvaluateResponse,
 } from "../types/contract";
 import {
   mockAnalyze,
@@ -23,6 +24,7 @@ import {
   mockClarifyProduct,
   mockConfirmPrice,
   mockDecideOffer,
+  mockEvaluateVehicle,
   mockLoanOptions,
   mockProfile,
 } from "./mock";
@@ -160,4 +162,20 @@ export async function fetchUserProfile(): Promise<UserProfile> {
   if (USE_MOCK) return mockProfile();
 
   return parse<UserProfile>(await fetch(`${API_BASE}/api/v1/user/profile`));
+}
+
+export async function evaluateVehicle(
+  vehiclePrice: number,
+  downPayment: number,
+  sessionId?: string,
+): Promise<VehicleEvaluateResponse> {
+  if (USE_MOCK) return mockEvaluateVehicle(vehiclePrice, downPayment);
+
+  return parse<VehicleEvaluateResponse>(
+    await fetch(`${API_BASE}/api/v1/vehicle/evaluate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, vehiclePrice, downPayment }),
+    }),
+  );
 }

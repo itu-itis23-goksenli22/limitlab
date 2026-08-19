@@ -7,14 +7,18 @@ import logging
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import Settings, get_settings
+from app.models.decision import DecisionModel
 from app.models.vehicle import (
     ClarificationField,
     Confidence,
     VehicleAnalyzeResponse,
     VehicleClarifyRequest,
     VehicleCondition,
+    VehicleEvaluateRequest,
+    VehicleEvaluateResponse,
 )
-from app.services import conversation, price_service, session_store
+from app.services import conversation, price_service, session_store, user_profile
+from app.services.decision_service import evaluate_vehicle_affordability
 from app.services.session_store import VehicleSession
 from app.services.upload import read_image
 from app.services.vlm_client import VLMError, build_vlm_client
@@ -147,3 +151,35 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
     if session.price is not None:
         message += "\n" + conversation.build_analysis_message(analysis, session.price).split("\n", 1)[1]
     return _to_response(session, message)
+
+
+@router.post("/evaluate", response_model=VehicleEvaluateResponse)
+def evaluate(
+    payload: VehicleEvaluateRequest,
+    settings: Settings = Depends(get_settings),
+) -> VehicleEvaluateResponse:
+    """Seçilen fiyat ve peşinatla taşıt kredisinin bütçeye uyup uymadığı.
+
+    Perakendeden farkı: taşıt kredisinin tavanı hazır limit değil — kredi aracın
+    kendisiyle güvence altında. Bu yüzden yalnızca bütçe eşikleri bakılır.
+    """
+    try:
+        decision = evaluate_vehicle_affordability(
+            user_profile.get_profile(),
+            payload.vehiclePrice,
+            payload.downPayment,
+            term_options=settings.loan_term_options,
+            monthly_rate=settings.loan_monthly_rate,
+            dti_limit=settings.dti_limit,
+            installment_to_income_limit=settings.installment_to_income_limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    logger.info(
+        "vehicle/evaluate: fiyat=%.0f peşinat=%.0f -> %s",
+        payload.vehiclePrice,
+        payload.downPayment,
+        decision.verdict.value,
+    )
+    return VehicleEvaluateResponse(decision=DecisionModel.from_decision(decision))

@@ -13,6 +13,9 @@ const OFFER_LABEL: Record<OfferType, string> = {
   limit_increase: "Limit artırımı",
   installment: "Taksit",
   savings_plan: "Birikim",
+  vehicle_loan: "Taşıt kredisi",
+  higher_down_payment: "Peşinat",
+  lower_price_range: "Alternatif",
 };
 
 /**

@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchLoanOptions } from "../api/client";
+import { evaluateVehicle, fetchLoanOptions } from "../api/client";
 import { formatTL, formatTLKurus } from "../format";
-import type { LoanSimulation, PriceRange, VehicleCondition } from "../types/contract";
+import { DecisionCard } from "./DecisionCard";
+import type {
+  Decision,
+  LoanSimulation,
+  PriceRange,
+  VehicleCondition,
+} from "../types/contract";
 
 interface Props {
   price: PriceRange;
@@ -19,6 +25,7 @@ export function LoanSimulatorCard({ price, condition }: Props) {
 
   const [downPayment, setDownPayment] = useState(() => Math.round(vehiclePrice * 0.3));
   const [options, setOptions] = useState<LoanSimulation[]>([]);
+  const [decision, setDecision] = useState<Decision | null>(null);
   const [selectedTerm, setSelectedTerm] = useState(36);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,8 +36,16 @@ export function LoanSimulatorCard({ price, condition }: Props) {
 
     setLoading(true);
     setError(null);
-    fetchLoanOptions(vehiclePrice, downPayment)
-      .then((res) => !cancelled && setOptions(res.options))
+    // Taksit tablosu ve alabilirlik birlikte: peşinat değiştikçe karar da güncellenir.
+    Promise.all([
+      fetchLoanOptions(vehiclePrice, downPayment),
+      evaluateVehicle(vehiclePrice, downPayment),
+    ])
+      .then(([taksitler, karar]) => {
+        if (cancelled) return;
+        setOptions(taksitler.options);
+        setDecision(karar.decision);
+      })
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
 
@@ -110,6 +125,8 @@ export function LoanSimulatorCard({ price, condition }: Props) {
           </p>
         </>
       )}
+
+      {decision && <DecisionCard decision={decision} />}
     </div>
   );
 }

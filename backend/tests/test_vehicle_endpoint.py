@@ -149,3 +149,54 @@ def test_end_to_end_photo_to_installment(client: TestClient):
 
     assert loan["loanAmount"] == pytest.approx(arac_fiyati - 500_000)
     assert loan["monthlyPayment"] > 0
+
+
+# --- Taşıt kredisi alabilirliği ----------------------------------------
+
+
+def _evaluate(client: TestClient, price: float, down: float):
+    return client.post(
+        "/api/v1/vehicle/evaluate",
+        json={"vehiclePrice": price, "downPayment": down},
+    )
+
+
+def test_affordable_vehicle_offers_a_loan(client: TestClient):
+    body = _evaluate(client, 900_000, 500_000).json()["decision"]
+
+    assert body["verdict"] == "affordable"
+    assert "vehicle_loan" in [o["type"] for o in body["offers"]]
+
+
+def test_expensive_vehicle_suggests_a_bigger_down_payment_not_more_debt(client: TestClient):
+    """Sorumlu bankacılık: uzun vadeye kaçmak yerine gereken peşinat söylenir."""
+    body = _evaluate(client, 2_400_000, 720_000).json()["decision"]
+    tipler = [o["type"] for o in body["offers"]]
+
+    assert body["verdict"] == "not_affordable"
+    assert tipler == ["higher_down_payment", "lower_price_range"]
+    assert "vehicle_loan" not in tipler
+
+
+def test_suggested_down_payment_actually_makes_it_affordable(client: TestClient):
+    """Önerilen peşinat gerçekten uygun sonucu vermeli — tutarsız tavsiye olmasın."""
+    fiyat = 2_400_000
+    onerilen = next(
+        o for o in _evaluate(client, fiyat, 720_000).json()["decision"]["offers"]
+        if o["type"] == "higher_down_payment"
+    )["amount"]
+
+    tekrar = _evaluate(client, fiyat, onerilen + 1).json()["decision"]
+    assert tekrar["verdict"] == "affordable"
+
+
+def test_vehicle_affordability_ignores_the_card_limit(client: TestClient):
+    """Taşıt kredisi hazır limitle sınırlı değil — 400.000 TL kredi 32.000 limitle de uygun."""
+    body = _evaluate(client, 900_000, 500_000).json()["decision"]
+
+    assert body["metrics"]["requestedAmount"] == 400_000
+    assert body["metrics"]["availableLimit"] == 32_000
+
+
+def test_down_payment_above_price_is_rejected(client: TestClient):
+    assert _evaluate(client, 500_000, 500_000).status_code == 422
