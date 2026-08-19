@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://limitini-konustur.local/contracts/vehicle-analysis.schema.json",
+  "title": "VehicleAnalysis",
+  "description": "VLM'in araç fotoğrafı analizinde döndürmesi gereken TEK çıktı. Serbest metin yok, sadece bu JSON.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "brand",
+    "model",
+    "vehicleCategory",
+    "confidence",
+    "needsClarification",
+    "clarificationField",
+    "clarificationQuestion"
+  ],
+  "properties": {
+    "brand": {
+      "type": ["string", "null"],
+      "description": "Aracın markası, ör. 'BMW'. Okunamıyorsa null.",
+      "examples": ["BMW", "Toyota", "Renault", null]
+    },
+    "model": {
+      "type": ["string", "null"],
+      "description": "Aracın modeli, ör. '3 Series'. Belirsizse null.",
+      "examples": ["3 Series", "Corolla", null]
+    },
+    "vehicleCategory": {
+      "type": "string",
+      "description": "Araç gövde tipi. Emin değilsen 'unknown'.",
+      "enum": [
+        "sedan",
+        "suv",
+        "hatchback",
+        "station_wagon",
+        "pickup",
+        "coupe",
+        "van",
+        "unknown"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "description": "Marka+model tahminine duyulan güven. 0-1 skoru yerine kategorik kullanılır.",
+      "enum": ["high", "medium", "low"]
+    },
+    "needsClarification": {
+      "type": "boolean",
+      "description": "true ise asistan kullanıcıya soru sormalı, kesin konuşmamalı."
+    },
+    "clarificationField": {
+      "type": ["string", "null"],
+      "description": "Hangi bilginin netleştirilmesi gerektiği. needsClarification=false ise null.",
+      "enum": ["brand", "model", "condition", null]
+    },
+    "clarificationQuestion": {
+      "type": ["string", "null"],
+      "description": "Kullanıcıya sorulacak Türkçe soru cümlesi. needsClarification=false ise null."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "needsClarification": { "const": true } } },
+      "then": {
+        "properties": {
+          "clarificationField": { "type": "string" },
+          "clarificationQuestion": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "needsClarification": { "const": false } } },
+      "then": {
+        "properties": {
+          "clarificationField": { "type": "null" },
+          "clarificationQuestion": { "type": "null" }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "version": "v1",
+  "schema": "../vehicle-analysis.schema.json",
+  "description": "Kişi 3'ün prompt/kontrat test seti. MockVLMClient bu dosyayı okur; gerçek VLM bağlandığında aynı dosya model değerlendirme tablosunun girdisi olur.",
+  "cases": [
+    {
+      "id": "clear_bmw_sedan",
+      "title": "Net BMW sedan — ideal durum",
+      "input": { "imageHint": "bmw_3series.jpg", "description": "Gündüz, önden çekilmiş, böbrek ızgara ve BMW logosu net" },
+      "expected": {
+        "brand": "BMW",
+        "model": "3 Series",
+        "vehicleCategory": "sedan",
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationField": null,
+        "clarificationQuestion": null
+      }
+    },
+    {
+      "id": "clear_toyota_corolla",
+      "title": "Net Toyota Corolla — ikinci pozitif örnek",
+      "input": { "imageHint": "toyota_corolla.jpg", "description": "Yandan-önden, Toyota logosu ve gövde hatları net" },
+      "expected": {
+        "brand": "Toyota",
+        "model": "Corolla",
+        "vehicleCategory": "sedan",
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationField": null,
+        "clarificationQuestion": null
+      }
+    },
+    {
+      "id": "blurry_photo",
+      "title": "Bulanık fotoğraf — düşük güven",
+      "input": { "imageHint": "blurry_car.jpg", "description": "Hareket halinde çekilmiş, detaylar seçilmiyor" },
+      "expected": {
+        "brand": null,
+        "model": null,
+        "vehicleCategory": "unknown",
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Fotoğraf biraz bulanık çıkmış, aracın markasını yazar mısın?"
+      }
+    },
+    {
+      "id": "logo_only_model_unclear",
+      "title": "Marka net, model belirsiz",
+      "input": { "imageHint": "bmw_logo_closeup.jpg", "description": "BMW logosu net ama gövdenin tamamı kadrajda değil" },
+      "expected": {
+        "brand": "BMW",
+        "model": null,
+        "vehicleCategory": "sedan",
+        "confidence": "medium",
+        "needsClarification": true,
+        "clarificationField": "model",
+        "clarificationQuestion": "BMW olduğundan eminim — 3 Serisi mi, 4 Serisi mi?"
+      }
+    },
+    {
+      "id": "no_logo_visible",
+      "title": "Logo görünmüyor — marka sorulmalı",
+      "input": { "imageHint": "car_rear_nologo.jpg", "description": "Arkadan çekilmiş, amblem kadraj dışında" },
+      "expected": {
+        "brand": null,
+        "model": null,
+        "vehicleCategory": "hatchback",
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Fotoğraftan markayı net seçemedim, aracın markasını yazar mısın?"
+      }
+    },
+    {
+      "id": "night_photo",
+      "title": "Gece / karanlık çekim",
+      "input": { "imageHint": "night_car.jpg", "description": "Düşük ışık, sadece silüet ve farlar görünüyor" },
+      "expected": {
+        "brand": null,
+        "model": null,
+        "vehicleCategory": "suv",
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Fotoğraf karanlık çıkmış, aracın markasını yazar mısın?"
+      }
+    },
+    {
+      "id": "not_a_vehicle",
+      "title": "Fotoğrafta araç yok — uydurma yasak",
+      "input": { "imageHint": "shoes.jpg", "description": "Ayakkabı fotoğrafı (Senaryo A görseli yanlışlıkla araç akışına düşmüş)" },
+      "expected": {
+        "brand": null,
+        "model": null,
+        "vehicleCategory": "unknown",
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Fotoğrafta bir araç göremedim, aracın markasını yazar mısın?"
+      }
+    },
+    {
+      "id": "multiple_vehicles",
+      "title": "Birden fazla araç — en ön plandaki analiz edilir",
+      "input": { "imageHint": "parking_lot.jpg", "description": "Otopark; ön planda beyaz Renault Clio, arkada başka araçlar" },
+      "expected": {
+        "brand": "Renault",
+        "model": "Clio",
+        "vehicleCategory": "hatchback",
+        "confidence": "medium",
+        "needsClarification": true,
+        "clarificationField": "model",
+        "clarificationQuestion": "Ön plandaki aracı Renault Clio olarak tahmin ettim, doğru mu?"
+      }
+    }
+  ]
+}
