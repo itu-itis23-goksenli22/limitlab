@@ -81,9 +81,9 @@ def _handle_image(
 
     if secilen is None:
         # Uydurma yok: hangi senaryoda olduğumuzu bilmiyorsak soruyoruz.
-        # Fotoğraf saklanır, kullanıcı yanıtlayınca yeniden yüklemesi gerekmez.
+        # Fotoğraf sunucuda tutulmaz — istemci elindekini yanıtla birlikte
+        # tekrar gönderir. Böylece sunucu durumsuz kalır (serverless uyumu).
         sid = session_id or session_store.new_session_id()
-        session_store.save_pending_image(sid, data, filename)
         return ChatResponse(
             sessionId=sid,
             message="Fotoğrafı aldım.",
@@ -154,15 +154,6 @@ def _handle_text(
     intent: Intent | None,
     settings: Settings | None = None,
 ) -> ChatResponse:
-    # Senaryosu sorulmuş bir fotoğraf bekliyorsa, bu yanıt onu çözer.
-    if intent in _INTENT_TO_SCENARIO:
-        bekleyen = session_store.take_pending_image(session_id)
-        if bekleyen is not None:
-            data, filename = bekleyen
-            return _analyze(
-                _INTENT_TO_SCENARIO[intent], data, filename, session_id, settings or get_settings()
-            )
-
     session = session_store.get(session_id) if session_id else None
 
     # Bekleyen bir soru varsa metin onun yanıtıdır.

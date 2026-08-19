@@ -422,3 +422,39 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   cursor: pointer;
 }
 .notice__close:hover { background: var(--panel-2); color: var(--text); }
+
+/* --- Erişim anahtarı ekranı ---------------------------------------- */
+.gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.gate__card {
+  width: 100%;
+  max-width: 360px;
+  padding: 28px 24px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gate__title { margin: 0; font-size: 20px; font-weight: 650; }
+.gate__text { margin: 0; font-size: 13px; color: var(--muted); }
+.gate__form { display: flex; flex-direction: column; gap: 10px; }
+.gate__input {
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+}
+.gate__input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.gate__error { margin: 0; font-size: 13px; color: var(--danger); }

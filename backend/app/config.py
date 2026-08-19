@@ -56,6 +56,17 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-flash-latest"
     gemini_base_url: str = "https://generativelanguage.googleapis.com"
 
+    # --- Erişim koruması --------------------------------------------------
+    app_access_token: str = ""
+    """Tanımlıysa /api/* çağrıları bu token'ı ister. Gizlilik için değil, model
+    kotasını korumak için: korumasız bir analiz endpoint'i herkesin bedava
+    VLM proxy'si olur. Boşsa koruma kapalıdır (yerel geliştirme)."""
+
+    # --- Oturum deposu ----------------------------------------------------
+    redis_url: str = ""
+    """Boşsa oturumlar bellekte tutulur (tek süreç). Serverless dağıtımda
+    (Vercel) zorunlu: her istek farklı instance'a düşebilir."""
+
     # --- Upload / API ----------------------------------------------------
     max_upload_mb: int = 10
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]

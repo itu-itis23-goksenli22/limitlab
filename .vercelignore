@@ -1,0 +1,9 @@
+# Yerel kopyalar ve arşivler dağıtıma girmesin
+*kopyası*
+*.zip
+.venv/
+backend/.venv/
+backend/tests/
+node_modules/
+frontend/dist/
+docs/

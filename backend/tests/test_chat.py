@@ -125,21 +125,26 @@ def test_photo_without_intent_asks_which_scenario(client: TestClient):
     assert [q["label"] for q in body["quickReplies"]] == ["Ürün", "Araç", "Mekân"]
 
 
-def test_answering_the_scenario_analyses_the_stored_photo(client: TestClient):
-    """Kullanıcı fotoğrafı ikinci kez yüklemek zorunda kalmamalı."""
+def test_answering_the_scenario_with_the_photo_resent_analyses_it(client: TestClient):
+    """Senaryo sorulduktan sonra istemci fotoğrafı yanıtla birlikte tekrar gönderir.
+
+    Sunucu fotoğrafı saklamaz — durumsuz kalması serverless dağıtımı için gerekli;
+    kullanıcı açısından fark yok, dosyayı arayüz elinde tutuyor.
+    """
     sid = send_photo(client, "kadikoy_restoran.png")["sessionId"]
 
-    body = say(client, "restoran", sid)
+    body = send_photo(client, "kadikoy_restoran.png", message="restoran", session_id=sid)
 
     assert body["scenario"] == "restaurant"
     assert body["restaurantAnalysis"]["venueName"] == "Çiya Sofrası"
+    assert body["sessionId"] == sid
 
 
-def test_stored_photo_is_consumed_only_once(client: TestClient):
-    sid = send_photo(client, "kadikoy_restoran.png")["sessionId"]
-    say(client, "restoran", sid)
+def test_server_keeps_no_image_state(client: TestClient):
+    """Durumsuzluk sözleşmesi: fotoğraf baytları sunucuda tutulmaz."""
+    send_photo(client, "kadikoy_restoran.png")
 
-    assert session_store.take_pending_image(sid) is None
+    assert not hasattr(session_store, "take_pending_image")
 
 
 # --- Serbest metinle clarification yanıtlama ---------------------------

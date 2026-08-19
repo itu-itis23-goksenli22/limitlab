@@ -42,7 +42,27 @@ export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
 export class ApiError extends Error {}
 
+/** Sunucu erişim anahtarı istiyor — arayüz kullanıcıdan alıp saklar. */
+export class UnauthorizedError extends ApiError {}
+
+const TOKEN_KEY = "limitini.accessToken";
+
+export const getAccessToken = (): string =>
+  localStorage.getItem(TOKEN_KEY) ?? "";
+
+export const setAccessToken = (token: string): void =>
+  localStorage.setItem(TOKEN_KEY, token.trim());
+
+/** Anahtar varsa her isteğe eklenir; yoksa başlık hiç gönderilmez. */
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = getAccessToken();
+  return token ? { ...extra, "x-access-token": token } : extra;
+}
+
 async function parse<T>(response: Response): Promise<T> {
+  if (response.status === 401) {
+    throw new UnauthorizedError("Erişim anahtarı gerekli.");
+  }
   if (!response.ok) {
     let detail = `İstek başarısız (${response.status})`;
     try {
@@ -67,7 +87,9 @@ export async function analyzeVehicle(
   if (sessionId) form.append("sessionId", sessionId);
 
   return parse<VehicleAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/vehicle/analyze`, { method: "POST", body: form }),
+    await fetch(`${API_BASE}/api/v1/vehicle/analyze`, {
+      method: "POST", body: form, headers: authHeaders(),
+    }),
   );
 }
 
@@ -81,7 +103,7 @@ export async function clarifyVehicle(
   return parse<VehicleAnalyzeResponse>(
     await fetch(`${API_BASE}/api/v1/vehicle/clarify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ sessionId, field, value }),
     }),
   );
@@ -96,7 +118,7 @@ export async function fetchLoanOptions(
   return parse<LoanOptionsResponse>(
     await fetch(`${API_BASE}/api/v1/loan/options`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ vehiclePrice, downPayment }),
     }),
   );
@@ -115,7 +137,9 @@ export async function analyzeProduct(
   if (sessionId) form.append("sessionId", sessionId);
 
   return parse<ProductAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/product/analyze`, { method: "POST", body: form }),
+    await fetch(`${API_BASE}/api/v1/product/analyze`, {
+      method: "POST", body: form, headers: authHeaders(),
+    }),
   );
 }
 
@@ -129,7 +153,7 @@ export async function clarifyProduct(
   return parse<ProductAnalyzeResponse>(
     await fetch(`${API_BASE}/api/v1/product/clarify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ sessionId, field, value }),
     }),
   );
@@ -144,7 +168,7 @@ export async function confirmPrice(
   return parse<ProductAnalyzeResponse>(
     await fetch(`${API_BASE}/api/v1/product/confirm-price`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ sessionId, price }),
     }),
   );
@@ -160,7 +184,7 @@ export async function decideOffer(
   return parse<OfferDecisionResponse>(
     await fetch(`${API_BASE}/api/v1/product/offer`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ sessionId, offerType, action }),
     }),
   );
@@ -169,7 +193,7 @@ export async function decideOffer(
 export async function fetchUserProfile(): Promise<UserProfile> {
   if (USE_MOCK) return mockProfile();
 
-  return parse<UserProfile>(await fetch(`${API_BASE}/api/v1/user/profile`));
+  return parse<UserProfile>(await fetch(`${API_BASE}/api/v1/user/profile`, { headers: authHeaders() }));
 }
 
 export async function evaluateVehicle(
@@ -182,7 +206,7 @@ export async function evaluateVehicle(
   return parse<VehicleEvaluateResponse>(
     await fetch(`${API_BASE}/api/v1/vehicle/evaluate`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ sessionId, vehiclePrice, downPayment }),
     }),
   );
@@ -202,7 +226,9 @@ export async function sendChat(input: {
   if (input.sessionId) form.append("sessionId", input.sessionId);
 
   return parse<ChatResponse>(
-    await fetch(`${API_BASE}/api/v1/chat`, { method: "POST", body: form }),
+    await fetch(`${API_BASE}/api/v1/chat`, {
+      method: "POST", body: form, headers: authHeaders(),
+    }),
   );
 }
 
@@ -215,7 +241,7 @@ export async function fetchPendingNotification(
   if (sessionId) url.searchParams.set("sessionId", sessionId);
 
   const body = await parse<{ notification: PendingNotification | null }>(
-    await fetch(url),
+    await fetch(url, { headers: authHeaders() }),
   );
   return body.notification;
 }
@@ -224,7 +250,7 @@ export async function dismissNotification(sessionId: string): Promise<void> {
   if (USE_MOCK) return;
   await fetch(`${API_BASE}/api/v1/notifications/dismiss`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ sessionId }),
   });
 }

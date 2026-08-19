@@ -1,22 +1,42 @@
-"""Basit in-memory oturum deposu.
+"""Oturum deposu.
 
-Prototip için yeterli: sessionId ile son analiz, fiyat ve karar saklanır; böylece
-kullanıcı bir soruya yanıt verdiğinde fotoğrafı yeniden yüklemesi gerekmez.
+sessionId ile son analiz, fiyat ve karar saklanır; kullanıcı bir soruya yanıt
+verdiğinde bağlam kaybolmasın diye.
 
-Not: process yeniden başlarsa oturumlar kaybolur. Kalıcılık gerekirse Redis'e taşınır;
-arayüz (save/get) aynı kalacak şekilde tasarlandı.
+İki arka uç var:
+
+- **bellek** (varsayılan): tek süreçte çalışır, yerel geliştirme için yeterli.
+- **Redis** (`REDIS_URL` tanımlıysa): serverless dağıtımda zorunlu. Vercel'de her
+  istek farklı bir instance'a düşebildiği için bellek içi sözlük işe yaramaz —
+  kullanıcı fotoğrafı bir instance'a yükler, yanıtı başka bir instance alır ve
+  oturum "bulunamadı" olur.
+
+Oturumlar JSON'a çevrilerek saklanır; fotoğraf baytları hiç tutulmaz.
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import uuid
 from dataclasses import dataclass, field
-from typing import TypeVar
+from typing import Any, Protocol, TypeVar
 
 from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
-from app.services.decision_service import AffordabilityDecision
+from app.services.decision_service import (
+    AffordabilityDecision,
+    AffordabilityMetrics,
+    Offer,
+    OfferType,
+    Verdict,
+)
+
+logger = logging.getLogger(__name__)
+
+SESSION_TTL_SECONDS = 60 * 60 * 6
+"""Oturumlar altı saat sonra düşer; prototip için fazlasıyla yeterli."""
 
 
 @dataclass
@@ -57,11 +77,150 @@ class RestaurantSession:
 Session = VehicleSession | ProductSession | RestaurantSession
 T = TypeVar("T", VehicleSession, ProductSession, RestaurantSession)
 
-_SESSIONS: dict[str, Session] = {}
+_KINDS: dict[str, tuple[type, type]] = {
+    "vehicle": (VehicleSession, VehicleAnalysis),
+    "product": (ProductSession, ProductAnalysis),
+    "restaurant": (RestaurantSession, RestaurantAnalysis),
+}
+_KIND_BY_TYPE = {cls: ad for ad, (cls, _) in _KINDS.items()}
 
-#: Senaryosu henüz bilinmeyen fotoğraflar. Kullanıcı "araç" deyince analiz edilir,
-#: böylece fotoğrafı ikinci kez yüklemesi gerekmez.
-_PENDING_IMAGES: dict[str, tuple[bytes, str]] = {}
+
+# --- Seri hale getirme --------------------------------------------------
+
+
+def _decision_to_dict(d: AffordabilityDecision) -> dict:
+    return {
+        "verdict": d.verdict.value,
+        "headline": d.headline,
+        "reasons": list(d.reasons),
+        "metrics": vars(d.metrics),
+        "offers": [{**vars(o), "type": o.type.value} for o in d.offers],
+    }
+
+
+def _decision_from_dict(raw: dict) -> AffordabilityDecision:
+    return AffordabilityDecision(
+        verdict=Verdict(raw["verdict"]),
+        headline=raw["headline"],
+        reasons=list(raw["reasons"]),
+        metrics=AffordabilityMetrics(**raw["metrics"]),
+        offers=[Offer(**{**o, "type": OfferType(o["type"])}) for o in raw["offers"]],
+    )
+
+
+def _dump(session: Session) -> str:
+    kind = _KIND_BY_TYPE[type(session)]
+    veri: dict[str, Any] = {"kind": kind}
+
+    for alan, deger in vars(session).items():
+        if alan == "analysis":
+            veri[alan] = deger.model_dump(mode="json")
+        elif alan == "price":
+            veri[alan] = deger.model_dump(mode="json") if deger else None
+        elif alan == "decision":
+            veri[alan] = _decision_to_dict(deger) if deger else None
+        elif alan == "condition":
+            veri[alan] = deger.value if deger else None
+        else:
+            veri[alan] = deger
+
+    return json.dumps(veri, ensure_ascii=False)
+
+
+def _load(payload: str) -> Session:
+    veri = json.loads(payload)
+    session_cls, analysis_cls = _KINDS[veri.pop("kind")]
+
+    veri["analysis"] = analysis_cls.model_validate(veri["analysis"])
+    if veri.get("price"):
+        veri["price"] = PriceRange.model_validate(veri["price"])
+    if veri.get("decision"):
+        veri["decision"] = _decision_from_dict(veri["decision"])
+    if veri.get("condition"):
+        veri["condition"] = VehicleCondition(veri["condition"])
+
+    return session_cls(**veri)
+
+
+# --- Arka uçlar ---------------------------------------------------------
+
+
+class _Backend(Protocol):
+    def read(self, session_id: str) -> str | None: ...
+    def write(self, session_id: str, payload: str) -> None: ...
+    def all_payloads(self) -> list[str]: ...
+    def wipe(self) -> None: ...
+
+
+class _MemoryBackend:
+    """Tek süreçte çalışır; yerel geliştirme için."""
+
+    def __init__(self) -> None:
+        self._data: dict[str, str] = {}
+
+    def read(self, session_id: str) -> str | None:
+        return self._data.get(session_id)
+
+    def write(self, session_id: str, payload: str) -> None:
+        self._data[session_id] = payload
+
+    def all_payloads(self) -> list[str]:
+        return list(self._data.values())
+
+    def wipe(self) -> None:
+        self._data.clear()
+
+
+class _RedisBackend:
+    """Serverless dağıtım için; instance'lar arası paylaşımlı."""
+
+    PREFIX = "limitini:session:"
+
+    def __init__(self, url: str) -> None:
+        import redis  # yalnızca REDIS_URL tanımlıysa gerekli
+
+        self._r = redis.from_url(url, decode_responses=True)
+
+    def read(self, session_id: str) -> str | None:
+        return self._r.get(self.PREFIX + session_id)
+
+    def write(self, session_id: str, payload: str) -> None:
+        self._r.set(self.PREFIX + session_id, payload, ex=SESSION_TTL_SECONDS)
+
+    def all_payloads(self) -> list[str]:
+        anahtarlar = list(self._r.scan_iter(match=self.PREFIX + "*", count=200))
+        return [p for p in self._r.mget(anahtarlar) if p] if anahtarlar else []
+
+    def wipe(self) -> None:
+        for anahtar in self._r.scan_iter(match=self.PREFIX + "*", count=200):
+            self._r.delete(anahtar)
+
+
+_backend: _Backend | None = None
+
+
+def _get_backend() -> _Backend:
+    global _backend
+    if _backend is None:
+        from app.config import get_settings
+
+        url = get_settings().redis_url
+        if url:
+            _backend = _RedisBackend(url)
+            logger.info("Oturumlar Redis'te tutuluyor.")
+        else:
+            _backend = _MemoryBackend()
+            logger.info("Oturumlar bellekte tutuluyor (tek süreç).")
+    return _backend
+
+
+def reset_backend() -> None:
+    """Testler ve yapılandırma değişikliği için."""
+    global _backend
+    _backend = None
+
+
+# --- Genel arayüz -------------------------------------------------------
 
 
 def new_session_id() -> str:
@@ -69,46 +228,36 @@ def new_session_id() -> str:
 
 
 def save(session: T) -> T:
-    _SESSIONS[session.session_id] = session
+    _get_backend().write(session.session_id, _dump(session))
     return session
 
 
 def get(session_id: str) -> Session | None:
-    return _SESSIONS.get(session_id)
+    payload = _get_backend().read(session_id)
+    return _load(payload) if payload else None
 
 
 def get_typed(session_id: str, kind: type[T]) -> T | None:
     """Oturumu yalnızca beklenen türdeyse döner (araç oturumu ürün akışına sızmasın)."""
-    session = _SESSIONS.get(session_id)
+    session = get(session_id)
     return session if isinstance(session, kind) else None
 
 
 def pending_offers() -> list[ProductSession | RestaurantSession]:
     """Teklif sunulmuş ama yanıtsız bırakılmış oturumlar.
 
-    Yarım kalan sohbet bildirimi (mock push) bu listeyi kullanacak.
+    Yarım kalan sohbet bildirimi bu listeyi kullanır.
     """
+    oturumlar = [_load(p) for p in _get_backend().all_payloads()]
     return [
         s
-        for s in _SESSIONS.values()
+        for s in oturumlar
         if isinstance(s, ProductSession | RestaurantSession)
         and s.decision is not None
         and s.offer_outcome is None
     ]
 
 
-def save_pending_image(session_id: str, data: bytes, filename: str) -> None:
-    _PENDING_IMAGES[session_id] = (data, filename)
-
-
-def take_pending_image(session_id: str | None) -> tuple[bytes, str] | None:
-    """Bekleyen fotoğrafı alır ve kuyruktan düşürür."""
-    if session_id is None:
-        return None
-    return _PENDING_IMAGES.pop(session_id, None)
-
-
 def clear() -> None:
     """Testler için."""
-    _SESSIONS.clear()
-    _PENDING_IMAGES.clear()
+    _get_backend().wipe()

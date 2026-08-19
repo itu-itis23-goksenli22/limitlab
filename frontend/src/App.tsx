@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  UnauthorizedError,
   decideOffer,
   dismissNotification,
   fetchPendingNotification,
   fetchUserProfile,
   sendChat,
+  setAccessToken,
   USE_MOCK,
 } from "./api/client";
 import { Composer } from "./components/Composer";
@@ -14,6 +16,7 @@ import { MessageBubble } from "./components/MessageBubble";
 import { NotificationBanner } from "./components/NotificationBanner";
 import { OfferList } from "./components/OfferList";
 import { ProductResultCard } from "./components/ProductResultCard";
+import { TokenGate } from "./components/TokenGate";
 import { RestaurantResultCard } from "./components/RestaurantResultCard";
 import { VehicleResultCard } from "./components/VehicleResultCard";
 import { formatTL } from "./format";
@@ -85,12 +88,21 @@ export default function App() {
   const [notification, setNotification] = useState<PendingNotification | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsToken, setNeedsToken] = useState(false);
 
   const chatRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchUserProfile().then(setProfile).catch(() => setProfile(null));
+    fetchUserProfile()
+      .then((p) => {
+        setProfile(p);
+        setNeedsToken(false);
+      })
+      .catch((err) => {
+        if (err instanceof UnauthorizedError) setNeedsToken(true);
+        else setProfile(null);
+      });
   }, []);
 
   /**
@@ -146,7 +158,8 @@ export default function App() {
     try {
       await work();
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof UnauthorizedError) setNeedsToken(true);
+      else setError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -233,6 +246,24 @@ export default function App() {
 
   /** Sadece son hızlı yanıt grubu tıklanabilir. */
   const lastQuickId = [...messages].reverse().find((m) => m.kind === "quickReplies")?.id;
+
+  if (needsToken) {
+    return (
+      <TokenGate
+        error={error}
+        onSubmit={(token) => {
+          setAccessToken(token);
+          setError(null);
+          fetchUserProfile()
+            .then((p) => {
+              setProfile(p);
+              setNeedsToken(false);
+            })
+            .catch(() => setError("Anahtar kabul edilmedi, tekrar dener misin?"));
+        }}
+      />
+    );
+  }
 
   return (
     <div className="app">

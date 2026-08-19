@@ -1,6 +1,7 @@
 """Limitini Konuştur — backend / orchestrator giriş noktası."""
 
 import logging
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -8,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
+from app.middleware import AccessTokenMiddleware
 from app.routers import chat, loan, notifications, product, restaurant, user, vehicle
 
 logging.basicConfig(
@@ -34,6 +36,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+if settings.app_access_token:
+    app.add_middleware(AccessTokenMiddleware, token=settings.app_access_token)
+    logging.getLogger(__name__).info("Erişim koruması etkin.")
+
 app.include_router(chat.router)
 app.include_router(product.router)
 app.include_router(restaurant.router)
@@ -58,7 +64,8 @@ def health() -> dict:
 
 
 # Statik dosyalar EN SONA mount edilir: yukarıdaki API yolları önce eşleşsin.
-if FRONTEND_DIST.is_dir():
+# Vercel'de arayüzü platform statik olarak sunar; fonksiyonun mount etmesi gereksiz.
+if FRONTEND_DIST.is_dir() and not os.getenv("VERCEL"):
     app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
     logging.getLogger(__name__).info("Arayüz sunuluyor: %s", FRONTEND_DIST)
 else:
