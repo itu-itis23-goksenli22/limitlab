@@ -19,6 +19,7 @@ import type {
   VehicleAnalyzeResponse,
   VehicleEvaluateResponse,
 } from "../types/contract";
+import { demoChat } from "./demoChat";
 import {
   mockAnalyze,
   mockAnalyzeProduct,
@@ -188,6 +189,8 @@ export async function sendChat(input: {
   image?: File;
   sessionId?: string;
 }): Promise<ChatResponse> {
+  if (USE_MOCK) return demoChat(input);
+
   const form = new FormData();
   if (input.message) form.append("message", input.message);
   if (input.image) form.append("image", input.image);
