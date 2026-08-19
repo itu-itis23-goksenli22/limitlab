@@ -55,12 +55,39 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chatRef = useRef<HTMLElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
 
-  // Yeni mesaj geldiğinde sohbeti sona kaydır.
+  /**
+   * Sohbeti sona kaydırır. Kart içerikleri (kredi tablosu, fotoğraf) sonradan
+   * yüklendiği için sadece mesaj sayısını dinlemek yetmiyor — içerik yüksekliği
+   * her değiştiğinde tekrar kaydırıyoruz. Kullanıcı yukarı kaydırdıysa karışmayız.
+   */
   useEffect(() => {
     const el = chatRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, busy]);
+    const inner = innerRef.current;
+    if (!el || !inner) return;
+
+    // Not: "scroll" olayını dinleyemiyoruz — smooth kaydırma sırasında da tetiklenir
+    // ve kendi kaydırmamızı kullanıcı hareketi sanardık. Bu yüzden doğrudan
+    // kullanıcı girdisini dinliyoruz.
+    let pinned = true;
+    const onUserScroll = () => {
+      pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    };
+    el.addEventListener("wheel", onUserScroll, { passive: true });
+    el.addEventListener("touchmove", onUserScroll, { passive: true });
+
+    const observer = new ResizeObserver(() => {
+      if (pinned) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    });
+    observer.observe(inner);
+
+    return () => {
+      el.removeEventListener("wheel", onUserScroll);
+      el.removeEventListener("touchmove", onUserScroll);
+      observer.disconnect();
+    };
+  }, []);
 
   const push = (...items: Message[]) => setMessages((prev) => [...prev, ...items]);
 
@@ -160,6 +187,7 @@ export default function App() {
       </header>
 
       <main className="chat" ref={chatRef}>
+        <div className="chat__inner" ref={innerRef}>
         {messages.map((m) => {
           switch (m.kind) {
             case "text":
@@ -205,6 +233,7 @@ export default function App() {
             <span className="typing"><i /><i /><i /></span>
           </MessageBubble>
         )}
+        </div>
       </main>
 
       {error && <p className="error">{error}</p>}

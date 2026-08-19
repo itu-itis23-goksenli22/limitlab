@@ -63,11 +63,15 @@ body {
 /* --- Chat --------------------------------------------------------- */
 .chat {
   flex: 1;
+  overflow-y: auto;
+}
+
+/* Yükseklik değişimini ResizeObserver ile izleyebilmek için ayrı sarmalayıcı. */
+.chat__inner {
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow-y: auto;
 }
 
 .row { display: flex; gap: 8px; align-items: flex-end; }
