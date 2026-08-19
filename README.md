@@ -40,19 +40,25 @@ Swagger dokümantasyonu: http://localhost:8000/docs
 
 | Kişi | Sorumluluk | Dosyalar |
 |---|---|---|
-| **Kişi 1** | Chat ekranı, fotoğraf yükleme, sonuç ve teklif kartları | `frontend/src/` |
+| **Kişi 1** | Chat ekranı, fotoğraf yükleme, sonuç / karar / teklif kartları | `frontend/src/` |
 | **Kişi 2** | Orchestrator, endpointler, hata yönetimi, oturum, loglama | `backend/app/routers/`, `main.py`, `session_store.py` |
-| **Kişi 3** | VLM kontratı, prompt, clarification kuralları, test senaryoları | `contracts/`, `backend/app/services/vlm_client.py` |
-| **Kişi 4** | Taşıt kredisi simülasyonu | `backend/app/services/loan_service.py`, `tests/test_loan_service.py` |
+| **Kişi 3** | VLM kontratları, promptlar, clarification kuralları, test senaryoları | `contracts/`, `backend/app/services/vlm_client.py` |
+| **Kişi 4** | Kredi simülasyonu ve karar motoru | `backend/app/services/loan_service.py`, `decision_service.py` |
 
 ## Ortak kontrat — önce burayı okuyun
 
 Projenin bel kemiği `contracts/` klasörü. 4 kişi de birbirini beklemeden çalışabilsin diye
 model çıktısının formatı en baştan sabitlendi — serbest metin yok, sadece JSON:
 
+**Senaryo A — ürün**
+- [`contracts/product-analysis.schema.json`](contracts/product-analysis.schema.json) — **kaynak doğru**
+- [`contracts/prompts/product_analysis_v1.md`](contracts/prompts/product_analysis_v1.md)
+- [`contracts/test-cases/product_cases.json`](contracts/test-cases/product_cases.json) — 8 senaryo
+
+**Senaryo C — araç**
 - [`contracts/vehicle-analysis.schema.json`](contracts/vehicle-analysis.schema.json) — **kaynak doğru**
-- [`contracts/prompts/vehicle_analysis_v1.md`](contracts/prompts/vehicle_analysis_v1.md) — prompt + clarification kuralları
-- [`contracts/test-cases/vehicle_cases.json`](contracts/test-cases/vehicle_cases.json) — 8 değerlendirme senaryosu
+- [`contracts/prompts/vehicle_analysis_v1.md`](contracts/prompts/vehicle_analysis_v1.md)
+- [`contracts/test-cases/vehicle_cases.json`](contracts/test-cases/vehicle_cases.json) — 8 senaryo
 
 ```json
 {
@@ -67,20 +73,39 @@ model çıktısının formatı en baştan sabitlendi — serbest metin yok, sade
 ```
 
 Şema değişirse şu iki dosya **birlikte** güncellenir:
-`backend/app/models/vehicle.py` ve `frontend/src/types/contract.ts`.
+`backend/app/models/{vehicle,product}.py` ve `frontend/src/types/contract.ts`.
+
+### Karar motoru
+
+Alabilirlik kural tabanlı ve açıklanabilirdir — kara kutu skor yok, üç eşik var
+([`decision_service.py`](backend/app/services/decision_service.py)):
+
+| Kural | Eşik |
+|---|---|
+| Yeni taksit / aylık gelir | ≤ %30 |
+| Toplam borç / aylık gelir (DTI) | ≤ %50 |
+| Taksit sonrası kalan nefes payı | > 0 |
+
+Uyan **en kısa** vade seçilir (gereksiz faizden kaçınmak için). Her karar gerekçe listesiyle döner
+ve arayüzde olduğu gibi gösterilir.
 
 ## API
 
 | Method | Yol | Ne yapar |
 |---|---|---|
 | `GET` | `/health` | Servis durumu, mock modu, faiz oranı |
-| `POST` | `/api/v1/vehicle/analyze` | `multipart/form-data` (`image`, opsiyonel `sessionId`) → analiz + fiyat aralığı |
-| `POST` | `/api/v1/vehicle/clarify` | Kullanıcının marka/model/sıfır-2.el yanıtını oturuma işler |
+| `GET` | `/api/v1/user/profile` | Mock gelir/gider/limit profili |
+| `POST` | `/api/v1/product/analyze` | `multipart/form-data` → ürün tanıma + tahmini fiyat aralığı |
+| `POST` | `/api/v1/product/clarify` | Marka / ürün adı / fiyat yanıtı |
+| `POST` | `/api/v1/product/confirm-price` | Doğrulanmış fiyatla karar motorunu çalıştırır |
+| `POST` | `/api/v1/product/offer` | Teklif kabul / ret |
+| `POST` | `/api/v1/vehicle/analyze` | `multipart/form-data` → araç analizi + fiyat aralığı |
+| `POST` | `/api/v1/vehicle/clarify` | Marka / model / sıfır-2.el yanıtı |
 | `POST` | `/api/v1/loan/simulate` | Tek vade için taksit |
-| `POST` | `/api/v1/loan/options` | Tüm vadeler (12/24/36/48) için taksit tablosu |
+| `POST` | `/api/v1/loan/options` | Tüm vadeler için taksit tablosu |
 
 ```bash
-curl -s -F "image=@backend/tests/fixtures/bmw_3series.png;type=image/png" localhost:8000/api/v1/vehicle/analyze
+curl -s -F "image=@backend/tests/fixtures/nike_air_force.png;type=image/png" localhost:8000/api/v1/product/analyze
 ```
 
 ```bash
@@ -111,6 +136,21 @@ cd frontend && npx tsc --noEmit && npm run build
 
 Mock istemci dosya adına göre deterministik senaryo döndürür — demo ve test için:
 
+**Ürün akışı (`/product/analyze`)**
+
+| Dosya adı içeriyorsa | Senaryo |
+|---|---|
+| `nike` / `sneaker` (veya eşleşme yok) | Nike Air Force 1, yüksek güven, 4.000–5.200 TL |
+| `adidas` / `samba` | Adidas Samba, yüksek güven |
+| `logo` | Marka net, model sorar |
+| `generic` / `nologo` | Marka sorar |
+| `bag` / `canta` | Fiyat bilinmiyor → fiyat sorar |
+| `watch` / `luxury` | Omega Seamaster, 280–420 bin TL → fiyat sorar (alabilirlik reddi demosu) |
+| `blurry` / `bulanik` | Düşük güven → ne almak istediğini sorar |
+| `landscape` / `manzara` | Ürün değil |
+
+**Araç akışı (`/vehicle/analyze`)**
+
 | Dosya adı içeriyorsa | Senaryo |
 |---|---|
 | `bmw` (veya eşleşme yok) | BMW 3 Series, yüksek güven |
@@ -125,6 +165,7 @@ Mock istemci dosya adına göre deterministik senaryo döndürür — demo ve te
 ## Ayarlar
 
 Backend `backend/.env` (bkz. `.env.example`): `LOAN_MONTHLY_RATE`, `LOAN_TERM_OPTIONS`,
+`RETAIL_TERM_OPTIONS`, `DTI_LIMIT`, `INSTALLMENT_TO_INCOME_LIMIT`, `SAVINGS_RATE`,
 `USE_MOCK_VLM`, `VLM_BASE_URL`, `MAX_UPLOAD_MB`, `CORS_ORIGINS`.
 Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 
@@ -139,8 +180,11 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 
 ## Sonraki adımlar
 
+- [x] Senaryo A (ürün) uçtan uca
+- [x] Karar motoru: gelir-gider ve mevcut limite göre alabilirlik
 - [ ] Gerçek VLM endpointinin bağlanması (`RealVLMClient`)
-- [ ] Senaryo A (Ayakkabı — brief'te *Must*) aynı desenle eklenmesi
-- [ ] Karar motoru: gelir-gider ve mevcut limite göre alabilirlik değerlendirmesi
-- [ ] Yarım kalan sohbet için oturum saklama + mock push bildirimi
+- [ ] Senaryo B (Restoran): fotoğraftan mekân/semt tahmini, kişi başı ortalama hesap
+- [ ] Yarım kalan sohbet bildirimi — altyapı hazır (`session_store.pending_offers()`),
+      mock push ve zamanlayıcı eksik
+- [ ] Orchestrator'da niyet tespiti (şu an senaryoyu kullanıcı seçiyor)
 - [ ] Oturumların Redis'e taşınması (şu an in-memory, process yeniden başlarsa kaybolur)

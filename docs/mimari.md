@@ -1,25 +1,29 @@
-# Mimari Notu — Araç Senaryosu
+# Mimari Notu
 
 ## Bileşenler
 
 ```
-┌─────────────────────────────────────────────┐
-│ Frontend (React + Vite + TS)                │
-│  ChatWindow · PhotoUpload · VehicleResult   │
-│  ClarificationPrompt · LoanSimulator        │
-└──────────────────┬──────────────────────────┘
-                   │ multipart/form-data + JSON
-┌──────────────────▼──────────────────────────┐
-│ Orchestrator (FastAPI)                      │
-│  routers/vehicle.py · routers/loan.py       │
-│  session_store (sessionId) · conversation   │
-└───┬───────────────┬──────────────────┬──────┘
-    │               │                  │
-┌───▼──────┐  ┌─────▼───────┐  ┌───────▼──────┐
-│ VLM      │  │ Fiyat       │  │ Kredi        │
-│ (mock)   │  │ servisi     │  │ servisi      │
-│          │  │ (mock DB)   │  │ (saf Python) │
-└──────────┘  └─────────────┘  └──────────────┘
+┌──────────────────────────────────────────────────────┐
+│ Frontend (React + Vite + TS)                         │
+│  ScenarioPicker · PhotoUpload · ChatWindow           │
+│  ProductResult / VehicleResult · PriceConfirm        │
+│  DecisionCard · OfferList · LoanSimulator            │
+└─────────────────────────┬────────────────────────────┘
+                          │ multipart/form-data + JSON
+┌─────────────────────────▼────────────────────────────┐
+│ Orchestrator (FastAPI)                               │
+│  routers/product.py · vehicle.py · loan.py · user.py │
+│  session_store (sessionId) · conversation · upload   │
+└──┬────────────┬────────────┬────────────┬────────────┘
+   │            │            │            │
+┌──▼──────┐ ┌───▼───────┐ ┌──▼────────┐ ┌─▼──────────┐
+│ VLM     │ │ Fiyat     │ │ Karar     │ │ Kredi      │
+│ (mock)  │ │ servisi   │ │ motoru    │ │ servisi    │
+│         │ │ (mock DB) │ │ (kurallı) │ │(saf Python)│
+└─────────┘ └───────────┘ └─────┬─────┘ └─────▲──────┘
+                                └─────────────┘
+                            karar motoru taksiti
+                            kredi servisinden alır
 ```
 
 ## Neden bu şekilde
@@ -37,7 +41,18 @@ bilmez. Bu sayede Kişi 4 backend ayağa kalkmadan da çalışabildi ve testleri
 **Frontend backend'siz çalışabilir.** `VITE_USE_MOCK=true` ile `api/mock.ts` devreye girer. Aynı
 kontrat, aynı bileşenler.
 
-## Veri akışı — mutlu yol
+## Veri akışı — Senaryo A (ürün)
+
+1. Kullanıcı ürün fotoğrafı seçer → `POST /api/v1/product/analyze`.
+2. VLM `ProductAnalysis` döner: kategori, marka, ürün adı, özellikler ve **fiyat aralığı**.
+3. Orchestrator fiyatı **kullanıcıya doğrulatır** — "yaklaşık 4.600 TL, doğru mu?".
+   Model fiyattan emin değilse öneri sunulmaz, kullanıcıdan serbest giriş istenir.
+4. `POST /confirm-price` → karar motoru **doğrulanmış fiyatla** çalışır.
+5. Karar + gerekçeler + teklifler döner; arayüz karar kartı ve teklif kartlarını gösterir.
+6. `POST /offer` ile kabul/ret kaydedilir. Kullanıcı hiç yanıtlamazsa oturum
+   `pending_offers()` listesinde kalır — yarım kalan sohbet bildirimi bunu kullanacak.
+
+## Veri akışı — Senaryo C (araç)
 
 1. Kullanıcı fotoğraf seçer → `POST /api/v1/vehicle/analyze` (multipart).
 2. Orchestrator dosyayı doğrular (tip, ≤10 MB) ve VLM'e verir.
@@ -48,11 +63,29 @@ kontrat, aynı bileşenler.
    (`clarificationField="condition"`).
 7. Kullanıcı seçince kredi kartı açılır → `POST /api/v1/loan/options` → vade tablosu.
 
+## Karar motoru
+
+Brief "basit ve açıklanabilir" istiyor; bu yüzden skor modeli değil üç eşik var:
+taksit/gelir ≤ %30, toplam borç/gelir ≤ %50, taksit sonrası nefes payı > 0.
+Uyan **en kısa** vade seçilir — kullanıcıyı gereksiz faize itmemek için.
+
+Karar üç sonuçtan biridir: `affordable`, `needs_limit_increase`, `not_affordable`.
+Her karar bir gerekçe listesiyle döner ve bu liste arayüzde olduğu gibi gösterilir;
+kullanıcı neden öyle olduğunu görebilir.
+
+**Sorumlu bankacılık:** sonuç olumsuzsa daha uzun vadeli/daha büyük bir borç önerilmez.
+Bunun yerine dürüst bir açıklama ve birikim planı sunulur ("ayda X TL koyarsan Y ayda
+alırsın — faiz ödemeden"). Reddedilen teklifte ısrar edilmez.
+
 ## Belirsizlik yönetimi
 
 VLM'in güveni düşükse ya da marka/model okunamıyorsa tahmin **uydurulmaz**:
 `needsClarification=true` döner ve frontend hızlı yanıt butonlarıyla soruyu sorar. Model bozuk çıktı
-verirse `parse_vlm_output()` güvenli fallback'e düşer — yine soru sorulur.
+verirse `parse_vlm_output()` / `parse_product_output()` güvenli fallback'e düşer — yine soru sorulur.
+
+Fiyat, halüsinasyona en açık alan olduğu için iki katmanlı korunur: model tek sayı değil **aralık**
+döndürmek zorundadır (aralık 2 katından genişse `confidence="low"` sayılır) ve alabilirlik hesabı
+**her zaman kullanıcının doğruladığı fiyatla** yapılır, model tahminiyle değil.
 
 ## Bilinen sınırlar (prototip)
 
@@ -62,5 +95,7 @@ verirse `parse_vlm_output()` güvenli fallback'e düşer — yine soru sorulur.
 | Fiyat verisi | Elle girilmiş mock tablo, gerçek piyasa değil |
 | Faiz | Sabit aylık oran, vergiler (KKDF/BSMV) yok |
 | Oturum | In-memory; process yeniden başlarsa kaybolur |
-| Alabilirlik | Karar motoru henüz yok (gelir-gider/DTI hesabı eklenecek) |
+| Kullanıcı profili | Tek mock profil; çekirdek bankacılıktan gelmiyor |
+| Niyet tespiti | Senaryoyu kullanıcı seçiyor; orchestrator henüz otomatik ayırmıyor |
+| Bildirim | `pending_offers()` hazır ama mock push ve zamanlayıcı yok |
 | Kimlik doğrulama | Yok; prototip herkese açık |
