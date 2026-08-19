@@ -56,10 +56,16 @@ FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 @app.get("/health", tags=["meta"])
 def health() -> dict:
+    from app.services.vlm_client import CONTRACTS_DIR
+
     return {
         "status": "ok",
         "vlmProvider": settings.vlm_provider,
         "loanMonthlyRate": settings.loan_monthly_rate,
+        # Kontratlar paket dışında kalırsa model çağrıları ilk istekte patlar;
+        # dağıtımda sessiz kalmasın diye sağlık kontrolünde raporlanıyor.
+        "contractsFound": CONTRACTS_DIR.is_dir(),
+        "sessionBackend": "redis" if settings.redis_url else "memory",
     }
 
 

@@ -61,3 +61,20 @@ def test_token_with_trailing_newline_is_accepted():
 
     assert Settings(app_access_token="abc123\n").app_access_token == "abc123"
     assert Settings(gemini_api_key=" key ").gemini_api_key == "key"
+
+
+def test_every_string_setting_is_stripped():
+    """Satır sonu iki ayrı yerde canımızı yaktı: anahtar reddedildi, model adı
+    URL'i bozdu. Alan saymak yerine hepsi temizleniyor."""
+    from app.config import Settings
+
+    s = Settings(
+        gemini_model="gemini-flash-latest\n",
+        gemini_base_url="https://x.dev\n",
+        vlm_model=" qwen ",
+        currency="TRY\n",
+    )
+    assert s.gemini_model == "gemini-flash-latest"
+    assert s.gemini_base_url == "https://x.dev"
+    assert s.vlm_model == "qwen"
+    assert s.currency == "TRY"

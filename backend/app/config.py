@@ -73,16 +73,15 @@ class Settings(BaseSettings):
     max_upload_mb: int = 10
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
-    @field_validator(
-        "app_access_token", "gemini_api_key", "vlm_api_key", "redis_url", "vlm_base_url",
-        mode="before",
-    )
+    @field_validator("*", mode="before")
     @classmethod
-    def _strip(cls, v: str) -> str:
+    def _strip(cls, v):
         """Ortam değişkenlerine sızan boşluk/satır sonunu temizler.
 
-        `echo "$TOKEN" | vercel env add` gibi komutlar değere \n ekler; sabit
-        süreli karşılaştırma bunu yakalamaz ve anahtar sessizce reddedilir.
+        `echo "$X" | vercel env add` değere \n ekler. Bunun iki farklı yerde
+        canını yaktığını gördük: anahtar sessizce reddedildi, model adı da
+        URL'i bozdu (httpx.InvalidURL). Tek tek alan saymak yerine tüm metin
+        ayarlarında temizliyoruz.
         """
         return v.strip() if isinstance(v, str) else v
 
