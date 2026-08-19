@@ -1,0 +1,160 @@
+"""Senaryo B — /api/v1/restaurant/* testleri."""
+
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services import session_store
+
+
+@pytest.fixture(autouse=True)
+def _clean_sessions():
+    session_store.clear()
+    yield
+    session_store.clear()
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(app)
+
+
+def _upload(client: TestClient, filename: str = "kadikoy_restoran.png"):
+    return client.post(
+        "/api/v1/restaurant/analyze",
+        files={"image": (filename, io.BytesIO(b"fake"), "image/png")},
+    )
+
+
+def _clarify(client: TestClient, sid: str, field: str, value: str):
+    return client.post(
+        "/api/v1/restaurant/clarify",
+        json={"sessionId": sid, "field": field, "value": value},
+    )
+
+
+# --- Analiz ------------------------------------------------------------
+
+
+def test_analyze_recognises_the_venue(client: TestClient):
+    body = _upload(client).json()
+
+    assert body["analysis"]["venueName"] == "Çiya Sofrası"
+    assert body["analysis"]["district"] == "Kadıköy"
+    assert "Çiya Sofrası" in body["message"]
+
+
+def test_per_person_estimate_is_multiplied_by_people_count(client: TestClient):
+    body = _upload(client).json()
+    a = body["analysis"]
+
+    ortalama = (a["perPersonMin"] + a["perPersonMax"]) / 2
+    assert body["estimatedTotal"] == pytest.approx(ortalama * a["peopleCount"])
+
+
+def test_district_is_always_confirmed_even_when_the_model_is_sure(client: TestClient):
+    """Yanlış semt yanlış fiyat demek — model emin olsa da sorulur."""
+    body = _upload(client).json()
+
+    assert body["analysis"]["needsClarification"] is False
+    assert body["clarificationField"] == "district"
+    assert "Kadıköy" in body["clarificationQuestion"]
+
+
+def test_analyze_asks_for_the_venue_when_it_is_not_a_restaurant(client: TestClient):
+    body = _upload(client, filename="ofis_masasi.png").json()
+
+    assert body["analysis"]["venueType"] == "unknown"
+    assert body["clarificationField"] == "venue"
+
+
+def test_analyze_asks_for_people_count_when_it_cannot_be_counted(client: TestClient):
+    body = _upload(client, filename="yakin_cekim_tabak.png").json()
+    assert body["clarificationField"] == "people"
+
+
+# --- Semt düzeltmesi fiyatı değiştirir ---------------------------------
+
+
+def test_correcting_the_district_reprices_the_estimate(client: TestClient):
+    ilk = _upload(client).json()
+    sid = ilk["sessionId"]
+
+    sonra = _clarify(client, sid, "district", "Bebek").json()
+
+    assert sonra["analysis"]["district"] == "Bebek"
+    assert sonra["estimatedTotal"] > ilk["estimatedTotal"]
+
+
+def test_cheaper_district_lowers_the_estimate(client: TestClient):
+    ilk = _upload(client).json()
+    sonra = _clarify(client, ilk["sessionId"], "district", "Üsküdar").json()
+
+    assert sonra["estimatedTotal"] < ilk["estimatedTotal"]
+
+
+def test_people_count_must_be_a_number(client: TestClient):
+    sid = _upload(client, filename="yakin_cekim_tabak.png").json()["sessionId"]
+    assert _clarify(client, sid, "people", "kalabalık").status_code == 422
+
+
+def test_people_count_is_bounded(client: TestClient):
+    sid = _upload(client, filename="yakin_cekim_tabak.png").json()["sessionId"]
+    assert _clarify(client, sid, "people", "99").status_code == 422
+
+
+# --- Hesap doğrulama ve karar ------------------------------------------
+
+
+def test_confirmed_bill_drives_the_decision(client: TestClient):
+    sid = _upload(client).json()["sessionId"]
+    _clarify(client, sid, "district", "Kadıköy")
+
+    body = client.post(
+        "/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500}
+    ).json()
+
+    assert body["decision"]["metrics"]["requestedAmount"] == 3_500
+    assert body["decision"]["verdict"] == "affordable"
+    assert "ready_limit" in [o["type"] for o in body["decision"]["offers"]]
+
+
+def test_expensive_bill_is_refused_honestly(client: TestClient):
+    sid = _upload(client, filename="fine_dining_bogaz.png").json()["sessionId"]
+    _clarify(client, sid, "district", "Bebek")
+
+    body = client.post(
+        "/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 250_000}
+    ).json()
+
+    assert body["decision"]["verdict"] == "not_affordable"
+    assert [o["type"] for o in body["decision"]["offers"]] == ["savings_plan"]
+
+
+def test_unknown_session_returns_404(client: TestClient):
+    resp = client.post(
+        "/api/v1/restaurant/confirm-bill", json={"sessionId": "yok", "total": 100}
+    )
+    assert resp.status_code == 404
+
+
+def test_product_session_cannot_be_used_in_the_restaurant_flow(client: TestClient):
+    urun_sid = client.post(
+        "/api/v1/product/analyze",
+        files={"image": ("nike.png", io.BytesIO(b"fake"), "image/png")},
+    ).json()["sessionId"]
+
+    resp = client.post(
+        "/api/v1/restaurant/confirm-bill", json={"sessionId": urun_sid, "total": 100}
+    )
+    assert resp.status_code == 404
+
+
+def test_unanswered_restaurant_offer_stays_pending(client: TestClient):
+    sid = _upload(client).json()["sessionId"]
+    _clarify(client, sid, "district", "Kadıköy")
+    client.post("/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500})
+
+    assert [s.session_id for s in session_store.pending_offers()] == [sid]

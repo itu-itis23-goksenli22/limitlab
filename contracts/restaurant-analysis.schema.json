@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://limitini-konustur.local/contracts/restaurant-analysis.schema.json",
+  "title": "RestaurantAnalysis",
+  "description": "Senaryo B — restoran fotoğrafı analizinde VLM'in döndürmesi gereken TEK çıktı. Serbest metin yok.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "venueType",
+    "venueName",
+    "district",
+    "cuisine",
+    "priceTier",
+    "peopleCount",
+    "perPersonMin",
+    "perPersonMax",
+    "clues",
+    "confidence",
+    "needsClarification",
+    "clarificationField",
+    "clarificationQuestion"
+  ],
+  "properties": {
+    "venueType": {
+      "type": "string",
+      "enum": ["restaurant", "cafe", "bar", "street_food", "fine_dining", "unknown"]
+    },
+    "venueName": {
+      "type": ["string", "null"],
+      "description": "Tabeladan veya menüden okunabiliyorsa mekân adı, yoksa null."
+    },
+    "district": {
+      "type": ["string", "null"],
+      "description": "Tahmin edilen semt, ör. 'Kadıköy'. Emin değilsen null."
+    },
+    "cuisine": {
+      "type": ["string", "null"],
+      "description": "Mutfak türü, ör. 'Türk', 'İtalyan', 'kahvaltı'."
+    },
+    "priceTier": {
+      "type": "string",
+      "description": "Dekor, sunum ve menüden çıkarılan fiyat segmenti.",
+      "enum": ["budget", "mid", "premium", "unknown"]
+    },
+    "peopleCount": {
+      "type": ["integer", "null"],
+      "description": "Masadaki kişi sayısı (tabak/bardak/kuvertten). Sayılamıyorsa null.",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "perPersonMin": {
+      "type": ["number", "null"],
+      "description": "Kişi başı tahmini hesabın alt sınırı (TL)."
+    },
+    "perPersonMax": {
+      "type": ["number", "null"],
+      "description": "Kişi başı tahmini hesabın üst sınırı (TL)."
+    },
+    "clues": {
+      "type": "array",
+      "description": "Tahmini dayandırdığın gözlemler (tabela, menü, dekor, tabaklar).",
+      "items": { "type": "string" },
+      "maxItems": 6
+    },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "needsClarification": { "type": "boolean" },
+    "clarificationField": {
+      "type": ["string", "null"],
+      "enum": ["venue", "district", "people", "price", null]
+    },
+    "clarificationQuestion": { "type": ["string", "null"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "needsClarification": { "const": true } } },
+      "then": {
+        "properties": {
+          "clarificationField": { "type": "string" },
+          "clarificationQuestion": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "needsClarification": { "const": false } } },
+      "then": {
+        "properties": {
+          "clarificationField": { "type": "null" },
+          "clarificationQuestion": { "type": "null" }
+        }
+      }
+    }
+  ]
+}

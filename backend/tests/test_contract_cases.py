@@ -10,11 +10,13 @@ from pathlib import Path
 import pytest
 
 from app.models.product import ProductAnalysis
+from app.models.restaurant import RestaurantAnalysis
 from app.models.vehicle import VehicleAnalysis
 from app.services.vlm_client import (
     FALLBACK_ANALYSIS,
     FALLBACK_PRODUCT_ANALYSIS,
     PRODUCT_TEST_CASES_PATH,
+    RESTAURANT_TEST_CASES_PATH,
     MockVLMClient,
     TEST_CASES_PATH,
     parse_product_output,
@@ -28,6 +30,11 @@ PRODUCT_CASES = json.loads(
     Path(PRODUCT_TEST_CASES_PATH).read_text(encoding="utf-8")
 )["cases"]
 PRODUCT_CASE_IDS = [c["id"] for c in PRODUCT_CASES]
+
+RESTAURANT_CASES = json.loads(
+    Path(RESTAURANT_TEST_CASES_PATH).read_text(encoding="utf-8")
+)["cases"]
+RESTAURANT_CASE_IDS = [c["id"] for c in RESTAURANT_CASES]
 
 
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
@@ -157,3 +164,38 @@ def test_product_parse_returns_fallback_on_garbage():
 def test_product_parse_rejects_inverted_price_range():
     raw = '{"category":"bag","brand":null,"productName":null,"attributes":[],"estimatedPriceMin":9000,"estimatedPriceMax":100,"confidence":"low","needsClarification":true,"clarificationField":"price","clarificationQuestion":"Fiyat?"}'
     assert parse_product_output(raw) == FALLBACK_PRODUCT_ANALYSIS
+
+
+# --- Senaryo B: restoran kontratı --------------------------------------
+
+
+@pytest.mark.parametrize("case", RESTAURANT_CASES, ids=RESTAURANT_CASE_IDS)
+def test_every_restaurant_case_matches_the_schema(case):
+    analysis = RestaurantAnalysis.model_validate(case["expected"])
+    if analysis.needsClarification:
+        assert analysis.clarificationField is not None
+        assert analysis.clarificationQuestion
+    else:
+        assert analysis.clarificationField is None
+
+
+@pytest.mark.parametrize("case", RESTAURANT_CASES, ids=RESTAURANT_CASE_IDS)
+def test_mock_client_reproduces_restaurant_case_by_filename(case):
+    result = MockVLMClient().analyze_restaurant(b"fake", case["input"]["imageHint"])
+    assert result == RestaurantAnalysis.model_validate(case["expected"])
+
+
+def test_district_is_never_guessed_without_a_clue():
+    """İpucu yoksa semt tahmini yapılmaz — yanlış semt yanlış fiyat demek."""
+    for case in RESTAURANT_CASES:
+        e = case["expected"]
+        if e["district"] and e["confidence"] != "high":
+            assert e["needsClarification"] is True, case["id"]
+
+
+def test_per_person_range_is_never_wider_than_double():
+    for case in RESTAURANT_CASES:
+        lo, hi = case["expected"]["perPersonMin"], case["expected"]["perPersonMax"]
+        assert (lo is None) == (hi is None), case["id"]
+        if lo:
+            assert lo < hi <= lo * 2, case["id"]

@@ -149,3 +149,52 @@ def build_offer_rejected_message() -> str:
         "Anlaşıldı, bu teklifi kapatıyorum. Fikrin değişirse ya da başka bir ürüne "
         "bakmak istersen buradayım."
     )
+
+
+# --- Senaryo B: restoran -----------------------------------------------
+
+DISTRICT_QUESTION_TEMPLATE = "{semt}'desin gibi görünüyor — doğru mu?"
+
+
+def build_restaurant_message(analysis, total: float | None) -> str:
+    """Restoran fotoğrafı analizinden sonraki ilk mesaj."""
+    if analysis.venueName and analysis.district:
+        baslik = f"{analysis.venueName} — {analysis.district} olarak tanıdım."
+    elif analysis.venueName:
+        baslik = f"{analysis.venueName} olarak tanıdım."
+    elif analysis.venueType.value != "unknown":
+        tipler = {
+            "restaurant": "Bir restoran",
+            "cafe": "Bir kafe",
+            "bar": "Bir bar",
+            "street_food": "Ayaküstü bir mekân",
+            "fine_dining": "Üst segment bir restoran",
+        }
+        baslik = f"{tipler.get(analysis.venueType.value, 'Bir mekân')} gibi görünüyor."
+    else:
+        baslik = "Fotoğraftaki mekânı net olarak tanıyamadım."
+
+    satirlar = [baslik]
+
+    if analysis.clues:
+        satirlar.append("Baktıklarım: " + ", ".join(analysis.clues) + ".")
+
+    if analysis.perPersonMin is not None and analysis.perPersonMax is not None:
+        satirlar.append(
+            "Kişi başı tahmini: "
+            f"{format_range(analysis.perPersonMin, analysis.perPersonMax)}."
+        )
+
+    if analysis.peopleCount and total is not None:
+        satirlar.append(
+            f"{analysis.peopleCount} kişi için toplam yaklaşık {format_try(total)}."
+        )
+
+    return "\n".join(satirlar)
+
+
+def build_bill_question(analysis, total: float | None) -> str:
+    """Hesap her koşulda kullanıcıya doğrulatılır."""
+    if total is None:
+        return "Hesap yaklaşık ne kadar tuttu? Rakamı yazabilirsin."
+    return f"Toplam yaklaşık {format_try(total)}, doğru mu?"

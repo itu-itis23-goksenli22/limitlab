@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import TypeVar
 
 from app.models.product import ProductAnalysis
+from app.models.restaurant import RestaurantAnalysis
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
 from app.services.decision_service import AffordabilityDecision
 
@@ -38,8 +39,19 @@ class ProductSession:
     history: list[str] = field(default_factory=list)
 
 
-Session = VehicleSession | ProductSession
-T = TypeVar("T", VehicleSession, ProductSession)
+@dataclass
+class RestaurantSession:
+    session_id: str
+    analysis: RestaurantAnalysis
+    district_confirmed: bool = False
+    confirmed_total: float | None = None
+    decision: AffordabilityDecision | None = None
+    offer_outcome: str | None = None
+    history: list[str] = field(default_factory=list)
+
+
+Session = VehicleSession | ProductSession | RestaurantSession
+T = TypeVar("T", VehicleSession, ProductSession, RestaurantSession)
 
 _SESSIONS: dict[str, Session] = {}
 
@@ -63,7 +75,7 @@ def get_typed(session_id: str, kind: type[T]) -> T | None:
     return session if isinstance(session, kind) else None
 
 
-def pending_offers() -> list[ProductSession]:
+def pending_offers() -> list[ProductSession | RestaurantSession]:
     """Teklif sunulmuş ama yanıtsız bırakılmış oturumlar.
 
     Yarım kalan sohbet bildirimi (mock push) bu listeyi kullanacak.
@@ -71,7 +83,9 @@ def pending_offers() -> list[ProductSession]:
     return [
         s
         for s in _SESSIONS.values()
-        if isinstance(s, ProductSession) and s.decision is not None and s.offer_outcome is None
+        if isinstance(s, ProductSession | RestaurantSession)
+        and s.decision is not None
+        and s.offer_outcome is None
     ]
 
 

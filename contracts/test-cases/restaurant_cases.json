@@ -1,0 +1,89 @@
+{
+  "version": "v1",
+  "schema": "../restaurant-analysis.schema.json",
+  "description": "Senaryo B restoran analizi test seti.",
+  "cases": [
+    {
+      "id": "clear_kadikoy_restaurant",
+      "title": "Tabela okunuyor — demo hedefi",
+      "input": { "imageHint": "kadikoy_restoran.jpg", "description": "Masa üstü, arkada tabela, menü görünür" },
+      "expected": {
+        "venueType": "restaurant", "venueName": "Çiya Sofrası", "district": "Kadıköy",
+        "cuisine": "Türk", "priceTier": "mid", "peopleCount": 2,
+        "perPersonMin": 600, "perPersonMax": 950,
+        "clues": ["tabelada mekân adı", "menüde ana yemek 400-600 TL", "iki kuvert"],
+        "confidence": "high", "needsClarification": false,
+        "clarificationField": null, "clarificationQuestion": null
+      }
+    },
+    {
+      "id": "district_unknown",
+      "title": "Mekân belli, semt belirsiz",
+      "input": { "imageHint": "kahvalti_masasi.jpg", "description": "Serpme kahvaltı, tabela yok" },
+      "expected": {
+        "venueType": "cafe", "venueName": null, "district": null,
+        "cuisine": "kahvaltı", "priceTier": "mid", "peopleCount": 3,
+        "perPersonMin": 400, "perPersonMax": 700,
+        "clues": ["serpme kahvaltı tabakları", "üç kuvert"],
+        "confidence": "medium", "needsClarification": true,
+        "clarificationField": "district",
+        "clarificationQuestion": "Hangi semtte olduğunu söyler misin? Ortalama hesap semte göre epey değişiyor."
+      }
+    },
+    {
+      "id": "people_unknown",
+      "title": "Kişi sayısı sayılamıyor",
+      "input": { "imageHint": "yakin_cekim_tabak.jpg", "description": "Tek tabağın yakın çekimi" },
+      "expected": {
+        "venueType": "restaurant", "venueName": null, "district": null,
+        "cuisine": "İtalyan", "priceTier": "mid", "peopleCount": null,
+        "perPersonMin": 500, "perPersonMax": 850,
+        "clues": ["makarna tabağı", "porselen servis"],
+        "confidence": "medium", "needsClarification": true,
+        "clarificationField": "people",
+        "clarificationQuestion": "Masada kaç kişisiniz?"
+      }
+    },
+    {
+      "id": "fine_dining",
+      "title": "Üst segment — yüksek tutarlı",
+      "input": { "imageHint": "fine_dining_bogaz.jpg", "description": "Beyaz masa örtüsü, deniz manzarası, tabak sunumu" },
+      "expected": {
+        "venueType": "fine_dining", "venueName": null, "district": "Bebek",
+        "cuisine": "Akdeniz", "priceTier": "premium", "peopleCount": 2,
+        "perPersonMin": 2500, "perPersonMax": 4000,
+        "clues": ["beyaz masa örtüsü", "boğaz manzarası", "tabak sunumu", "kristal bardak"],
+        "confidence": "medium", "needsClarification": true,
+        "clarificationField": "district",
+        "clarificationQuestion": "Bebek civarı gibi görünüyor — doğru mu?"
+      }
+    },
+    {
+      "id": "street_food",
+      "title": "Sokak lezzeti — düşük tutarlı",
+      "input": { "imageHint": "sokak_dondurma.jpg", "description": "Ayaküstü büfe, plastik tabak" },
+      "expected": {
+        "venueType": "street_food", "venueName": null, "district": null,
+        "cuisine": "Türk", "priceTier": "budget", "peopleCount": 2,
+        "perPersonMin": 120, "perPersonMax": 220,
+        "clues": ["ayaküstü büfe", "plastik servis"],
+        "confidence": "medium", "needsClarification": true,
+        "clarificationField": "district",
+        "clarificationQuestion": "Hangi semtte olduğunu söyler misin?"
+      }
+    },
+    {
+      "id": "not_a_venue",
+      "title": "Yeme-içme mekânı değil",
+      "input": { "imageHint": "ofis_masasi.jpg", "description": "Ofis masası, bilgisayar" },
+      "expected": {
+        "venueType": "unknown", "venueName": null, "district": null,
+        "cuisine": null, "priceTier": "unknown", "peopleCount": null,
+        "perPersonMin": null, "perPersonMax": null, "clues": [],
+        "confidence": "low", "needsClarification": true,
+        "clarificationField": "venue",
+        "clarificationQuestion": "Fotoğrafta bir mekân göremedim, nerede olduğunu yazar mısın?"
+      }
+    }
+  ]
+}

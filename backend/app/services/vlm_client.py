@@ -21,6 +21,7 @@ import httpx
 
 from app.config import Settings
 from app.models.product import ProductAnalysis, ProductClarificationField
+from app.models.restaurant import RestaurantAnalysis, RestaurantClarificationField
 from app.models.vehicle import ClarificationField, Confidence, VehicleAnalysis
 from app.services.image import prepare_image
 
@@ -36,10 +37,13 @@ class VLMError(RuntimeError):
 CONTRACTS_DIR = Path(__file__).resolve().parents[3] / "contracts"
 TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "vehicle_cases.json"
 PRODUCT_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "product_cases.json"
+RESTAURANT_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "restaurant_cases.json"
 PROMPT_PATH = CONTRACTS_DIR / "prompts" / "vehicle_analysis_v1.md"
 PRODUCT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "product_analysis_v1.md"
+RESTAURANT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "restaurant_analysis_v1.md"
 SCHEMA_PATH = CONTRACTS_DIR / "vehicle-analysis.schema.json"
 PRODUCT_SCHEMA_PATH = CONTRACTS_DIR / "product-analysis.schema.json"
+RESTAURANT_SCHEMA_PATH = CONTRACTS_DIR / "restaurant-analysis.schema.json"
 
 #: Model hiç parse edilemeyen bir şey döndürürse kullanılacak güvenli çıktı.
 #: Uydurmak yerine kullanıcıya sormak tercih edilir.
@@ -60,6 +64,14 @@ FALLBACK_PRODUCT_ANALYSIS = ProductAnalysis(
     clarificationQuestion="Fotoğraftan ürünü net seçemedim, ne almak istediğini yazar mısın?",
 )
 
+#: Restoran tarafının güvenli fallback'i.
+FALLBACK_RESTAURANT_ANALYSIS = RestaurantAnalysis(
+    confidence=Confidence.LOW,
+    needsClarification=True,
+    clarificationField=RestaurantClarificationField.VENUE,
+    clarificationQuestion="Fotoğraftan mekânı net seçemedim, nerede olduğunu yazar mısın?",
+)
+
 
 class VLMClient(Protocol):
     """Orchestrator'ın gördüğü arayüz."""
@@ -67,6 +79,8 @@ class VLMClient(Protocol):
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis: ...
 
     def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis: ...
+
+    def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis: ...
 
 
 def _extract_json(raw: str) -> dict:
@@ -90,6 +104,15 @@ def parse_product_output(raw: str) -> ProductAnalysis:
     except (ValueError, TypeError) as exc:
         logger.warning("VLM ürün çıktısı parse edilemedi (%s); fallback.", exc)
         return FALLBACK_PRODUCT_ANALYSIS
+
+
+def parse_restaurant_output(raw: str) -> RestaurantAnalysis:
+    """Restoran analizinde modelin ham metnini çözer; bozuksa güvenli fallback."""
+    try:
+        return RestaurantAnalysis.model_validate(_extract_json(raw))
+    except (ValueError, TypeError) as exc:
+        logger.warning("VLM restoran çıktısı parse edilemedi (%s); fallback.", exc)
+        return FALLBACK_RESTAURANT_ANALYSIS
 
 
 def parse_vlm_output(raw: str) -> VehicleAnalysis:
@@ -116,14 +139,19 @@ class MockVLMClient:
 
     DEFAULT_CASE_ID = "clear_bmw_sedan"
     DEFAULT_PRODUCT_CASE_ID = "clear_nike_sneaker"
+    DEFAULT_RESTAURANT_CASE_ID = "clear_kadikoy_restaurant"
 
     def __init__(
         self,
         cases_path: Path = TEST_CASES_PATH,
         product_cases_path: Path = PRODUCT_TEST_CASES_PATH,
+        restaurant_cases_path: Path = RESTAURANT_TEST_CASES_PATH,
     ) -> None:
         self._cases = self._load_cases(cases_path, VehicleAnalysis)
         self._product_cases = self._load_cases(product_cases_path, ProductAnalysis)
+        self._restaurant_cases = self._load_cases(
+            restaurant_cases_path, RestaurantAnalysis
+        )
 
     @staticmethod
     def _load_cases(path: Path, model: type) -> dict:
@@ -176,10 +204,30 @@ class MockVLMClient:
         logger.info("MockVLM araç: '%s' -> senaryo '%s'", filename, case_id)
         return self._cases[case_id].model_copy(deep=True)
 
+    def _match_restaurant_case_id(self, filename: str) -> str:
+        name = filename.lower()
+        keywords: list[tuple[tuple[str, ...], str]] = [
+            (("kahvalti", "kahvaltı", "breakfast"), "district_unknown"),
+            (("yakin", "closeup", "tabak"), "people_unknown"),
+            (("fine", "bogaz", "boğaz", "luxe"), "fine_dining"),
+            (("sokak", "street", "bufe", "büfe"), "street_food"),
+            (("ofis", "office", "notvenue"), "not_a_venue"),
+            (("restoran", "restaurant", "kadikoy", "kadıköy"), "clear_kadikoy_restaurant"),
+        ]
+        for tokens, case_id in keywords:
+            if any(token in name for token in tokens):
+                return case_id
+        return self.DEFAULT_RESTAURANT_CASE_ID
+
     def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
         case_id = self._match_product_case_id(filename)
         logger.info("MockVLM ürün: '%s' -> senaryo '%s'", filename, case_id)
         return self._product_cases[case_id].model_copy(deep=True)
+
+    def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
+        case_id = self._match_restaurant_case_id(filename)
+        logger.info("MockVLM restoran: '%s' -> senaryo '%s'", filename, case_id)
+        return self._restaurant_cases[case_id].model_copy(deep=True)
 
 
 def _load_system_prompt(path: Path) -> str:
@@ -232,6 +280,8 @@ class RealVLMClient:
         self.product_prompt = _load_system_prompt(PRODUCT_PROMPT_PATH)
         self.vehicle_schema = _guided_schema(SCHEMA_PATH)
         self.product_schema = _guided_schema(PRODUCT_SCHEMA_PATH)
+        self.restaurant_prompt = _load_system_prompt(RESTAURANT_PROMPT_PATH)
+        self.restaurant_schema = _guided_schema(RESTAURANT_SCHEMA_PATH)
 
         headers = {"Content-Type": "application/json"}
         if settings.vlm_api_key:
@@ -301,6 +351,10 @@ class RealVLMClient:
     def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
         raw = self._chat(self.product_prompt, image_bytes, self.product_schema)
         return parse_product_output(raw)
+
+    def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
+        raw = self._chat(self.restaurant_prompt, image_bytes, self.restaurant_schema)
+        return parse_restaurant_output(raw)
 
 
 _client: VLMClient | None = None
