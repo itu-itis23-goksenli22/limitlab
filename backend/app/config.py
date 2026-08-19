@@ -16,7 +16,18 @@ class Settings(BaseSettings):
     # Mock/sabit oran. Gerçek banka ürünü değil; KKDF/BSMV prototipte yok.
     loan_monthly_rate: float = 0.0329
     loan_term_options: list[int] = [12, 24, 36, 48]
+    retail_term_options: list[int] = [3, 6, 9, 12]
+    """Perakende alışverişte (hazır limit / kart taksiti) sunulan vadeler."""
     currency: str = "TRY"
+
+    # --- Karar motoru eşikleri (Senaryo A) -------------------------------
+    # Basit ve açıklanabilir olmalı; kara kutu skor yok.
+    dti_limit: float = 0.50
+    """Toplam borç / gelir üst sınırı."""
+    installment_to_income_limit: float = 0.30
+    """Yeni taksit / gelir üst sınırı."""
+    savings_rate: float = 0.30
+    """Birikim planında nefes payının kenara konan oranı."""
 
     # --- VLM (Kişi 3 + Kişi 2) ------------------------------------------
     # Mentörlerden on-prem endpoint gelene kadar True kalır.
