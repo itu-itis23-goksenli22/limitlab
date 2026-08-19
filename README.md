@@ -1,18 +1,33 @@
-# Limitini Konuştur — Araç Senaryosu (Senaryo C)
+# Limitini Konuştur
 
 Mobil bankacılıktaki statik "Hazır Limitim" ekranını, **fotoğraf + metin** ile çalışan bir sohbet
 asistanına dönüştüren staj projesinin prototipi.
 
-Bu repo araç senaryosuna odaklı: kullanıcı bir araç fotoğrafı yükler → asistan aracı tahmin eder →
-sıfır/2. el fiyat aralığını sunar → peşinat ve vade ile taşıt kredisi taksitini hesaplar.
+**Senaryo A — Ürün (Must):** ürün fotoğrafı → tanıma → fiyat doğrulaması → gelir/gider ve limit
+üzerinden alabilirlik değerlendirmesi → hazır limit / limit artırımı / taksit teklifi → kabul-ret.
+
+**Senaryo C — Araç (Could):** araç fotoğrafı → tanıma → sıfır/2. el fiyat aralığı → peşinat ve
+vade ile taşıt kredisi taksiti.
+
+**Senaryo B — Restoran (Should):** henüz başlanmadı.
 
 ```
-Fotoğraf  ──▶  Orchestrator  ──▶  VLM (mock)  ──▶  VehicleAnalysis JSON
-                    │
-                    ├──▶  Fiyat servisi (mock)  ──▶  sıfır / 2. el aralığı
-                    │
-                    └──▶  Kredi servisi         ──▶  kredi tutarı + aylık taksit
+Fotoğraf ──▶ Orchestrator ──▶ VLM ──▶ ProductAnalysis / VehicleAnalysis JSON
+                  │
+                  ├──▶ Fiyat servisi (mock)  ──▶ fiyat aralığı ──▶ kullanıcı doğrular
+                  │
+                  ├──▶ Karar motoru          ──▶ alabilirlik + gerekçeler + teklifler
+                  │
+                  └──▶ Kredi servisi         ──▶ kredi tutarı + aylık taksit
 ```
+
+> **Model sağlayıcısı `VLM_PROVIDER` ile seçilir:** `mock` (varsayılan, dış çağrı yok),
+> `vllm` (bankanın on-prem modeli — hedef mimari, endpoint bekleniyor) veya `gemini`
+> (geçici gerçek model). Üçü de aynı kontratı uygular; orchestrator, karar motoru ve
+> arayüz sağlayıcı değişiminden etkilenmez.
+>
+> ⚠️ `gemini` görselleri **banka dışına** gönderir — yalnızca demo fotoğraflarıyla kullanın.
+> Ayrıntı: **[docs/vlm-entegrasyon.md](docs/vlm-entegrasyon.md)**
 
 ## Hızlı başlangıç
 
@@ -112,12 +127,22 @@ curl -s -F "image=@backend/tests/fixtures/nike_air_force.png;type=image/png" loc
 curl -s -X POST localhost:8000/api/v1/loan/simulate -H 'Content-Type: application/json' -d '{"vehiclePrice":2400000,"downPayment":720000,"termMonths":36}'
 ```
 
-## Gerçek VLM'e geçiş
+## Model sağlayıcısını değiştirme
 
-Entegrasyon hazır; yalnızca yapılandırma değişikliği gerekiyor:
+Kod değişikliği gerekmiyor, `backend/.env` yeterli.
+
+**Geçici gerçek model (Gemini)** — demo fotoğraflarıyla:
 
 ```bash
-USE_MOCK_VLM=false
+VLM_PROVIDER=gemini
+GEMINI_API_KEY=<anahtar>
+GEMINI_MODEL=gemini-flash-latest
+```
+
+**Bankanın on-prem modeli (hedef mimari)** — endpoint geldiğinde:
+
+```bash
+VLM_PROVIDER=vllm
 VLM_BASE_URL=https://vllm.banka.local:8000
 VLM_MODEL=<served-model-name>
 VLM_API_KEY=<varsa>
@@ -189,7 +214,8 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 
 - [x] Senaryo A (ürün) uçtan uca
 - [x] Karar motoru: gelir-gider ve mevcut limite göre alabilirlik
-- [x] `RealVLMClient` yazıldı ve test edildi — endpoint bekleniyor
+- [x] `RealVLMClient` (on-prem vLLM) yazıldı ve test edildi — endpoint bekleniyor
+- [x] Gemini sağlayıcısı — kontratın gerçek modelle tuttuğu canlı doğrulandı
 - [ ] Sohbet/clarification için GPT-OSS 120B (şu an kural tabanlı Türkçe metinler)
 - [ ] Senaryo B (Restoran): fotoğraftan mekân/semt tahmini, kişi başı ortalama hesap
 - [ ] Yarım kalan sohbet bildirimi — altyapı hazır (`session_store.pending_offers()`),

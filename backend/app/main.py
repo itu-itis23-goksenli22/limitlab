@@ -42,6 +42,6 @@ app.include_router(user.router)
 def health() -> dict:
     return {
         "status": "ok",
-        "mockVlm": settings.use_mock_vlm,
+        "vlmProvider": settings.vlm_provider,
         "loanMonthlyRate": settings.loan_monthly_rate,
     }

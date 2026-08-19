@@ -30,9 +30,13 @@ class Settings(BaseSettings):
     savings_rate: float = 0.30
     """Birikim planında nefes payının kenara konan oranı."""
 
-    # --- VLM (Kişi 3 + Kişi 2) ------------------------------------------
-    # Mentörlerden on-prem endpoint gelene kadar True kalır.
-    use_mock_vlm: bool = True
+    # --- Görsel analiz sağlayıcısı (Kişi 3 + Kişi 2) ---------------------
+    vlm_provider: Literal["mock", "vllm", "gemini"] = "mock"
+    """mock  : hiçbir dış çağrı yok, contracts/test-cases senaryoları döner
+    vllm  : bankanın on-prem modeli — hedef mimari
+    gemini: geçici gerçek model. Görselleri banka DIŞINA gönderir; yalnızca
+            demo fotoğraflarıyla kullanın."""
+
     vlm_base_url: str = ""
     vlm_model: str = "qwen2.5-vl-7b-instruct"
     vlm_api_key: str = ""
@@ -45,9 +49,18 @@ class Settings(BaseSettings):
     vlm_structured_output: Literal["guided_json", "json_object", "none"] = "guided_json"
     """Sunucu guided decoding desteklemiyorsa 'json_object' veya 'none' yapın."""
 
+    # --- Gemini (geçici) --------------------------------------------------
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-flash-latest"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+
     # --- Upload / API ----------------------------------------------------
     max_upload_mb: int = 10
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    @property
+    def uses_real_model(self) -> bool:
+        return self.vlm_provider != "mock"
 
     @property
     def loan_annual_rate(self) -> float:

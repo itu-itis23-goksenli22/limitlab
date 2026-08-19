@@ -1,21 +1,38 @@
 # Model Entegrasyonu — Durum ve Geçiş Planı
 
-## Kısa cevap: şu an hangi API kullanılıyor?
+## Üç sağlayıcı, tek kontrat
 
-**Hiçbiri.** Kodda tek bir dış servis çağrısı yok. Bütün model çıktıları
-`MockVLMClient` üzerinden, `contracts/test-cases/*.json` dosyalarındaki senaryolardan geliyor.
+`VLM_PROVIDER` ayarı hangi modelin kullanılacağını belirler. Üçü de aynı arayüzü
+(`analyze_vehicle` / `analyze_product`) uygular, dolayısıyla orchestrator, karar motoru
+ve arayüz sağlayıcı değişiminden etkilenmez.
 
-```bash
-grep -rn "http" backend/app/services/vlm_client.py   # sadece RealVLMClient içinde, kapalı
-```
+| Sağlayıcı | Ne yapar | Durum |
+|---|---|---|
+| `mock` | `contracts/test-cases/*.json` senaryolarını döndürür, dış çağrı yok | **varsayılan** |
+| `vllm` | Bankanın on-prem modeli, OpenAI uyumlu API | hedef mimari — endpoint bekleniyor |
+| `gemini` | Google Gemini `generateContent` | **geçici** — kontratı gerçek modelle sınamak için |
 
-`USE_MOCK_VLM=true` ve `VLM_BASE_URL` boş olduğu sürece hiçbir istek dışarı çıkmaz.
+`VLM_PROVIDER=mock` olduğu sürece hiçbir istek dışarı çıkmaz.
+
+### ⚠️ Gemini kullanırken
+
+Bu sağlayıcı görselleri **banka dışına**, Google'ın sunucularına gönderir.
+
+- Yalnızca **demo/geliştirme fotoğraflarıyla** kullanın. Gerçek müşteri fotoğrafı,
+  ekran görüntüsü, belge veya kişisel veri **gönderilmemelidir**.
+- Bankanın bulut/LLM kullanım politikası büyük olasılıkla dış model çağrısına izin
+  vermez. Demoda bu sağlayıcıyı kullanacaksanız mentörlere önceden söyleyin.
+- Anahtarı depoya koymayın. `backend/.env` git'e girmiyor (`.gitignore:16`).
+- Prototip bittiğinde anahtarı iptal edin.
+
+Hedef mimari `vllm` olmaya devam ediyor; `gemini` yalnızca "kontrat gerçek bir modelle
+tutuyor mu" sorusunu yanıtlamak için var.
 
 ## Neye karar verildi, neye verilmedi
 
 | Konu | Durum |
 |---|---|
-| Görsel analiz modeli | **Karar verildi:** bankanın on-prem VLM'i (Qwen-VL ailesi) |
+| Görsel analiz modeli | **Karar verildi:** bankanın on-prem VLM'i (Qwen-VL ailesi). Geçici olarak Gemini bağlı. |
 | Sohbet / clarification modeli | **Karar verildi:** GPT-OSS 120B |
 | Sunucu | **Karar verildi:** vLLM (OpenAI uyumlu API sunar) |
 | Endpoint adresi | ❌ **Yok.** Mentör: "o aşamaya geldiğinizde diğer mentörleri de ekleyip endpointlerini isteriz" |
@@ -24,7 +41,7 @@ grep -rn "http" backend/app/services/vlm_client.py   # sadece RealVLMClient içi
 | Qwen'in multimodal olup olmadığı | ❌ Belirsiz — mentör "Qwen modeli de var **sanırım**" dedi |
 | Guided decoding desteği | ❌ Bilinmiyor (vLLM'de `--guided-decoding-backend` açık mı) |
 
-> Bugün sohbet tarafında da **hiçbir LLM yok**. Clarification soruları ve teklif metinleri
+> Sohbet tarafında hâlâ **hiçbir LLM yok**. Clarification soruları ve teklif metinleri
 > `backend/app/services/conversation.py` içindeki kural tabanlı Türkçe cümlelerden geliyor.
 > GPT-OSS 120B entegrasyonu henüz yazılmadı — ihtiyaç duyulursa aynı desen izlenecek.
 
@@ -84,11 +101,29 @@ Endpoint talebinde bu maddeleri sorun:
 6. **Sınırlar** — azami görsel boyutu/çözünürlüğü, istek başına token sınırı, rate limit.
 7. **Sohbet modeli** — GPT-OSS 120B aynı sunucuda mı, ayrı bir URL mi?
 
-## Geçiş — 3 adım
+## Gemini ile çalıştırma (geçici)
+
+```bash
+# backend/.env
+VLM_PROVIDER=gemini
+GEMINI_API_KEY=<anahtar>
+GEMINI_MODEL=gemini-flash-latest
+```
+
+Kontrat şeması Gemini'nin `responseSchema` biçimine otomatik çevrilir
+(`to_gemini_schema`): tipler büyükharfe, `["string","null"]` → `nullable: true`,
+enum içindeki `null` ayrı ele alınır. Model kontrat dışına çıkamaz.
+
+**Canlı doğrulama sonucu:** boş/anlamsız görselde Gemini marka ve fiyat *uydurmadı* —
+`confidence="low"`, alanlar `null`, kullanıcıya soru sordu. Basit bir araç çiziminde
+gövde tipini (`sedan`) doğru okudu ama marka/model tahmin etmeyi reddedip sordu.
+Clarification kuralları gerçek modelde de tutuyor.
+
+## On-prem'e geçiş — 3 adım
 
 ```bash
 # 1) backend/.env
-USE_MOCK_VLM=false
+VLM_PROVIDER=vllm
 VLM_BASE_URL=https://vllm.banka.local:8000
 VLM_MODEL=<served-model-name>
 VLM_API_KEY=<varsa>

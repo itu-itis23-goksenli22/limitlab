@@ -306,15 +306,28 @@ class RealVLMClient:
 _client: VLMClient | None = None
 
 
+def _create_client(settings: Settings) -> VLMClient:
+    if settings.vlm_provider == "gemini":
+        # Döngüsel import olmasın diye burada: gemini_client bu modülden okuyor.
+        from app.services.gemini_client import GeminiVLMClient
+
+        logger.warning(
+            "Gemini sağlayıcısı etkin — görseller banka dışına gönderiliyor. "
+            "Yalnızca demo fotoğraflarıyla kullanın."
+        )
+        return GeminiVLMClient(settings)
+
+    if settings.vlm_provider == "vllm":
+        return RealVLMClient(settings)
+
+    return MockVLMClient()
+
+
 def build_vlm_client(settings: Settings) -> VLMClient:
     """İstemciyi tek sefer kurar (httpx bağlantı havuzu her istekte yeniden açılmasın)."""
     global _client
     if _client is None:
-        _client = (
-            MockVLMClient()
-            if settings.use_mock_vlm or not settings.vlm_base_url
-            else RealVLMClient(settings)
-        )
+        _client = _create_client(settings)
     return _client
 
 

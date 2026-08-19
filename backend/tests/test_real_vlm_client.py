@@ -45,7 +45,7 @@ PRODUCT_JSON = {
 
 def settings(**overrides) -> Settings:
     return Settings(
-        use_mock_vlm=False,
+        vlm_provider="vllm",
         vlm_base_url="http://vllm.local:8000",
         vlm_model="qwen2.5-vl-7b-instruct",
         **overrides,
@@ -225,7 +225,7 @@ def test_unexpected_response_shape_raises_vlm_error():
 
 def test_missing_base_url_is_rejected_early():
     with pytest.raises(VLMError, match="VLM_BASE_URL"):
-        RealVLMClient(Settings(use_mock_vlm=False, vlm_base_url=""))
+        RealVLMClient(Settings(vlm_provider="vllm", vlm_base_url=""))
 
 
 # --- Endpoint çöktüğünde kullanıcıya ne dönüyor -------------------------
