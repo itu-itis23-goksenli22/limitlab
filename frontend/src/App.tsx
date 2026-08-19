@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   decideOffer,
+  dismissNotification,
+  fetchPendingNotification,
   fetchUserProfile,
   sendChat,
   USE_MOCK,
@@ -9,6 +11,7 @@ import { Composer } from "./components/Composer";
 import { DecisionCard } from "./components/DecisionCard";
 import { LoanSimulatorCard } from "./components/LoanSimulatorCard";
 import { MessageBubble } from "./components/MessageBubble";
+import { NotificationBanner } from "./components/NotificationBanner";
 import { OfferList } from "./components/OfferList";
 import { ProductResultCard } from "./components/ProductResultCard";
 import { RestaurantResultCard } from "./components/RestaurantResultCard";
@@ -20,6 +23,7 @@ import type {
   Offer,
   OfferAction,
   OfferType,
+  PendingNotification,
   PriceRange,
   ProductAnalysis,
   QuickReply,
@@ -78,6 +82,7 @@ export default function App() {
     action: OfferAction;
   } | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [notification, setNotification] = useState<PendingNotification | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,6 +92,23 @@ export default function App() {
   useEffect(() => {
     fetchUserProfile().then(setProfile).catch(() => setProfile(null));
   }, []);
+
+  /**
+   * Teklif sunulup yanıtsız kalırsa bir süre sonra hatırlatır.
+   * Gerçek push yerine mock: arayüz sunucuyu yokluyor. Tek seferlik olması
+   * backend'de garanti — aynı oturum ikinci kez bildirilmiyor.
+   */
+  useEffect(() => {
+    if (!sessionId || offerOutcome || notification) return;
+
+    const timer = setTimeout(() => {
+      fetchPendingNotification(sessionId)
+        .then((n) => n && setNotification(n))
+        .catch(() => undefined);
+    }, 20_000);
+
+    return () => clearTimeout(timer);
+  }, [sessionId, offerOutcome, notification]);
 
   /**
    * Sohbeti sona kaydırır. Kart içerikleri sonradan yüklendiği için sadece mesaj
@@ -201,6 +223,7 @@ export default function App() {
       text: action === "accept" ? `${offer.title} — kabul` : "İlgilenmiyorum",
     });
     setOfferOutcome({ type: offer.type, action });
+    setNotification(null);
 
     return run(async () => {
       const res = await decideOffer(sessionId, offer.type, action);
@@ -315,6 +338,23 @@ export default function App() {
           )}
         </div>
       </main>
+
+      {notification && (
+        <NotificationBanner
+          notification={notification}
+          onOpen={() => {
+            setNotification(null);
+            chatRef.current?.scrollTo({
+              top: chatRef.current.scrollHeight,
+              behavior: "smooth",
+            });
+          }}
+          onDismiss={() => {
+            void dismissNotification(notification.sessionId);
+            setNotification(null);
+          }}
+        />
+      )}
 
       {error && <p className="error">{error}</p>}
 

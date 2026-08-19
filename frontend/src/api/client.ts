@@ -12,6 +12,7 @@ import type {
   OfferAction,
   OfferDecisionResponse,
   OfferType,
+  PendingNotification,
   ProductAnalyzeResponse,
   ProductClarificationField,
   UserProfile,
@@ -195,4 +196,27 @@ export async function sendChat(input: {
   return parse<ChatResponse>(
     await fetch(`${API_BASE}/api/v1/chat`, { method: "POST", body: form }),
   );
+}
+
+export async function fetchPendingNotification(
+  sessionId?: string,
+): Promise<PendingNotification | null> {
+  if (USE_MOCK) return null;
+
+  const url = new URL(`${API_BASE}/api/v1/notifications`);
+  if (sessionId) url.searchParams.set("sessionId", sessionId);
+
+  const body = await parse<{ notification: PendingNotification | null }>(
+    await fetch(url),
+  );
+  return body.notification;
+}
+
+export async function dismissNotification(sessionId: string): Promise<void> {
+  if (USE_MOCK) return;
+  await fetch(`${API_BASE}/api/v1/notifications/dismiss`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId }),
+  });
 }

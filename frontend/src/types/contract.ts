@@ -207,3 +207,9 @@ export interface ChatResponse {
   clarificationQuestion: string | null;
   quickReplies: QuickReply[];
 }
+
+export interface PendingNotification {
+  sessionId: string;
+  title: string;
+  body: string;
+}

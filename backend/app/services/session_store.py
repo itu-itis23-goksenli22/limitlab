@@ -36,6 +36,8 @@ class ProductSession:
     decision: AffordabilityDecision | None = None
     offer_outcome: str | None = None
     """'accept' / 'reject' / None (yanıtsız bırakıldı)."""
+    notified: bool = False
+    """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
     history: list[str] = field(default_factory=list)
 
 
@@ -47,6 +49,8 @@ class RestaurantSession:
     confirmed_total: float | None = None
     decision: AffordabilityDecision | None = None
     offer_outcome: str | None = None
+    notified: bool = False
+    """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
     history: list[str] = field(default_factory=list)
 
 
