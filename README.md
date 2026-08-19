@@ -9,7 +9,11 @@ asistanına dönüştüren staj projesinin prototipi.
 **Senaryo C — Araç (Could):** araç fotoğrafı → tanıma → sıfır/2. el fiyat aralığı → peşinat ve
 vade ile taşıt kredisi taksiti.
 
-**Senaryo B — Restoran (Should):** henüz başlanmadı.
+**Senaryo B — Restoran (Should):** mekân fotoğrafı → mekân/semt tahmini → semt doğrulaması
+→ kişi başı ortalama × kişi sayısı → hesap doğrulaması → ödeme çözümleri.
+
+Üçü de tek bir **sohbet** üzerinden: yazabilir, fotoğraf yükleyebilir ya da ikisini birden
+gönderebilirsiniz; orchestrator niyeti kendisi tespit eder.
 
 ```
 Fotoğraf ──▶ Orchestrator ──▶ VLM ──▶ ProductAnalysis / VehicleAnalysis JSON
@@ -70,6 +74,11 @@ model çıktısının formatı en baştan sabitlendi — serbest metin yok, sade
 - [`contracts/prompts/product_analysis_v1.md`](contracts/prompts/product_analysis_v1.md)
 - [`contracts/test-cases/product_cases.json`](contracts/test-cases/product_cases.json) — 8 senaryo
 
+**Senaryo B — restoran**
+- [`contracts/restaurant-analysis.schema.json`](contracts/restaurant-analysis.schema.json)
+- [`contracts/prompts/restaurant_analysis_v1.md`](contracts/prompts/restaurant_analysis_v1.md)
+- [`contracts/test-cases/restaurant_cases.json`](contracts/test-cases/restaurant_cases.json) — 6 senaryo
+
 **Senaryo C — araç**
 - [`contracts/vehicle-analysis.schema.json`](contracts/vehicle-analysis.schema.json) — **kaynak doğru**
 - [`contracts/prompts/vehicle_analysis_v1.md`](contracts/prompts/vehicle_analysis_v1.md)
@@ -110,6 +119,13 @@ ve arayüzde olduğu gibi gösterilir.
 |---|---|---|
 | `GET` | `/health` | Servis durumu, mock modu, faiz oranı |
 | `GET` | `/api/v1/user/profile` | Mock gelir/gider/limit profili |
+| `POST` | `/api/v1/chat` | **Sohbetin tek giriş noktası** — metin, fotoğraf ya da ikisi |
+| `GET` | `/api/v1/notifications` | Yarım kalan sohbet bildirimi (tek seferlik) |
+| `POST` | `/api/v1/notifications/dismiss` | Bildirimi kapat |
+| `POST` | `/api/v1/restaurant/analyze` | Mekân tanıma + kişi başı tahmini |
+| `POST` | `/api/v1/restaurant/clarify` | Mekân / semt / kişi sayısı / fiyat yanıtı |
+| `POST` | `/api/v1/restaurant/confirm-bill` | Doğrulanan hesapla karar motoru |
+| `POST` | `/api/v1/vehicle/evaluate` | Taşıt kredisi alabilirliği |
 | `POST` | `/api/v1/product/analyze` | `multipart/form-data` → ürün tanıma + tahmini fiyat aralığı |
 | `POST` | `/api/v1/product/clarify` | Marka / ürün adı / fiyat yanıtı |
 | `POST` | `/api/v1/product/confirm-price` | Doğrulanmış fiyatla karar motorunu çalıştırır |
@@ -216,9 +232,11 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 - [x] Karar motoru: gelir-gider ve mevcut limite göre alabilirlik
 - [x] `RealVLMClient` (on-prem vLLM) yazıldı ve test edildi — endpoint bekleniyor
 - [x] Gemini sağlayıcısı — kontratın gerçek modelle tuttuğu canlı doğrulandı
-- [ ] Sohbet/clarification için GPT-OSS 120B (şu an kural tabanlı Türkçe metinler)
-- [ ] Senaryo B (Restoran): fotoğraftan mekân/semt tahmini, kişi başı ortalama hesap
-- [ ] Yarım kalan sohbet bildirimi — altyapı hazır (`session_store.pending_offers()`),
-      mock push ve zamanlayıcı eksik
-- [ ] Orchestrator'da niyet tespiti (şu an senaryoyu kullanıcı seçiyor)
+- [x] Senaryo B (Restoran) uçtan uca
+- [x] Araç akışında taşıt kredisi alabilirliği
+- [x] Sohbet katmanı: serbest metin + niyet tespiti
+- [x] Yarım kalan sohbet bildirimi (tek seferlik, kapatılabilir)
+- [ ] Niyet tespitini ve clarification metinlerini GPT-OSS 120B'ye taşımak
+      (şu an kural tabanlı — `intent_service.py`, `conversation.py`)
+- [ ] Kapanış sunumu ve test raporu
 - [ ] Oturumların Redis'e taşınması (şu an in-memory, process yeniden başlarsa kaybolur)

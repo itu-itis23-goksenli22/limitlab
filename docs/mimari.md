@@ -96,6 +96,7 @@ döndürmek zorundadır (aralık 2 katından genişse `confidence="low"` sayıl�
 | Faiz | Sabit aylık oran, vergiler (KKDF/BSMV) yok |
 | Oturum | In-memory; process yeniden başlarsa kaybolur |
 | Kullanıcı profili | Tek mock profil; çekirdek bankacılıktan gelmiyor |
-| Niyet tespiti | Senaryoyu kullanıcı seçiyor; orchestrator henüz otomatik ayırmıyor |
-| Bildirim | `pending_offers()` hazır ama mock push ve zamanlayıcı yok |
+| Niyet tespiti | Kural tabanlı anahtar kelime eşleşmesi; sohbet modeli bağlanınca değişecek |
+| Bildirim | Mock push: arayüz sunucuyu yokluyor, gerçek push altyapısı yok |
+| Sohbet metinleri | Kural tabanlı Türkçe cümleler; GPT-OSS 120B henüz bağlı değil |
 | Kimlik doğrulama | Yok; prototip herkese açık |
