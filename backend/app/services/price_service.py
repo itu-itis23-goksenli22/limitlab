@@ -68,6 +68,11 @@ _BRAND_MULTIPLIERS: dict[str, float] = {
     "jaguar": 2.6,
     "volvo": 1.8,
     "tesla": 1.6,
+    # Eski / üretimi durmuş yerli klasikler: çarpansız (1.0) kategori aralığı
+    # bunları modern sıfır sedan parasına fiyatlandırıyordu (örn. Tofaş Murat 131
+    # canlıda 120.000-450.000 TL yerine milyonlarca TL gösteriyordu).
+    "tofaş": 0.3,
+    "tofas": 0.3,
 }
 
 

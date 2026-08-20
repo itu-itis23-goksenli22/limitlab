@@ -226,6 +226,23 @@ def test_luxury_brand_multiplier_prevents_economy_pricing():
     )
 
 
+def test_old_domestic_classic_is_not_priced_like_a_modern_car():
+    """Tofaş Murat 131 gibi üretimi durmuş eski yerli klasikler, tabloda/gerçek
+    veride hiç yer almadığı için kategori aralığına çarpansız (1.0) düşüyordu —
+    bu da onu modern sıfır bir sedan/hatchback fiyatına getiriyordu (canlıda
+    yakalanan hata: 120.000-450.000 TL yerine milyonlarca TL gösteriyordu)."""
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    tofas = get_price_range("Tofaş", "131", VehicleCategory.HATCHBACK)
+    renault = get_price_range("Renault", None, VehicleCategory.HATCHBACK)
+
+    assert tofas is not None and renault is not None
+    assert tofas.usedMax < renault.usedMax, (
+        "eski/üretimi durmuş yerli klasik, güncel üretimdeki ekonomi markasından ucuz olmalı"
+    )
+
+
 def test_price_table_data_covers_the_luxury_segment():
     """Üretilmiş tablo (repoda commit'li veri) lüks segmenti içermeli."""
     import json

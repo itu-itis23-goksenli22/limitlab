@@ -152,6 +152,21 @@ Sıra kullanıcı kararıyla. ✅ = bitti.
     `?demo=1` arkasında, "üründe olmayacak" etiketiyle
 15. **Gemini grounding** — bilinçli kapalı
 
+### Yedek fiyat yolunun zayıflığı (bilinen sınır)
+
+Tabloda (ne gerçek ilan ne Gemini katmanında) bulunmayan bir model, en kaba yedek
+yola düşer: **kategori aralığı × marka çarpanı**. Burada persentil uygulanamaz,
+çünkü elde dağılım yok — tek elle ayarlanan bir çarpan var. Bu yüzden aralık hem
+geniş hem de marka çarpanı eksikse tamamen yanlış seviyede çıkabiliyor.
+
+Canlıda yakalandı: **Tofaş Murat 131** → 120.000-450.000 TL bekleniyordu, milyonlar
+gösteriliyordu. Sebep: Kaggle seti 2000-2026 yıl filtresi kullanıyor, Murat 131
+üretimi 1994'te bittiği için sete hiç girmiyor; `tofaş` da çarpan listesinde yoktu
+(çarpan = 1.0 → modern sıfır sedan fiyatı). Çarpan eklendi (0.3) + regresyon testi.
+
+Kalıcı çözüm, aralığı daraltmak için **model bazlı gerçek dağılım** gerektirir —
+yani tabloyu genişletmek (madde 9). Çarpan sadece güvenlik ağı.
+
 Küçük düzeltme adayı: marka sorusuna "Togg T10X" gibi iki kelimeli yanıt gelince
 tamamı marka sanılıyor; "marka model" ayrıştırması eklenebilir.
 
