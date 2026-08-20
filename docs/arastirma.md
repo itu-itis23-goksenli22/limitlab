@@ -81,6 +81,25 @@ ediliyor.
 Ders: "daha doğru" mimari her zaman "daha iyi" değildir — veri kalitesi
 (güncellik) yeterince iyiyse basit yaklaşım karmaşık olandan daha sağlam olur.
 
+### Restoran fiyatı: neden araçtaki çözüm buraya uymuyor
+
+Araçta "önceden çek, kaydet" işe yaradı çünkü Türkiye'de satılan **model**
+sayısı sınırlı (birkaç yüz) — hepsi bir tabloya sığıyor. Restoranda ölçek
+tamamen farklı: yüz binlerce işletme. "Hepsinin fiyatını kaydet" mümkün değil.
+
+Araştırılan yollar ve değerlendirme:
+
+| Yol | Ölçeklenir mi | Not |
+|---|---|---|
+| **Bankanın kart/POS verisi** | ✅ | **Gerçek üründeki doğru cevap.** Banka zaten "bu işyerinde ortalama ne harcanıyor"u biliyor (MCC + işyeri kodu). Prototipte erişimimiz yok; sunumda "gerçek üründe bu veri zaten var" denmeli. Literatürde de bu yön çalışılıyor: [TransactionGPT](https://arxiv.org/pdf/2511.08939) işlem verisinden gelecek harcama yeri tahminini %69 (top-10) doğrulukla yapıyor. |
+| **Google Places `price_level`** | Kısmen | Mekân başına sorgu; segment (0-4) verir, TL vermez. Önceden toptan kaydedilemez (milyonlarca mekân), çalışma anında ücretli çağrı gerekir. |
+| **Popüler zincirler için mini tablo** | Kısmen | Huqqa, Starbucks gibi 50-100 zinciri araçtaki script mantığıyla bir kez tarayıp kaydetmek. Küçük/bilinmeyen işletme yine mock'a düşer. |
+| **Menü fotoğrafından okuma** | ✅ | **En ölçeklenebilir**, çünkü kaynak kullanıcının kendi fotoğrafı — dış veri gerekmez. VLM zaten yapıyor ("menüde ana yemek 400-600 TL" ipucu). Geliştirilmeye en açık yön. |
+
+Karar: şu an mock semt×segment tablosu kalıyor (brief prototip için bunu kabul
+ediyor), sunumda "gerçek üründe kaynak POS verisidir" net söylenecek. Geliştirme
+yapılacaksa öncelik menüden fiyat okumada.
+
 ### İhtiyaç kredisi basamağı — canlıda yakalanan gerçek eksik (kapsam içi)
 
 Kullanıcı sorusu üzerine test ederken bulundu: 180.000 TL gelirli bir kullanıcıya
