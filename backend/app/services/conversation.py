@@ -110,12 +110,34 @@ def build_price_question(analysis: ProductAnalysis) -> str:
     return f"{analysis.display_name} yaklaşık {format_try(orta)}, doğru mu?"
 
 
+#: Brief'in "ödeme çözümleri: hazır limit, taksit, kart avantajları vb." maddesi.
+#: Gerçek kampanya verisi değildir — kategoriye göre tipik World kartı avantajı örneği;
+#: sadece hazır limit/taksit teklifi varken gösterilir, ret durumunda borçlanmaya
+#: yönlendirme olmasın diye eklenmez.
+_RESTAURANT_CARD_PERKS: dict[str, str] = {
+    "fine_dining": "World kartınla bu segmentte taksit kampanyaları öne çıkabilir; ekstrende güncel oranı görebilirsin.",
+    "restaurant": "Restoran kategorisinde World kartıyla ekstra puan kazanımı olabilir.",
+    "cafe": "Kafe kategorisinde World kartıyla ekstra puan kazanımı olabilir.",
+    "bar": "Bu kategoride World kartıyla ekstra puan kazanımı olabilir.",
+    "street_food": "Küçük tutarlı harcamalarda da World puanın birikmeye devam eder.",
+}
+
+
+def card_perk_line(venue_type) -> str | None:
+    """Restoran akışı için kategoriye göre kısa kart avantajı metni."""
+    return _RESTAURANT_CARD_PERKS.get(getattr(venue_type, "value", venue_type))
+
+
 def build_decision_message(
-    analysis: ProductAnalysis, decision: AffordabilityDecision
+    analysis: ProductAnalysis, decision: AffordabilityDecision, card_perk: str | None = None
 ) -> str:
     """Alabilirlik değerlendirmesinin sohbet metni."""
     satirlar = [decision.headline, ""]
     satirlar += [f"• {gerekce}" for gerekce in decision.reasons]
+    if card_perk and any(
+        o.type in (OfferType.READY_LIMIT, OfferType.INSTALLMENT) for o in decision.offers
+    ):
+        satirlar += ["", f"💳 {card_perk}"]
     return "\n".join(satirlar)
 
 

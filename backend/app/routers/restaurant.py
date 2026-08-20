@@ -232,6 +232,7 @@ def _apply_total(
         decision.verdict.value,
     )
 
+    perk = conversation.card_perk_line(session.analysis.venueType)
     return _to_response(
-        session, conversation.build_decision_message(session.analysis, decision)
+        session, conversation.build_decision_message(session.analysis, decision, perk)
     )

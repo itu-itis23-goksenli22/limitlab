@@ -140,7 +140,10 @@ Sıra kullanıcı kararıyla. ✅ = bitti.
    Kartta 2-3 gerçek emsal gösterimi. Scraping'i kendimiz YAPMAYIZ (ToS);
    Kaggle zaten toplanmış: [arabam.com seti](https://www.kaggle.com/datasets/mehmettanriverdi/used-car-prices-dataset-turkey-arabam-com),
    [Ağustos 2025 seti](https://www.kaggle.com/datasets/oguzarar/turkey-used-car-prices-august-2025)
-10. **Kart avantajları metinleri** — brief Senaryo B/3
+10. ✅ **Kart avantajları metinleri** — brief Senaryo B/3. `conversation.card_perk_line()`
+    venueType'a göre kısa World kartı metni üretir; sadece hazır limit/taksit teklifi
+    varken gösterilir (`build_decision_message`'a eklendi), ret durumunda borçlanmaya
+    yönlendirme olmasın diye ASLA eklenmez. 2 yeni test (`test_restaurant_endpoint.py`).
 11. **Sohbeti gerçek LLM'e taşıma** — niyet + yanıt metinleri
 12. **Redis** — kod hazır, Vercel'e REDIS_URL. ÖNCELİK ARTTI: serverless'ta
     oturum kaybı canlıda görülmeye başladı.
