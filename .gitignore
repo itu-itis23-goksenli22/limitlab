@@ -24,3 +24,8 @@ dist/
 # Yüklenen test fotoğrafları (fixture'lar hariç)
 uploads/
 .vercel
+
+# Ham ilan/fiyat verisi: büyük dosyalar + yeniden dağıtım lisansı belirsiz.
+# Türetilmiş contracts/price-data/vehicle_prices.json commit edilir, ham veri edilmez.
+contracts/price-data/raw/
+contracts/price-data/raw2026/

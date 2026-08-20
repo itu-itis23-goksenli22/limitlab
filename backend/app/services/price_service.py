@@ -68,7 +68,7 @@ def _model_prices() -> dict[tuple[str, str], tuple[float, float, float, float]]:
 
     JSON, script'le tek sefer üretilir (bkz. config.vehicle_price_table_path);
     çalışma anında hiçbir web/LLM çağrısı yapılmaz. JSON'daki kayıtlar koddaki
-    aynı anahtarı ezer — güncel veri kazanır.
+    aynı anahtarı ezer — güncel/gerçek veri kazanır.
     """
     from app.config import get_settings
 

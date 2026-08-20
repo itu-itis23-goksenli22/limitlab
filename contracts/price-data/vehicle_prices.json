@@ -1,272 +1,151 @@
 {
   "generatedAt": "2026-08-20",
-  "method": "gemini + google_search grounding (tek seferlik üretim)",
-  "sources": [],
-  "note": "Demo verisi. Gerçek üründe bankanın fiyat/eksper servisi bağlanır. UYARI: bu üretimde grounding kaynağı dönmedi; değerler modelin genel bilgisinden geliyor olabilir.",
+  "method": "Gerçek ilan verisinden (Kaggle: oguzarar/turkey-used-car-prices-april-2026, ~53.500 ilan) marka+model bazında 25-75. persentil. 'Sıfır' = en yeni model yılı, '2. el' = 3-8 yaş arası ilanlar.",
+  "note": "Gerçek piyasa verisidir (mock değil), ama tek bir zaman kesitidir (yaklaşık Nisan 2026). Örneklem küçük modellerde (<15 ilan) o model tabloya hiç girmez.",
   "entries": [
-    {
-      "brand": "Fiat",
-      "model": "Egea",
-      "newMin": 950000,
-      "newMax": 1700000,
-      "usedMin": 550000,
-      "usedMax": 1100000
-    },
     {
       "brand": "Renault",
       "model": "Clio",
-      "newMin": 1150000,
-      "newMax": 1850000,
-      "usedMin": 600000,
-      "usedMax": 1150000
+      "newMin": 1242000.0,
+      "newMax": 1388000.0,
+      "usedMin": 785000.0,
+      "usedMax": 1080000.0
     },
     {
       "brand": "Renault",
       "model": "Megane",
-      "newMin": 1450000,
-      "newMax": 2200000,
-      "usedMin": 750000,
-      "usedMax": 1450000
-    },
-    {
-      "brand": "Toyota",
-      "model": "Corolla",
-      "newMin": 1500000,
-      "newMax": 2550000,
-      "usedMin": 800000,
-      "usedMax": 1550000
-    },
-    {
-      "brand": "Toyota",
-      "model": "C-HR",
-      "newMin": 1900000,
-      "newMax": 2850000,
-      "usedMin": 1150000,
-      "usedMax": 1850000
-    },
-    {
-      "brand": "Hyundai",
-      "model": "i20",
-      "newMin": 1100000,
-      "newMax": 1650000,
-      "usedMin": 650000,
-      "usedMax": 1100000
-    },
-    {
-      "brand": "Hyundai",
-      "model": "i10",
-      "newMin": 950000,
-      "newMax": 1350000,
-      "usedMin": 550000,
-      "usedMax": 900000
-    },
-    {
-      "brand": "Dacia",
-      "model": "Sandero",
-      "newMin": 1050000,
-      "newMax": 1500000,
-      "usedMin": 600000,
-      "usedMax": 1000000
-    },
-    {
-      "brand": "Dacia",
-      "model": "Duster",
-      "newMin": 1350000,
-      "newMax": 2100000,
-      "usedMin": 750000,
-      "usedMax": 1400000
-    },
-    {
-      "brand": "Volkswagen",
-      "model": "Polo",
-      "newMin": 1400000,
-      "newMax": 2050000,
-      "usedMin": 750000,
-      "usedMax": 1300000
-    },
-    {
-      "brand": "Volkswagen",
-      "model": "Golf",
-      "newMin": 1700000,
-      "newMax": 2650000,
-      "usedMin": 950000,
-      "usedMax": 1850000
-    },
-    {
-      "brand": "Volkswagen",
-      "model": "Passat",
-      "newMin": 2400000,
-      "newMax": 4500000,
-      "usedMin": 1250000,
-      "usedMax": 2600000
-    },
-    {
-      "brand": "Volkswagen",
-      "model": "T-Roc",
-      "newMin": 2000000,
-      "newMax": 2800000,
-      "usedMin": 1250000,
-      "usedMax": 1950000
+      "newMin": 1515000.0,
+      "newMax": 1740000.0,
+      "usedMin": 1110000.0,
+      "usedMax": 1330000.0
     },
     {
       "brand": "Ford",
       "model": "Focus",
-      "newMin": 1600000,
-      "newMax": 2450000,
-      "usedMin": 850000,
-      "usedMax": 1550000
+      "newMin": 1736000.0,
+      "newMax": 1895000.0,
+      "usedMin": 1130000.0,
+      "usedMax": 1375000.0
     },
     {
-      "brand": "Ford",
-      "model": "Puma",
-      "newMin": 1500000,
-      "newMax": 2200000,
-      "usedMin": 900000,
-      "usedMax": 1450000
+      "brand": "Fiat",
+      "model": "Egea",
+      "newMin": 940000.0,
+      "newMax": 1237000.0,
+      "usedMin": 750000.0,
+      "usedMax": 896000.0
+    },
+    {
+      "brand": "Toyota",
+      "model": "Corolla",
+      "newMin": 1550000.0,
+      "newMax": 1699000.0,
+      "usedMin": 1288000.0,
+      "usedMax": 1500000.0
     },
     {
       "brand": "Opel",
       "model": "Corsa",
-      "newMin": 1200000,
-      "newMax": 1800000,
-      "usedMin": 700000,
-      "usedMax": 1200000
-    },
-    {
-      "brand": "Opel",
-      "model": "Astra",
-      "newMin": 1650000,
-      "newMax": 2400000,
-      "usedMin": 1050000,
-      "usedMax": 1750000
-    },
-    {
-      "brand": "Peugeot",
-      "model": "208",
-      "newMin": 1250000,
-      "newMax": 1850000,
-      "usedMin": 750000,
-      "usedMax": 1250000
-    },
-    {
-      "brand": "Peugeot",
-      "model": "2008",
-      "newMin": 1750000,
-      "newMax": 2550000,
-      "usedMin": 1100000,
-      "usedMax": 1800000
-    },
-    {
-      "brand": "Peugeot",
-      "model": "3008",
-      "newMin": 2150000,
-      "newMax": 3200000,
-      "usedMin": 1300000,
-      "usedMax": 2200000
+      "newMin": 1254000.0,
+      "newMax": 1405000.0,
+      "usedMin": 975000.0,
+      "usedMax": 1250000.0
     },
     {
       "brand": "Honda",
       "model": "Civic",
-      "newMin": 1900000,
-      "newMax": 2750000,
-      "usedMin": 1100000,
-      "usedMax": 1900000
+      "newMin": 2098000.0,
+      "newMax": 2271000.0,
+      "usedMin": 1400000.0,
+      "usedMax": 1662000.0
     },
     {
-      "brand": "Nissan",
-      "model": "Qashqai",
-      "newMin": 1900000,
-      "newMax": 3000000,
-      "usedMin": 1150000,
-      "usedMax": 2050000
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "newMin": 1650000.0,
+      "newMax": 2054000.0,
+      "usedMin": 1310000.0,
+      "usedMax": 1650000.0
     },
     {
-      "brand": "Skoda",
-      "model": "Octavia",
-      "newMin": 1800000,
-      "newMax": 2950000,
-      "usedMin": 1100000,
-      "usedMax": 1950000
+      "brand": "Volkswagen",
+      "model": "Polo",
+      "newMin": 1100000.0,
+      "newMax": 1278000.0,
+      "usedMin": 1035000.0,
+      "usedMax": 1209000.0
     },
     {
-      "brand": "Skoda",
-      "model": "Superb",
-      "newMin": 2400000,
-      "newMax": 4300000,
-      "usedMin": 1400000,
-      "usedMax": 2700000
-    },
-    {
-      "brand": "BMW",
-      "model": "3 Series",
-      "newMin": 3700000,
-      "newMax": 5800000,
-      "usedMin": 1950000,
-      "usedMax": 3700000
-    },
-    {
-      "brand": "BMW",
-      "model": "5 Series",
-      "newMin": 5300000,
-      "newMax": 9500000,
-      "usedMin": 2700000,
-      "usedMax": 5400000
-    },
-    {
-      "brand": "BMW",
-      "model": "X5",
-      "newMin": 11000000,
-      "newMax": 18500000,
-      "usedMin": 4600000,
-      "usedMax": 9800000
-    },
-    {
-      "brand": "Mercedes",
-      "model": "C-Class",
-      "newMin": 3800000,
-      "newMax": 6000000,
-      "usedMin": 2150000,
-      "usedMax": 3900000
-    },
-    {
-      "brand": "Mercedes",
-      "model": "A-Class",
-      "newMin": 2500000,
-      "newMax": 3700000,
-      "usedMin": 1450000,
-      "usedMax": 2500000
+      "brand": "Hyundai",
+      "model": "i20",
+      "newMin": 1226000.0,
+      "newMax": 1396000.0,
+      "usedMin": 1034000.0,
+      "usedMax": 1221000.0
     },
     {
       "brand": "Audi",
       "model": "A3",
-      "newMin": 2250000,
-      "newMax": 3500000,
-      "usedMin": 1350000,
-      "usedMax": 2400000
+      "newMin": 2570000.0,
+      "newMax": 2886000.0,
+      "usedMin": 1585000.0,
+      "usedMax": 2112000.0
     },
     {
-      "brand": "Audi",
-      "model": "A4",
-      "newMin": 3400000,
-      "newMax": 5000000,
-      "usedMin": 1800000,
-      "usedMax": 3300000
+      "brand": "Seat",
+      "model": "Leon",
+      "newMin": 1510000.0,
+      "newMax": 2020000.0,
+      "usedMin": 1190000.0,
+      "usedMax": 1510000.0
     },
     {
-      "brand": "Tesla",
-      "model": "Model Y",
-      "newMin": 1850000,
-      "newMax": 3500000,
-      "usedMin": 1650000,
-      "usedMax": 2800000
+      "brand": "Skoda",
+      "model": "Octavia",
+      "newMin": 1725000.0,
+      "newMax": 2225000.0,
+      "usedMin": 1275000.0,
+      "usedMax": 1575000.0
     },
     {
-      "brand": "Togg",
-      "model": "T10X",
-      "newMin": 1450000,
-      "newMax": 2150000,
-      "usedMin": 1200000,
-      "usedMax": 1850000
+      "brand": "Citroen",
+      "model": "C3",
+      "newMin": 1165000.0,
+      "newMax": 1276000.0,
+      "usedMin": 800000.0,
+      "usedMax": 1060000.0
+    },
+    {
+      "brand": "Citroen",
+      "model": "C4",
+      "newMin": 1446000.0,
+      "newMax": 1569000.0,
+      "usedMin": 1274000.0,
+      "usedMax": 1412000.0
+    },
+    {
+      "brand": "Peugeot",
+      "model": "308",
+      "newMin": 1459000.0,
+      "newMax": 1609000.0,
+      "usedMin": 1150000.0,
+      "usedMax": 1575000.0
+    },
+    {
+      "brand": "Honda",
+      "model": "City",
+      "newMin": 1280000.0,
+      "newMax": 1380000.0,
+      "usedMin": 1168000.0,
+      "usedMax": 1250000.0
+    },
+    {
+      "brand": "Citroen",
+      "model": "C4 X",
+      "newMin": 1435000.0,
+      "newMax": 1571000.0,
+      "usedMin": 1434000.0,
+      "usedMax": 1535000.0
     }
   ]
 }

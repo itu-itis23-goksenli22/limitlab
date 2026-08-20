@@ -52,6 +52,35 @@ semt doğrulatma) devam eder.
 araştırılmış (yukarıdakiler). İkisini **alabilirlik kararı + sorumlu bankacılık tonuyla**
 birleştiren açık bir proje bulamadık — sunumdaki farklılaşma cümlesi bu.
 
+### Araç fiyat tablosu — artık gerçek ilan verisinden (basitleştirildi)
+
+İlk deneme: Kaggle'ın Ağustos 2020 seti (6 yıl eski, kullanıcı reddetti — haklı
+olarak: enflasyon + yapısal değişiklikler oranları bile bozabilir). Sonra 2020
+setinde "yaşa göre değer kaybı eğrisi + marka bazlı interpolasyon" mimarisi
+kuruldu ve doğrulandı (marka sapması gerçek: Mercedes 9 yaşında %25'e düşerken
+Toyota %58'de kalıyor) — ama kullanıcı daha güncel bir set bulununca bu
+karmaşıklığın gereksiz olduğuna karar verdi ve haklıydı.
+
+**Kullanılan:** [Kaggle: turkey-used-car-prices-april-2026](https://www.kaggle.com/datasets/oguzarar/turkey-used-car-prices-april-2026)
+(~53.500 ilan, Kaggle API token ile indirildi). Sadece birkaç ay eski olduğu
+için enflasyon düzeltmesi gerekmiyor — mutlak fiyatlar doğrudan kullanılıyor,
+yaşa göre oran/interpolasyon mimarisi tamamen kaldırıldı.
+
+**Yöntem** (`scripts/fiyat_tablosu_gercek_veriden_uret.py`): marka+model
+başına "sıfır" = en yeni 2 model yılının 25-75. persentili, "2. el" = 3-8 yaş
+arası ilanların 25-75. persentili. Yeterli örneklem (≥10) olmayan modeller
+tabloya girmiyor — 18 model gerçek veriyle güncellendi (Renault Clio/Megane,
+Toyota Corolla, Fiat Egea, VW Golf, Honda Civic, Ford Focus, Opel Corsa...).
+Kapsam dışı kalan markalar (BMW, Mercedes gibi düşük hacimli ama yüksek
+fiyatlı) koddaki elle yazılmış çekirdek tabloda kalmaya devam ediyor.
+
+Ham CSV (`contracts/price-data/raw2026/`) commit edilmiyor — büyük ve lisansı
+yeniden dağıtıma uygun değil; yalnızca türetilmiş `vehicle_prices.json` commit
+ediliyor.
+
+Ders: "daha doğru" mimari her zaman "daha iyi" değildir — veri kalitesi
+(güncellik) yeterince iyiyse basit yaklaşım karmaşık olandan daha sağlam olur.
+
 ### İhtiyaç kredisi basamağı — canlıda yakalanan gerçek eksik (kapsam içi)
 
 Kullanıcı sorusu üzerine test ederken bulundu: 180.000 TL gelirli bir kullanıcıya
