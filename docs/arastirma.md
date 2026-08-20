@@ -57,30 +57,39 @@ birleştiren açık bir proje bulamadık — sunumdaki farklılaşma cümlesi bu
 - [Taşıt kredisi sayfası](https://www.yapikredi.com.tr/bireysel-bankacilik/krediler/tasit-kredisi/) ve [kredi hesaplama aracı](https://www.yapikredi.com.tr/bireysel-bankacilik/hesaplama-araclari/kredi-hesaplama) — Ocak 2026 bandı **aylık %1,89–2,49**, 48 aya varan vade. Config varsayılanımız bu bandın üst ucuna çekildi (0.0249).
 - Oranlar sık değişir: canlı çekmek yerine config'te tutup kaynağı not etmek prototip için doğru; gerçek üründe bankanın fiyatlama servisi bağlanır.
 
-## 3. Projeye eklenebilecekler
+## 3. Yapılacaklar sırası (fikir havuzu)
 
-Öncelik sırası önerisi: ①–③ demo etkisi yüksek ve ucuz; ④–⑥ mimariyi güçlendirir; ⑦+ vitrin.
+Sıra kullanıcı kararıyla: önce UX, sonra veri katmanı. ✅ = bitti.
 
-1. ~~Kullanıcı profili seçici~~ ✅ eklendi — 3 persona, "aynı 40.000 TL: dar=ret,
-   orta=limit artışı, geniş=hazır limit" testli. Gerçek üründe profil çekirdek
-   bankacılıktan gelir, seçilmez — sunumda söylenmeli.
-2. ~~Fotoğraftan otomatik senaryo tespiti~~ ✅ eklendi (scene_classification_v1).
-3. **"Kart avantajları" metinleri** — brief Senaryo B/3'te sayıyor, bizde yok.
-   `conversation.py`'ye teklif metni eklemek yarım saatlik iş.
-4. **Sohbet katmanını gerçek LLM'e taşımak** — niyet tespiti ve yanıt metinleri
-   kural tabanlı; GPT-OSS 120B (veya geçici Gemini) slotu hazır.
-5. **Emsal tabanlı fiyat** (LLP fikri) — mock tablo yerine ilan verisinden benzerlik.
-6. **Redis oturumları** — kod hazır, Vercel'e REDIS_URL eklenecek (Upstash ücretsiz).
-7. **Değerlendirme koşusu** — contracts/test-cases'i gerçek fotoğraflarla Gemini'ye
-   karşı koşup prompt dokümanlarındaki ölçüt tablolarını doldurmak (test raporu olur).
-8. **Konum sinyali** (Senaryo B) — EXIF/GPS varsa Google Places'tan mekân adı +
-   `price_level` çekip semt sorusunu atlamak (yuk. konum bölümü).
-9. **UX: karar görselleştirme** — fiyat aralığı çubuğu, "limitinin neresindesin"
-   göstergesi, eşiklere uzaklık çubukları (taksit/gelir %2 ← %30 eşiği).
-10. **Gemini grounding (web search)** — `tools:[{google_search:{}}]` çalışıyor ve
-   şemayla birleşiyor (test edildi); güncel fiyat verir ama ek ücretli, sorguyu
-   Google'a taşır ve on-prem'de karşılığı yok. Bilinçli olarak kapalı.
+1. ✅ Persona seçici — "aynı 40.000 TL: dar=ret, orta=limit artışı, geniş=hazır limit"
+2. ✅ Fotoğraftan otomatik senaryo tespiti (scene_classification_v1)
+3. **UX-1: Fiyat aralığı çubuğu** — ürün/araç/restoran kartlarında min–max bandı
+4. **UX-2: Eşik göstergeleri** — karar kartında taksit/gelir ve DTI çubukları (eşiğe uzaklık görünür)
+5. **UX-3: Demo ayar paneli** — faiz oranı ve eşikleri arayüzden oynatma (aşağıda not)
+6. **UX-4: Vade eğrisi** — vade ↑ taksit ↓ toplam faiz ↑ ikili grafik
+7. **UX-5: Limit halkası** — başlıkta kullanılabilir/dolu oranı
+8. **GPS + Google Places** (onaylandı) — EXIF/GPS → yakın mekân adayları + `price_level`; semt sorusu veriye dönüşür
+9. **Emsal-lite fiyat** — LLP'nin basitleştirilmişi (aşağıda plan)
+10. **Kart avantajları metinleri** — brief Senaryo B/3
+11. **Sohbeti gerçek LLM'e taşıma** — niyet + yanıt metinleri
+12. **Redis** — kod hazır, Vercel'e REDIS_URL
+13. **Değerlendirme koşusu** — 22 senaryo × gerçek foto × Gemini → test raporu
+14. **Gemini grounding** — bilinçli kapalı (ek ücret, on-prem'de yok)
 
+### UX-3 notu: config'i arayüze taşıma
+Taşınacaklar: `LOAN_MONTHLY_RATE`, `DTI_LIMIT`, `INSTALLMENT_TO_INCOME_LIMIT`,
+vade seçenekleri — hepsi zaten istek başına parametreleşebilir durumda.
+Taşınmayacaklar: VLM sağlayıcısı/anahtarlar (güvenlik), upload sınırı (operasyonel).
+Sunum değeri: "eşik %30 yerine %25 olsaydı bu teklif reddedilirdi"yi canlı gösterme.
+
+### Emsal-lite planı (LLP'nin yapılabilir hali)
+Paper'ın tamamı (SigLIP embedding + GSID + GRPO eğitimi) staj kapsamı dışı; ama
+fikrin %80'i eğitimsiz alınır:
+1. Küçük bir ilan CSV'si (araç: model/yıl/km/fiyat — 200-500 satır yeter)
+2. Model analizinden gelen (marka, model, kategori) ile filtrele
+3. Eşleşenlerin 25.–75. persentili = aralık; en yakın 3 ilan "emsal" olarak karta
+4. Embedding araması ancak veri büyürse gerekir
+Mock tablodan farkı: aralık *veriden* gelir ve emsaller gösterilebilir olur.
 ## 4. Sunuma eklenebilecekler
 
 - **"Öğrenilenler" hikâyeleri (yaşandı, kanıtlı):** prompt'un kod bloğu işaretiyle
@@ -94,3 +103,24 @@ birleştiren açık bir proje bulamadık — sunumdaki farklılaşma cümlesi bu
 - **Rakamlar:** 3 senaryo uçtan uca, 233 test, 3 model sağlayıcısı tek kontratta,
   canlı URL.
 - **Related work:** yukarıdaki tablo + farklılaşma cümlesi.
+
+## 5. On-prem zorunlu mu? (dağıtım seçenekleri araştırması)
+
+Kısa yanıt: **Türkiye'de banka müşteri verisi için fiilen evet.** BDDK mevzuatında
+müşteri sırrı içeren birincil/ikincil sistemlerin genel bulutta barındırılması
+fiilen yasak; bulut ancak müşteri verisi içermeyen test/geliştirme ve genel
+sistemlerde kullanılabilir ([ProCompliance](https://www.procompliance.net/bulut-bilisimin-bankacilik-uygulamalarinda-kullanimi/),
+[Siber Bülten BDDK analizi](https://siberbulten.com/makale-analiz/bddknin-siber-guvenlik-ve-yeni-teknolojilere-karsi-yeni-durusu/)).
+KVKK da yurt dışına veri aktarımına ek izin süreçleri getiriyor
+([local LLM ve KVKK](https://www.iletimerkezi.com/blog/kvkk-uyumu-icin-local-llm-kullanimi)).
+
+Seçenek yelpazesi (uyum sırasıyla):
+| Seçenek | Veri nerede | Banka için durum |
+|---|---|---|
+| On-prem vLLM (Qwen-VL, GPT-OSS) | Banka içinde | ✅ Hedef mimari — mevzuata tam uyum |
+| Türkiye'de barındırılan özel bulut/GPU | Yurt içi | Sözleşme+denetimle mümkün olabilir |
+| [Azure OpenAI](https://learn.microsoft.com/en-us/answers/questions/5550872/inquiry-on-data-residency-compliance-and-security) / [Vertex AI](https://www.premai.io/blog/ai-data-residency-requirements-by-region-the-complete-enterprise-compliance-guide/) bölgesel uç | Seçili bölge (AB vb.) | Eğitimde kullanılmama + bölge garantisi var; ama TR bankacılıkta müşteri verisi için yine sorunlu |
+| Doğrudan Gemini/OpenAI API | Küresel | ❌ Müşteri verisiyle olmaz — bizde sadece demo fotoğrafı |
+
+Sonuç: Gemini bizde *kontratı gerçek modelle sınamak* için doğru araçtı; üretim yolu
+on-prem vLLM. Sunumda bu tabloyu göstermek "neden on-prem" sorusunun cevabı olur.
