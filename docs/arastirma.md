@@ -59,25 +59,37 @@ birleştiren açık bir proje bulamadık — sunumdaki farklılaşma cümlesi bu
 
 ## 3. Yapılacaklar sırası (fikir havuzu)
 
-Sıra kullanıcı kararıyla: önce UX, sonra veri katmanı. ✅ = bitti.
+Sıra kullanıcı kararıyla. ✅ = bitti.
 
 1. ✅ Persona seçici — "aynı 40.000 TL: dar=ret, orta=limit artışı, geniş=hazır limit"
 2. ✅ Fotoğraftan otomatik senaryo tespiti (scene_classification_v1)
-3. ✅ UX-1: Fiyat aralığı çubuğu — ürün/araç/restoran kartlarında min–max bandı
-4. ✅ UX-2: Eşik göstergeleri — karar kartında taksit/gelir ve DTI çubukları
-5. **UX-3: Demo ayar paneli** — faiz oranı ve eşikleri arayüzden oynatma (aşağıda not)
-6. **UX-4: Vade eğrisi** — vade ↑ taksit ↓ toplam faiz ↑ ikili grafik
-7. **UX-5: Limit halkası** — başlıkta kullanılabilir/dolu oranı
-8. **GPS + Google Places** (onaylandı) — EXIF/GPS → yakın mekân adayları + `price_level`; semt sorusu veriye dönüşür
-9. **Emsal-lite fiyat** — adım 1 ✅: önceden üretilmiş tablo mimarisi kuruldu
-   (script + JSON + katmanlı yükleme, 13 → 33 model). Kalan: gerçek ilan verisi
-   (Kaggle setleri aday: [arabam.com seti](https://www.kaggle.com/datasets/mehmettanriverdi/used-car-prices-dataset-turkey-arabam-com),
-   [Ağustos 2025 seti](https://www.kaggle.com/datasets/oguzarar/turkey-used-car-prices-august-2025)) + emsal gösterimi
+3. ✅ UX-1: Fiyat aralığı çubuğu
+4. ✅ UX-2: Eşik göstergeleri (taksit/gelir, DTI)
+5. ✅ UX-4: Vade eğrisi — taksit ↓ / toplam faiz ↑, seçili vade işaretli, "X ay seçseydin faiz Y daha az" notu
+6. ✅ Emsal adım 1 — önceden üretilmiş tablo mimarisi (13 → 33 model, çalışma anında dış çağrı yok)
+7. **Emsal adım 2: gerçek ilan verisi** — melez plan:
+   Kaggle seti = ŞEKİL (alt model/yıl/km kırılımı, göreli fiyatlar) +
+   güncel çapa = SEVİYE (üretici listeleri / tek seferlik grounded script ile kalibrasyon).
+   Kartta 2-3 gerçek emsal gösterimi. Scraping'i kendimiz YAPMAYIZ (ToS);
+   Kaggle zaten toplanmış: [arabam.com seti](https://www.kaggle.com/datasets/mehmettanriverdi/used-car-prices-dataset-turkey-arabam-com),
+   [Ağustos 2025 seti](https://www.kaggle.com/datasets/oguzarar/turkey-used-car-prices-august-2025)
+8. **Konum yardımı (Senaryo B)** — hafif sürüm: tarayıcı konum izni → ücretsiz ters
+   geokodlama (Nominatim/OSM) → semt otomatik dolar, soru atlanır. Google Places
+   `price_level` faturalama gerektirdiği için opsiyonel ikinci adım. Brief zaten
+   "kullanıcıya mekân/KONUM sorar" diyor — kapsam içi; KVKK notu: konum izni açık
+   rızayla, sunumda söylenecek.
+9. **UX-5: Limit halkası** — başlıkta kullanılabilir/toplam limit oranı (küçük halka;
+   kredi kartı uygulamalarındaki yaygın desen). Düşük öncelik.
 10. **Kart avantajları metinleri** — brief Senaryo B/3
 11. **Sohbeti gerçek LLM'e taşıma** — niyet + yanıt metinleri
 12. **Redis** — kod hazır, Vercel'e REDIS_URL
-13. **Değerlendirme koşusu** — 22 senaryo × gerçek foto × Gemini → test raporu
-14. **Gemini grounding** — bilinçli kapalı (ek ücret, on-prem'de yok)
+13. **Değerlendirme koşusu** — 22 senaryo × gerçek foto → test raporu
+14. **UX-3: Gizli demo ayar paneli** — SONA ALINDI (kullanıcı kararı); yapılırsa
+    `?demo=1` arkasında, "üründe olmayacak" etiketiyle
+15. **Gemini grounding** — bilinçli kapalı
+
+Küçük düzeltme adayı: marka sorusuna "Togg T10X" gibi iki kelimeli yanıt gelince
+tamamı marka sanılıyor; "marka model" ayrıştırması eklenebilir.
 
 ### UX-3 notu: config'i arayüze taşıma
 Taşınacaklar: `LOAN_MONTHLY_RATE`, `DTI_LIMIT`, `INSTALLMENT_TO_INCOME_LIMIT`,
