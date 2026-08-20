@@ -177,3 +177,37 @@ def test_flow_reaches_the_bill_question_after_people_count(client: TestClient):
 
     assert body["clarificationField"] == "price"
     assert "doğru mu" in body["clarificationQuestion"]
+
+
+def test_restaurant_offer_can_be_accepted(client: TestClient):
+    """Restoran teklifleri de kabul edilebilmeli — ortak /api/v1/offer ucu.
+
+    Regresyon: uç yalnızca ProductSession kabul ettiği için restoran akışında
+    'Oturum bulunamadı' hatası veriyordu.
+    """
+    sid = _upload(client).json()["sessionId"]
+    _clarify(client, sid, "district", "Kadıköy")
+    _clarify(client, sid, "people", "2")
+    client.post("/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500})
+
+    body = client.post(
+        "/api/v1/offer",
+        json={"sessionId": sid, "offerType": "ready_limit", "action": "accept"},
+    )
+
+    assert body.status_code == 200
+    assert session_store.get(sid).offer_outcome == "accept"
+
+
+def test_product_offer_still_works_on_the_shared_endpoint(client: TestClient):
+    sid = client.post(
+        "/api/v1/product/analyze",
+        files={"image": ("nike.png", io.BytesIO(b"fake"), "image/png")},
+    ).json()["sessionId"]
+    client.post("/api/v1/product/confirm-price", json={"sessionId": sid, "price": 4_500})
+
+    resp = client.post(
+        "/api/v1/offer",
+        json={"sessionId": sid, "offerType": "ready_limit", "action": "reject"},
+    )
+    assert resp.status_code == 200

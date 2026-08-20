@@ -197,31 +197,9 @@ def _apply_price(
     return _to_response(session, message)
 
 
-@router.post("/offer", response_model=OfferDecisionResponse)
+@router.post("/offer", response_model=OfferDecisionResponse, deprecated=True)
 def decide_offer(payload: OfferDecisionRequest) -> OfferDecisionResponse:
-    """Teklifin kabul veya reddini kaydeder.
+    """Eski uç — /api/v1/offer'a taşındı. Geriye uyumluluk için duruyor."""
+    from app.routers.offer import decide_offer as ortak
 
-    Yanıtsız bırakmak da geçerli bir sonuçtur; o durumda bu endpoint hiç çağrılmaz ve
-    oturum `pending_offers()` listesinde kalır (yarım kalan sohbet bildirimi için).
-    """
-    session = session_store.get_typed(payload.sessionId, ProductSession)
-    if session is None:
-        raise HTTPException(404, "Oturum bulunamadı.")
-    if session.decision is None:
-        raise HTTPException(409, "Bu oturumda henüz bir teklif yok.")
-
-    gecerli = {o.type.value for o in session.decision.offers}
-    if payload.offerType not in gecerli:
-        raise HTTPException(422, f"Bu oturumda '{payload.offerType}' teklifi yok.")
-
-    session.offer_outcome = payload.action.value
-    session_store.save(session)
-
-    message = (
-        conversation.build_offer_accepted_message(payload.offerType)
-        if payload.action.value == "accept"
-        else conversation.build_offer_rejected_message()
-    )
-    return OfferDecisionResponse(
-        sessionId=session.session_id, message=message, action=payload.action
-    )
+    return ortak(payload)

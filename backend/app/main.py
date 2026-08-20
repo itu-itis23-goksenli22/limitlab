@@ -10,7 +10,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.middleware import AccessTokenMiddleware
-from app.routers import chat, loan, notifications, product, restaurant, user, vehicle
+from app.routers import (
+    chat, loan, notifications, offer, product, restaurant, user, vehicle,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -41,6 +43,7 @@ if settings.app_access_token:
     logging.getLogger(__name__).info("Erişim koruması etkin.")
 
 app.include_router(chat.router)
+app.include_router(offer.router)
 app.include_router(product.router)
 app.include_router(restaurant.router)
 app.include_router(vehicle.router)
