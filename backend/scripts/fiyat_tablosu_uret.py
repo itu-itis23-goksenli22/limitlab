@@ -37,6 +37,17 @@ MODELLER = [
     ("BMW", "3 Series"), ("BMW", "5 Series"), ("BMW", "X5"),
     ("Mercedes", "C-Class"), ("Mercedes", "A-Class"), ("Audi", "A3"),
     ("Audi", "A4"), ("Tesla", "Model Y"), ("Togg", "T10X"),
+    # Lüks / spor segment: ilan setinde hacim düşük olduğu için gerçek veriden
+    # gelmiyor, çekirdek tabloda da yoktu. Kullanıcı "Porsche desem ne olur?"
+    # diye sorunca fark edildi: marka çarpanı bile olmadığı için kategori
+    # aralığına düşüp gerçekte olduğundan çok ucuz görünüyordu.
+    ("Porsche", "911"), ("Porsche", "Cayenne"), ("Porsche", "Macan"),
+    ("Porsche", "Panamera"), ("Ferrari", "Roma"), ("Lamborghini", "Urus"),
+    ("Land Rover", "Range Rover"), ("Land Rover", "Defender"),
+    ("Jaguar", "F-Pace"), ("Bentley", "Continental GT"),
+    ("Maserati", "Grecale"), ("Volvo", "XC90"), ("Volvo", "XC60"),
+    ("Mercedes", "G-Class"), ("Mercedes", "S-Class"),
+    ("BMW", "M4"), ("BMW", "X7"), ("Audi", "RS6"), ("Audi", "Q8"),
 ]
 
 SCHEMA = {
@@ -81,7 +92,7 @@ def main() -> None:
         "tools": [{"google_search": {}}],
         "generationConfig": {
             "temperature": 0.2,
-            "maxOutputTokens": 8192,
+            "maxOutputTokens": 16384,
             "responseMimeType": "application/json",
             "responseSchema": SCHEMA,
         },

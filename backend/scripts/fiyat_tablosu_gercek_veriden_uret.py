@@ -61,7 +61,16 @@ def main() -> None:
 
     en_yeni_yil = max(r["yil"] for grup in gruplar.values() for r in grup)
 
-    entries = []
+    # Mevcut tabloyu (varsa) baz al — Gemini'den gelen geniş kapsam (Porsche,
+    # Ferrari gibi düşük hacimli lüks markalar dahil) korunur; gerçek veri
+    # SADECE kendi ürettiği marka+model anahtarlarını ezer, gerisine dokunmaz.
+    mevcut: dict[tuple[str, str], dict] = {}
+    if OUT_PATH.is_file():
+        onceki = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+        for e in onceki.get("entries", []):
+            mevcut[(e["brand"].strip().lower(), e["model"].strip().lower())] = e
+
+    guncellenen_anahtarlar = set()
     for (marka, seri), ilanlar in sorted(gruplar.items(), key=lambda kv: -len(kv[1])):
         sifir_havuz = [r["fiyat"] for r in ilanlar if en_yeni_yil - r["yil"] <= 2]
         ikinciel_havuz = [
@@ -70,33 +79,42 @@ def main() -> None:
         if len(sifir_havuz) < MIN_ORNEKLEM or len(ikinciel_havuz) < MIN_ORNEKLEM:
             continue
 
-        entries.append({
+        anahtar = (marka.strip().lower(), seri.strip().lower())
+        mevcut[anahtar] = {
             "brand": marka,
             "model": seri,
             "newMin": round(percentile(sifir_havuz, 0.25), -3),
             "newMax": round(percentile(sifir_havuz, 0.75), -3),
             "usedMin": round(percentile(ikinciel_havuz, 0.25), -3),
             "usedMax": round(percentile(ikinciel_havuz, 0.75), -3),
-        })
+            "source": "gercek_ilan",
+        }
+        guncellenen_anahtarlar.add(anahtar)
+
+    entries = list(mevcut.values())
 
     cikti = {
         "generatedAt": date.today().isoformat(),
         "method": (
-            "Gerçek ilan verisinden (Kaggle: oguzarar/turkey-used-car-prices-"
-            "april-2026, ~53.500 ilan) marka+model bazında 25-75. persentil. "
-            "'Sıfır' = en yeni model yılı, '2. el' = 3-8 yaş arası ilanlar."
+            "Katmanlı tablo: Gemini+google_search (geniş kapsam, tüm markalar) "
+            "tabanı üzerine gerçek ilan verisi (Kaggle: oguzarar/turkey-used-"
+            "car-prices-april-2026, ~53.500 ilan, marka+model bazında 25-75. "
+            "persentil) katmanı biner. 'source' alanı hangi katmandan geldiğini "
+            "gösterir: 'gercek_ilan' veya Gemini tahminiyse yok/eski değer."
         ),
         "note": (
-            "Gerçek piyasa verisidir (mock değil), ama tek bir zaman kesitidir "
-            "(yaklaşık Nisan 2026). Örneklem küçük modellerde (<15 ilan) o "
-            "model tabloya hiç girmez."
+            f"Bu üretimde {len(guncellenen_anahtarlar)} marka+model gerçek "
+            "veriyle güncellendi; geri kalanı Gemini tahmini olarak kaldı "
+            "(özellikle düşük hacimli lüks/spor markalar — ilan setinde "
+            "yeterli örneklem yok)."
         ),
         "entries": entries,
     }
     OUT_PATH.write_text(json.dumps(cikti, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"{len(entries)} model yazıldı -> {OUT_PATH}")
-    for e in entries[:8]:
-        print(f"  {e['brand']:12s} {e['model']:14s} sıfır {e['newMin']:>10,.0f}-{e['newMax']:>10,.0f}  2.el {e['usedMin']:>10,.0f}-{e['usedMax']:>10,.0f}")
+    print(f"{len(entries)} toplam model ({len(guncellenen_anahtarlar)} gerçek veriyle güncellendi) -> {OUT_PATH}")
+    for anahtar in guncellenen_anahtarlar:
+        e = mevcut[anahtar]
+        print(f"  [gerçek] {e['brand']:12s} {e['model']:14s} sıfır {e['newMin']:>10,.0f}-{e['newMax']:>10,.0f}  2.el {e['usedMin']:>10,.0f}-{e['usedMax']:>10,.0f}")
 
 
 if __name__ == "__main__":

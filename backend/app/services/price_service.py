@@ -56,6 +56,18 @@ _BRAND_MULTIPLIERS: dict[str, float] = {
     "renault": 0.85,
     "fiat": 0.8,
     "dacia": 0.75,
+    # Lüks / spor segment: model bilinmediğinde bile kategori aralığı bu
+    # markalar için fena halde düşük kalıyordu (çarpansız = 1.0). Kaba ama
+    # "Porsche'yi Renault fiyatına göstermek"ten çok daha doğru.
+    "porsche": 4.5,
+    "ferrari": 12.0,
+    "lamborghini": 12.0,
+    "bentley": 12.0,
+    "maserati": 4.0,
+    "land rover": 3.2,
+    "jaguar": 2.6,
+    "volvo": 1.8,
+    "tesla": 1.6,
 }
 
 

@@ -200,3 +200,50 @@ def test_vehicle_affordability_ignores_the_card_limit(client: TestClient):
 
 def test_down_payment_above_price_is_rejected(client: TestClient):
     assert _evaluate(client, 500_000, 500_000).status_code == 422
+
+
+# --- Lüks segment kapsamı ----------------------------------------------
+
+
+def test_luxury_brand_multiplier_prevents_economy_pricing():
+    """Modeli bilinmeyen lüks marka, kategori aralığına çarpansız düşerse
+    gerçekte olduğundan çok ucuz görünür. Çarpan bunun güvenlik ağı —
+    tabloda o model hiç olmasa bile devrede.
+
+    (Tabloya eklenen model listesi ayrıca test_price_table_data'da doğrulanıyor;
+    burada kasıtlı olarak yalnızca koddaki mantık test ediliyor, çünkü test
+    ortamında üretilmiş JSON tablo devre dışı.)
+    """
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    porsche = get_price_range("Porsche", None, VehicleCategory.SUV)
+    renault = get_price_range("Renault", None, VehicleCategory.SUV)
+
+    assert porsche is not None and renault is not None
+    assert porsche.newMin > renault.newMin * 4, (
+        "Porsche, aynı gövde tipindeki ekonomi markasına yakın fiyatlanmamalı"
+    )
+
+
+def test_price_table_data_covers_the_luxury_segment():
+    """Üretilmiş tablo (repoda commit'li veri) lüks segmenti içermeli."""
+    import json
+    from pathlib import Path as _Path
+
+    yol = _Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
+    kayitlar = json.loads(yol.read_text(encoding="utf-8"))["entries"]
+    markalar = {k["brand"] for k in kayitlar}
+
+    assert {"Porsche", "Ferrari"} <= markalar, "lüks segment tabloda eksik"
+    porsche = next(k for k in kayitlar if k["brand"] == "Porsche" and k["model"] == "911")
+    assert porsche["newMin"] > 10_000_000
+
+
+def test_economy_brand_stays_in_its_band():
+    """Çarpanlar lüksü yukarı çekerken ekonomi segmentini bozmamalı."""
+    from app.services.price_service import get_price_range
+
+    clio = get_price_range("Renault", "Clio")
+    assert clio is not None
+    assert clio.newMin < 2_000_000
