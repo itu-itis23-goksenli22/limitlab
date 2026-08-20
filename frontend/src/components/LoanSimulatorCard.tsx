@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { evaluateVehicle, fetchLoanOptions } from "../api/client";
 import { formatTL, formatTLKurus } from "../format";
 import { DecisionCard } from "./DecisionCard";
+import { TermCurve } from "./TermCurve";
 import type {
   Decision,
   LoanSimulation,
@@ -99,6 +100,14 @@ export function LoanSimulatorCard({ price, condition }: Props) {
           ))}
         </div>
       </div>
+
+      {options.length > 1 && (
+        <TermCurve
+          options={options}
+          selectedTerm={selectedTerm}
+          onSelect={setSelectedTerm}
+        />
+      )}
 
       {loading && <p className="card__note">Hesaplanıyor…</p>}
       {error && <p className="card__error">{error}</p>}
