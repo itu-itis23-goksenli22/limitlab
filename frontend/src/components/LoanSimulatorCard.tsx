@@ -76,7 +76,11 @@ export function LoanSimulatorCard({ price, condition }: Props) {
           max={vehiclePrice - 1}
           step={10000}
           value={downPayment}
-          onChange={(e) => setDownPayment(Number(e.target.value))}
+          onChange={(e) => {
+            // Fiyattan büyük peşinat anlamsız; kutuda kıstır ki 422 turuna girmesin.
+            const ham = Number(e.target.value) || 0;
+            setDownPayment(Math.max(0, Math.min(ham, vehiclePrice - 1)));
+          }}
         />
       </div>
 
