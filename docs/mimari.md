@@ -12,8 +12,10 @@
                           │ multipart/form-data + JSON
 ┌─────────────────────────▼────────────────────────────┐
 │ Orchestrator (FastAPI)                               │
-│  routers/product.py · vehicle.py · loan.py · user.py │
-│  session_store (sessionId) · conversation · upload   │
+│  routers/chat.py · product · vehicle · restaurant …  │
+│  services/flow.py     (adım mantığı, tek kopya)      │
+│  services/composer.py (gerçek -> cümle)              │
+│  session_store (sessionId, TTL) · conversation       │
 └──┬────────────┬────────────┬────────────┬────────────┘
    │            │            │            │
 ┌──▼──────┐ ┌───▼───────┐ ┌──▼────────┐ ┌─▼──────────┐
@@ -31,6 +33,17 @@
 **Kontrat önce.** 4 kişi paralel çalışacağı ve gerçek VLM endpointi elimizde olmadığı için önce
 JSON şeması sabitlendi. Herkes aynı kontrata karşı kod yazdı; hiç kimse bir diğerini beklemedi.
 
+**Senaryoyu kullanıcı değil model seçer.** Orchestrator üç uzman prompt'tan hangisini
+çağıracağını bilmek zorunda; bunu kullanıcıya sormak asistanı kör gösteriyordu. Araya ucuz
+bir ön eleme çağrısı kondu (`scene-triage`): fotoğraftaki konu netse doğrudan uzmana gidilir,
+soru yalnızca kadrajda farklı kategorilerden birden fazla konu varsa sorulur. Kullanıcı metninde
+zaten niyet varsa ön eleme hiç çağrılmaz.
+
+**Gerçekler kuraldan, cümleler modelden.** `composer.py` kural motorunun ürettiği metni doğal
+dile çevirir ama sayıya dokunamaz: çıktıda gerçeklerde geçmeyen bir tutar belirirse metin
+reddedilir. Böylece "açıklanabilir karar" iddiası modele emanet edilmiş olmuyor — model
+kapalıyken de sohbet çalışır, sadece daha kalıp konuşur.
+
 **VLM tek bir dosyanın arkasında.** `vlm_client.py` bir `Protocol` tanımlar; orchestrator sadece
 `analyze_vehicle(bytes, filename) -> VehicleAnalysis` görür. Mock'tan gerçeğe geçiş tek dosyayı
 etkiler.
@@ -38,8 +51,13 @@ etkiler.
 **Kredi servisi framework'ten bağımsız.** `loan_service.py` saf Python; FastAPI, pydantic veya HTTP
 bilmez. Bu sayede Kişi 4 backend ayağa kalkmadan da çalışabildi ve testleri milisaniyeler sürüyor.
 
-**Frontend backend'siz çalışabilir.** `VITE_USE_MOCK=true` ile `api/mock.ts` devreye girer. Aynı
-kontrat, aynı bileşenler.
+**Frontend backend'siz çalışabilir.** `VITE_USE_MOCK=true` ile `api/demoChat.ts` devreye girer.
+Aynı kontrat, aynı bileşenler. Karar eşikleri ve demo profili iki tarafta ayrı ayrı yazılmaz;
+ikisi de `contracts/decision-rules.json` dosyasını okur.
+
+**Akış mantığı router'da değil.** "Sıradaki soru ne?" ve "tutar doğrulanınca ne olur?" soruları
+`services/flow.py` içinde yaşar; REST uçları ve sohbet katmanı ikisi de oraya bakar. Router'lar
+yalnızca HTTP kabuğudur.
 
 ## Veri akışı — Senaryo A (ürün)
 

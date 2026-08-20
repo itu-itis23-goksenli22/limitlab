@@ -6,7 +6,7 @@ karar motorunun üç sonucunu tek demoda gösterebilmek için var.
 
 from fastapi import APIRouter
 
-from app.models.product import UserProfileResponse
+from app.models.user import UserProfileResponse
 from app.services import user_profile
 from app.services.user_profile import UserProfile
 
@@ -24,6 +24,7 @@ def _to_response(p: UserProfile) -> UserProfileResponse:
         availableLimit=p.available_limit,
         maxLimitIncrease=p.max_limit_increase,
         disposableIncome=p.disposable_income,
+        note=p.note,
     )
 
 

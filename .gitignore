@@ -1,23 +1,27 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-.ruff_cache/
-*.egg-info/
-
-# Node
-node_modules/
-dist/
-.vite/
-
-# Ortam
+# --- Sırlar --------------------------------------------------------------
+# API anahtarları burada yaşar; asla depoya girmemeli. .env.example şablondur.
 .env
 .env.local
+.env.*.local
 
-# Editör / OS
+# --- Python / backend ----------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Node / frontend -----------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# --- Editör / işletim sistemi -------------------------------------------
 .DS_Store
+.vscode/*
+!.vscode/extensions.json
 .idea/
 .vscode/
 
@@ -29,3 +33,4 @@ uploads/
 # Türetilmiş contracts/price-data/vehicle_prices.json commit edilir, ham veri edilmez.
 contracts/price-data/raw/
 contracts/price-data/raw2026/
+*.swp

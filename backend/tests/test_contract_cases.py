@@ -11,15 +11,19 @@ import pytest
 
 from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
+from app.models.scene import Scene, SceneTriage
 from app.models.vehicle import VehicleAnalysis
 from app.services.vlm_client import (
     FALLBACK_ANALYSIS,
     FALLBACK_PRODUCT_ANALYSIS,
+    FALLBACK_SCENE_TRIAGE,
     PRODUCT_TEST_CASES_PATH,
     RESTAURANT_TEST_CASES_PATH,
+    SCENE_TEST_CASES_PATH,
     MockVLMClient,
     TEST_CASES_PATH,
     parse_product_output,
+    parse_scene_output,
     parse_vlm_output,
 )
 
@@ -35,6 +39,9 @@ RESTAURANT_CASES = json.loads(
     Path(RESTAURANT_TEST_CASES_PATH).read_text(encoding="utf-8")
 )["cases"]
 RESTAURANT_CASE_IDS = [c["id"] for c in RESTAURANT_CASES]
+
+SCENE_CASES = json.loads(Path(SCENE_TEST_CASES_PATH).read_text(encoding="utf-8"))["cases"]
+SCENE_CASE_IDS = [c["id"] for c in SCENE_CASES]
 
 
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
@@ -199,3 +206,64 @@ def test_per_person_range_is_never_wider_than_double():
         assert (lo is None) == (hi is None), case["id"]
         if lo:
             assert lo < hi <= lo * 2, case["id"]
+
+
+# --- Sahne ön elemesi ---------------------------------------------------
+
+
+@pytest.mark.parametrize("case", SCENE_CASES, ids=SCENE_CASE_IDS)
+def test_every_scene_case_matches_the_schema(case):
+    triage = SceneTriage.model_validate(case["expected"])
+    if triage.needsClarification:
+        assert triage.clarificationQuestion
+    else:
+        assert triage.clarificationQuestion is None
+
+
+@pytest.mark.parametrize("case", SCENE_CASES, ids=SCENE_CASE_IDS)
+def test_mock_returns_the_scene_case_for_its_hint(case):
+    triage = MockVLMClient().triage(b"fake", case["input"]["imageHint"])
+
+    assert triage.model_dump() == SceneTriage.model_validate(case["expected"]).model_dump()
+
+
+def test_single_subject_never_asks_which_scenario():
+    """Tek konu varsa soru sorulmaz — bu adımın var olma sebebi."""
+    tekli = [c for c in SCENE_CASES if len(c["expected"]["candidates"]) == 1]
+    assert tekli, "en az bir tek konulu senaryo olmalı"
+
+    for case in tekli:
+        triage = SceneTriage.model_validate(case["expected"])
+        assert triage.needsClarification is False
+        assert triage.routable_scene is not None
+
+
+def test_two_different_subjects_always_ask():
+    coklu = [
+        c
+        for c in SCENE_CASES
+        if len({a["scene"] for a in c["expected"]["candidates"]}) > 1
+    ]
+    assert coklu, "en az bir çok konulu senaryo olmalı"
+
+    for case in coklu:
+        triage = SceneTriage.model_validate(case["expected"])
+        assert triage.needsClarification is True
+        assert triage.routable_scene is None
+
+
+def test_broken_scene_output_falls_back_to_asking():
+    """Bozuk çıktıda senaryo uydurulmaz."""
+    triage = parse_scene_output("model bugün müsait değil")
+
+    assert triage is FALLBACK_SCENE_TRIAGE
+    assert triage.scene is Scene.UNKNOWN
+    assert triage.routable_scene is None
+
+
+def test_scene_output_survives_markdown_wrapping():
+    ham = '```json\n{"scene":"vehicle","summary":"beyaz bir sedan",' \
+          '"candidates":[{"scene":"vehicle","label":"sedan"}],"confidence":"high",' \
+          '"needsClarification":false,"clarificationQuestion":null}\n```'
+
+    assert parse_scene_output(ham).routable_scene is Scene.VEHICLE

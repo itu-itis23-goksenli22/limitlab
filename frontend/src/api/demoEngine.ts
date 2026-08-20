@@ -4,31 +4,40 @@
  * `VITE_USE_MOCK=true` ile derlendiğinde bütün sohbet buradan yürür: niyet
  * tespiti, senaryo yönlendirme, clarification akışı ve karar motoru.
  *
- * Backend'deki kuralların TypeScript karşılığıdır; eşikler ve formüller birebir
- * aynıdır (`decision_service.py`, `intent_service.py`, `loan_service.py`).
+ * Backend'deki kuralların TypeScript karşılığıdır; formüller birebir aynıdır
+ * (`decision_service.py`, `intent_service.py`, `loan_service.py`). Eşikler ve
+ * demo profili artık iki yerde ayrı ayrı yazılmıyor: ikisi de
+ * `contracts/decision-rules.json` dosyasından okunuyor, böylece .env'de eşik
+ * değişince mock mod sessizce backend'den ayrılmıyor.
+ *
  * Amaç sunum/demo — gerçek model çağrısı yoktur, analizler hazır senaryolardır.
  */
 
+import rules from "@contracts/decision-rules.json";
 import type { Decision, Offer, UserProfile } from "../types/contract";
+import { annuity } from "../finance";
 
-// --- Sabitler (backend config.py ile aynı) ------------------------------
+// --- Sabitler (contracts/decision-rules.json ile ortak) -----------------
 
-const MONTHLY_RATE = 0.0249; // Yapı Kredi taşıt bandının üst ucu (bkz. docs/arastirma.md)
-const RETAIL_TERMS = [3, 6, 9, 12];
-const DTI_LIMIT = 0.5;
-const INSTALLMENT_TO_INCOME_LIMIT = 0.3;
-const SAVINGS_RATE = 0.3;
+const MONTHLY_RATE = rules.loan.monthlyRate;
+const RETAIL_TERMS = rules.loan.retailTermOptions;
+const LOAN_TERMS = rules.loan.termOptions;
+const DTI_LIMIT = rules.thresholds.dtiLimit;
+const INSTALLMENT_TO_INCOME_LIMIT = rules.thresholds.installmentToIncomeLimit;
+const SAVINGS_RATE = rules.thresholds.savingsRate;
+
+const p0 = rules.personas.find((p) => p.profileId === rules.defaultPersonaId)!;
 
 export const DEMO_PROFILE: UserProfile = {
-  profileId: "orta",
-  displayName: "Orta Gelir",
-  monthlyIncome: 65_000,
-  monthlyExpenses: 38_000,
-  existingMonthlyDebt: 6_500,
-  totalLimit: 50_000,
-  availableLimit: 32_000,
-  maxLimitIncrease: 25_000,
-  disposableIncome: 20_500,
+  profileId: p0.profileId,
+  displayName: p0.displayName,
+  monthlyIncome: p0.monthlyIncome,
+  monthlyExpenses: p0.monthlyExpenses,
+  existingMonthlyDebt: p0.existingMonthlyDebt,
+  totalLimit: p0.totalLimit,
+  availableLimit: p0.availableLimit,
+  maxLimitIncrease: p0.maxLimitIncrease,
+  disposableIncome: p0.monthlyIncome - p0.monthlyExpenses - p0.existingMonthlyDebt,
 };
 
 const tl = (v: number) => `${Math.round(v).toLocaleString("tr-TR")} TL`;
@@ -38,11 +47,6 @@ const range = (a: number, b: number) =>
 
 // --- Kredi (loan_service.py) --------------------------------------------
 
-function annuity(principal: number, rate: number, months: number): number {
-  if (rate === 0) return principal / months;
-  const growth = (1 + rate) ** months;
-  return (principal * rate * growth) / (growth - 1);
-}
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -82,6 +86,8 @@ function metrics(amount: number, best: TermFit | null) {
     monthlyPayment: best?.payment ?? null,
     installmentToIncome: best?.installmentToIncome ?? null,
     debtToIncome: best?.dti ?? null,
+    dtiLimit: DTI_LIMIT,
+    installmentToIncomeLimit: INSTALLMENT_TO_INCOME_LIMIT,
   };
 }
 
@@ -195,21 +201,63 @@ export function evaluateAffordability(amount: number): Decision {
 // --- Niyet tespiti (intent_service.py) ----------------------------------
 
 export type Intent =
-  | "product" | "vehicle" | "restaurant" | "limit_question" | "greeting" | "help";
+  | "product" | "vehicle" | "restaurant" | "limit_question" | "greeting" | "help"
+  // Alışverişten uzaklaşan niyetler — bunlar olmadan her eşleşmeyen mesaj
+  // "ne almak istediğini yazabilirsin"e düşüyordu.
+  | "financial_stress" | "pushback" | "decline";
 
 const KEYWORDS: Record<Intent, string[]> = {
   vehicle: ["araba", "arac", "otomobil", "oto", "tasit", "bmw", "mercedes", "audi",
             "toyota", "renault", "volkswagen", "fiat", "honda", "sifir km", "ikinci el", "2. el"],
-  restaurant: ["restoran", "restaurant", "lokanta", "kafe", "cafe", "yemek", "hesap",
+  restaurant: ["restoran", "restaurant", "lokanta", "kafe", "cafe", "yemek", "yemeg",
+               "hesap", "hesabi", "hesaba",
                "aksam yemegi", "kahvalti", "menu", "garson", "masa", "bar", "mekan"],
   product: ["ayakkabi", "sneaker", "bot", "canta", "saat", "telefon", "laptop",
             "bilgisayar", "kiyafet", "ceket", "urun", "magaza", "vitrin", "alisveris"],
-  limit_question: ["limit", "butce", "harcayabilir", "gelirim", "borcum", "taksitim", "odeyebilir"],
+  limit_question: ["limit", "butce", "harcayabilir", "gelirim", "borcum", "taksitim",
+                   "odeyebilir", "hesabim"],
   greeting: ["merhaba", "selam", "gunaydin", "iyi aksamlar", "hey"],
   help: ["yardim", "nasil calis", "ne yapabilir", "neler yapabilir"],
+  financial_stress: [
+    "zor yetis", "yetisemiyorum", "odeyemiyorum", "gecinemiyorum", "param yok",
+    "param bitti", "maasim yetmiyor", "borc batag", "borctan", "borcum cok",
+    "borclarim cok", "sikintidayim", "zor durumda", "dar bogaz", "darbogaz",
+    "issizim", "zar zor", "iflas", "kira bile", "faturalari odeyem",
+  ],
+  pushback: [
+    "zorluyorsun", "zorlama", "baski yapiyorsun", "israr etme",
+    "satmaya calis", "reklam yapma", "kandirmaya", "niye beni",
+  ],
+  decline: [
+    "istemiyorum", "istemem", "almayacagim", "almam", "gerek yok",
+    "vazgectim", "ilgilenmiyorum", "bosver",
+  ],
 };
 
-const PRIORITY: Intent[] = ["vehicle", "restaurant", "product", "limit_question", "help", "greeting"];
+/** Alışveriş niyetini iptal eden ifadeler: "ürün almak istemiyorum". */
+const NEGATION = [
+  "istemiyorum", "istemem", "almayacagim", "almam", "gerek yok",
+  "vazgectim", "ilgilenmiyorum",
+];
+
+const SHOPPING: Intent[] = ["product", "vehicle", "restaurant"];
+
+/** Sohbeti alışverişten çıkaran niyetler — bekleyen soruyu bile geçerler. */
+export const DISENGAGING: Intent[] = ["financial_stress", "pushback", "decline"];
+
+/**
+ * Başka kelimelerin içinde geçebilen kısa kökler — tam kelime aranır.
+ * Ham substring araması "oto"yu "fotoğraf"ın, "masa"yı "masaüstü"nün içinde
+ * bulup sohbeti yanlış senaryoya götürüyordu (bkz. intent_service.py).
+ */
+const EXACT_ONLY = new Set(["oto", "bar", "masa", "bot", "hesap", "hesabi", "hesaba", "hey", "saat"]);
+
+// Parasal zorluk her şeyin önünde: "borçlarıma zor yetişiyorum" cümlesindeki
+// "ürün" kelimesi yüzünden ürün senaryosu başlatılamaz.
+const PRIORITY: Intent[] = [
+  "financial_stress", "pushback", "decline",
+  "vehicle", "restaurant", "product", "limit_question", "help", "greeting",
+];
 
 /** Türkçe aksanları sadeleştirir — "araç" da "arac" da eşleşsin. */
 export function normalize(text: string): string {
@@ -221,14 +269,37 @@ export function normalize(text: string): string {
     .replace(/ö/g, "o").replace(/ü/g, "u").replace(/ç/g, "c");
 }
 
+/** Metni kelimelere bölüp tek boşlukla birleştirir — sınır aramasının zemini. */
+function phrase(text: string): string {
+  return normalize(text).split(/[^0-9a-z]+/).filter(Boolean).join(" ");
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Kök, metinde kelime sınırında geçiyor mu? Ek alabilir; EXACT_ONLY alamaz. */
+function matches(root: string, haystack: string): boolean {
+  const kok = phrase(root);
+  if (!kok) return false;
+  const son = EXACT_ONLY.has(kok) ? "(?: |$)" : "";
+  return new RegExp(`(?:^| )${escapeRe(kok)}${son}`).test(haystack);
+}
+
 export function detectIntent(text: string): Intent | null {
   if (!text.trim()) return null;
-  const n = normalize(text);
+  const haystack = phrase(text);
+  if (!haystack) return null;
+
   const matched = new Set<Intent>();
   (Object.keys(KEYWORDS) as Intent[]).forEach((intent) => {
-    if (KEYWORDS[intent].some((k) => n.includes(normalize(k)))) matched.add(intent);
+    if (KEYWORDS[intent].some((k) => matches(k, haystack))) matched.add(intent);
   });
+
+  // "araba almak istemiyorum" -> araç senaryosu başlatılmaz.
+  if (NEGATION.some((k) => matches(k, haystack))) {
+    SHOPPING.forEach((i) => matched.delete(i));
+  }
+
   return PRIORITY.find((i) => matched.has(i)) ?? null;
 }
 
-export { tl, range, MONTHLY_RATE, RETAIL_TERMS };
+export { tl, range, annuity, round2, MONTHLY_RATE, RETAIL_TERMS, LOAN_TERMS, INSTALLMENT_TO_INCOME_LIMIT, DTI_LIMIT };

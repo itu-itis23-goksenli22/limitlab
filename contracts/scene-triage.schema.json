@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://limitini-konustur.local/contracts/scene-triage.schema.json",
+  "title": "SceneTriage",
+  "description": "Fotoğrafın hangi senaryoya ait olduğunu belirleyen ön eleme. Asistan 'bu ne?' diye sormak yerine önce buna bakar; yalnızca kadrajda gerçekten birden fazla konu varsa kullanıcıya sorar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scene", "summary", "candidates", "confidence", "needsClarification", "clarificationQuestion"],
+  "properties": {
+    "scene": {
+      "type": "string",
+      "description": "Fotoğraftaki baskın konu. Hiçbiri değilse 'unknown'.",
+      "enum": ["product", "vehicle", "restaurant", "unknown"]
+    },
+    "summary": {
+      "type": ["string", "null"],
+      "description": "Fotoğrafta ne gördüğünün tek cümlelik, gözleme dayalı Türkçe özeti. Asistan bunu kullanıcıya söyleyerek konuşmayı kişiselleştirir. Yorum değil gözlem.",
+      "examples": ["kaldırımda park etmiş beyaz bir sedan", "kutusunun yanında duran beyaz spor ayakkabı"]
+    },
+    "candidates": {
+      "type": "array",
+      "description": "Kadrajda gerçekten bulunan konular. Tek konu varsa tek elemanlı. Birden fazla eleman VARSA ve bunlar farklı senaryolara aitse kullanıcıya hangisini konuşmak istediği sorulur.",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scene", "label"],
+        "properties": {
+          "scene": {
+            "type": "string",
+            "enum": ["product", "vehicle", "restaurant"]
+          },
+          "label": {
+            "type": "string",
+            "description": "Kullanıcıya gösterilecek kısa Türkçe isim, ör. 'ayakkabı' veya 'kırmızı araba'.",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "confidence": {
+      "type": "string",
+      "description": "Baskın konunun ne olduğuna duyulan güven.",
+      "enum": ["high", "medium", "low"]
+    },
+    "needsClarification": {
+      "type": "boolean",
+      "description": "true ise asistan hangi konuyu konuşacağını kullanıcıya sorar. SADECE kadrajda birden fazla senaryo varsa ya da hiçbir şey seçilemiyorsa true."
+    },
+    "clarificationQuestion": {
+      "type": ["string", "null"],
+      "description": "Kullanıcıya sorulacak Türkçe soru. Gördüklerini isimlendirmeli: 'Fotoğrafta hem bir ayakkabı hem bir araba görüyorum — hangisini konuşalım?' needsClarification=false ise null."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "needsClarification": { "const": true } } },
+      "then": { "properties": { "clarificationQuestion": { "type": "string", "minLength": 1 } } }
+    },
+    {
+      "if": { "properties": { "needsClarification": { "const": false } } },
+      "then": { "properties": { "clarificationQuestion": { "type": "null" } } }
+    }
+  ]
+}

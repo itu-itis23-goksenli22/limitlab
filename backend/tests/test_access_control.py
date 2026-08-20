@@ -4,7 +4,6 @@ Amaç gizlilik değil kota koruması: korumasız bir görsel analiz endpoint'i
 internete açıldığında herkes model kotasını harcayabilir.
 """
 
-import io
 
 import pytest
 from fastapi import FastAPI

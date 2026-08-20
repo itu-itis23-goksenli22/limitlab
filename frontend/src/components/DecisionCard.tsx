@@ -8,7 +8,11 @@ const VERDICT: Record<Decision["verdict"], { label: string; tone: string }> = {
   not_affordable: { label: "Şimdilik uygun değil", tone: "low" },
 };
 
-/** Alabilirlik değerlendirmesi — kararın gerekçeleri her zaman gösterilir. */
+/** Alabilirlik değerlendirmesi — kararın gerekçeleri her zaman gösterilir.
+ *
+ * Eşikler karar çıktısının metrics alanından gelir, sabit yazılmaz: .env'de
+ * DTI_LIMIT değişince arayüzün yalan söylememesi için.
+ */
 export function DecisionCard({ decision }: { decision: Decision }) {
   const { label, tone } = VERDICT[decision.verdict];
   const m = decision.metrics;
@@ -46,10 +50,14 @@ export function DecisionCard({ decision }: { decision: Decision }) {
       {(m.installmentToIncome != null || m.debtToIncome != null) && (
         <div className="gauges">
           {m.installmentToIncome != null && (
-            <Gauge label="Taksit / gelir" ratio={m.installmentToIncome} threshold={0.3} />
+            <Gauge
+              label="Taksit / gelir"
+              ratio={m.installmentToIncome}
+              threshold={m.installmentToIncomeLimit}
+            />
           )}
           {m.debtToIncome != null && (
-            <Gauge label="Toplam borç / gelir" ratio={m.debtToIncome} threshold={0.5} />
+            <Gauge label="Toplam borç / gelir" ratio={m.debtToIncome} threshold={m.dtiLimit} />
           )}
         </div>
       )}

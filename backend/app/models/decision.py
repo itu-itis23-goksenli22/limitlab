@@ -5,9 +5,12 @@ Hem ürün (Senaryo A) hem araç (Senaryo C) akışları aynı modelleri kullan�
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel
 
-from app.services.decision_service import AffordabilityDecision, Offer
+if TYPE_CHECKING:  # Katman sırası: modeller servislere çalışma anında bağlı olmamalı.
+    from app.services.decision_service import AffordabilityDecision, Offer
 
 
 class OfferModel(BaseModel):
@@ -19,7 +22,7 @@ class OfferModel(BaseModel):
     monthlyPayment: float | None = None
 
     @classmethod
-    def from_offer(cls, offer: Offer) -> "OfferModel":
+    def from_offer(cls, offer: "Offer") -> "OfferModel":
         return cls(
             type=offer.type.value,
             title=offer.title,
@@ -39,6 +42,8 @@ class AffordabilityMetricsModel(BaseModel):
     monthlyPayment: float | None = None
     installmentToIncome: float | None = None
     debtToIncome: float | None = None
+    dtiLimit: float
+    installmentToIncomeLimit: float
 
 
 class DecisionModel(BaseModel):
@@ -49,7 +54,7 @@ class DecisionModel(BaseModel):
     offers: list[OfferModel]
 
     @classmethod
-    def from_decision(cls, decision: AffordabilityDecision) -> "DecisionModel":
+    def from_decision(cls, decision: "AffordabilityDecision") -> "DecisionModel":
         m = decision.metrics
         return cls(
             verdict=decision.verdict.value,
@@ -64,6 +69,8 @@ class DecisionModel(BaseModel):
                 monthlyPayment=m.monthly_payment,
                 installmentToIncome=m.installment_to_income,
                 debtToIncome=m.debt_to_income,
+                dtiLimit=m.dti_limit,
+                installmentToIncomeLimit=m.installment_to_income_limit,
             ),
             offers=[OfferModel.from_offer(o) for o in decision.offers],
         )

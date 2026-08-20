@@ -1,27 +1,144 @@
+/* --- Yapı Kredi kurumsal paleti -------------------------------------
+   Kaynak: yapikredi.com.tr ana stil dosyası (magiclick.yapikredi.min.css).
+   Bunlar ham marka renkleridir; doğrudan kullanılmaz, aşağıdaki anlamsal
+   tokenlar üzerinden tüketilir. */
 :root {
-  --bg: #0e1116;
-  --panel: #161b22;
-  --panel-2: #1c232c;
-  --line: #2a323d;
-  --text: #e6edf3;
-  --muted: #93a1b0;
-  --accent: #2f81f7;
-  --accent-soft: #17324f;
-  --ok: #2ea043;
-  --warn: #d29922;
-  --danger: #f85149;
+  --yk-navy:       #004990;  /* ana kurumsal lacivert */
+  --yk-navy-deep:  #003584;  /* koyu ton / hover      */
+  --yk-blue:       #1366b2;  /* ara mavi              */
+  --yk-blue-light: #0ca2f2;  /* açık mavi             */
+  --yk-blue-pale:  #f3f7fb;  /* açık mavi zemin       */
+  --yk-red:        #d9322d;  /* uyarı / hata          */
+  --yk-green:      #73a729;  /* onay                  */
+  --yk-orange:     #f26d21;  /* dikkat                */
+  --yk-grey:       #a8a9ac;  /* amblemin beyaz zemin rengi */
+  --yk-white:      #ffffff;
+}
+
+/* --- Açık tema (varsayılan) -----------------------------------------
+   Markaya birebir uyan tema: beyaz yüzey, lacivert vurgu. */
+:root {
+  --bg:           #eef3f9;
+  --panel:        var(--yk-white);
+  --panel-2:      var(--yk-blue-pale);
+  --line:         #d8e0ed;
+  --text:         #1f1f1f;
+  --muted:        #60646c;
+
+  /* Vurgu üç role ayrılır: dolgu zemini, dolgu üstü yazı, vurgu renkli
+     yazı. Tek token olsaydı koyu temada ikisi birden okunaklı olamazdı. */
+  --accent:       var(--yk-navy);
+  --accent-ink:   var(--yk-navy);
+  --accent-hover: var(--yk-navy-deep);
+  --accent-soft:  #e3edf7;
+  --on-accent:    var(--yk-white);
+
+  /* Marka yeşili/turuncusu beyaz üstünde 11px yazı için fazla açık
+     kalıyor (3:1 altı); yazı rolünde koyulaştırılmış türevleri kullanılır. */
+  /* Başlık, uygulamanın tek koyu lacivert yüzeyi; kendi tokenları var
+     çünkü üzerindeki her şey lacivert zemine göre çözülmeli. */
+  --header-bg:        var(--yk-navy);
+  --header-ink:       var(--yk-white);
+  --header-ink-muted: #a9c4e0;
+  --header-line:      rgb(255 255 255 / 0.10);
+  --header-meter:     var(--yk-blue-light);
+
+  /* Kaydırıcı: dolu kısım ile oluk arasında 3:1 gerekiyor. */
+  --range-fill:   var(--accent);
+  --range-track:  var(--line);
+
+  --ok:           #456c14;
+  --warn:         #a34a10;
+  --danger:       var(--yk-red);
+  --danger-ink:   #b32620;
+  --danger-soft:  #fdecec;
+
+  /* Karar rozetinin dolgu tonları (metin renkleri --ok/--warn/--danger). */
+  --ok-soft:      #edf4e3;
+  --warn-soft:    #fbeee0;
+
+  /* Yüzeyler: açık temada kabı gölge taşır, kenarlık değil — her şeyin
+     1px çizgiyle ayrıldığı görüntü fazla kalabalıktı. */
+  --card-bg:      var(--panel);
+  --card-border:  transparent;
+  --card-shadow:  0 1px 2px rgb(0 32 64 / 0.07), 0 4px 12px -6px rgb(0 32 64 / 0.13);
+  --focus:        var(--yk-navy);
+
+  /* Tipografi ölçeği — önceden 7 ayrı px değeri dosyaya elle dağılmıştı. */
+  --fs-xs:   11px;  /* rozet, etiket, ipucu   */
+  --fs-sm:   12px;  /* alt başlık, not        */
+  --fs-base: 13px;  /* kart içeriği           */
+  --fs-ui:   15px;  /* gövde, buton, alan     */
+  --fs-xl:   19px;  /* öne çıkan tutar        */
+
   --radius: 14px;
-  color-scheme: dark;
+  color-scheme: light;
+}
+
+/* --- Koyu tema -------------------------------------------------------
+   Lacivert koyu zeminde yazı olarak ~2:1'de kalıyor, o yüzden vurgu
+   YK'nın kendi açık mavilerine taşınıyor: marka içinde kalır, okunur. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:           #0e1116;
+    --panel:        #161b22;
+    --panel-2:      #1c232c;
+    --line:         #2a323d;
+    --text:         #e6edf3;
+    --muted:        #93a1b0;
+
+    --accent:       var(--yk-blue);
+    --accent-ink:   var(--yk-blue-light);
+    --accent-hover: var(--yk-navy);  /* hover'da gerçek kurumsal lacivere iner */
+    --accent-soft:  #12293f;
+    --on-accent:    var(--yk-white);
+
+    /* Koyu temada band bir tık daha derine iner, sohbetten ayrışsın. */
+    --header-bg:        var(--yk-navy-deep);
+    --header-ink:       var(--yk-white);
+    --header-ink-muted: #9bb5d4;
+    --header-line:      rgb(255 255 255 / 0.08);
+    --header-meter:     var(--yk-blue-light);
+
+    /* Koyu temada lacivert dolgu --line oluğa karşı 2.2:1'de kalıyordu;
+       başlıktaki ölçerle aynı açık maviye taşındı (6.7:1). */
+    --range-fill:   var(--accent-ink);
+    --range-track:  var(--bg);
+
+    --ok:           var(--yk-green);
+    --warn:         var(--yk-orange);
+    --danger:       #f2635f;
+    --danger-ink:   #f2635f;
+    --danger-soft:  #3d1518;
+    --ok-soft:      #1a2913;
+    --warn-soft:    #2e1d0c;
+
+    /* Koyu temada gölge okunmuyor; ayrımı yüzey farkı + kenarlık taşır. */
+    --card-bg:      var(--panel-2);
+    --card-border:  var(--line);
+    --card-shadow:  none;
+    --focus:        var(--yk-blue-light);
+
+    color-scheme: dark;
+  }
 }
 
 * { box-sizing: border-box; }
+
+/* Tek yerden klavye odağı. Önceden yalnızca iki metin alanında vardı;
+   butonlar tarayıcı varsayılanına kalıyordu ve lacivert dolgunun
+   üzerinde zor seçiliyordu. */
+:where(button, input, textarea, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 15px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 
@@ -38,26 +155,117 @@ body {
 
 /* --- Header ------------------------------------------------------- */
 .header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
-  background: var(--panel);
   z-index: 2;
+  padding: 14px 18px 13px;
+  background: var(--header-bg);
+  color: var(--header-ink);
+  /* Alt çizgi yerine yumuşak gölge: sohbet altına kayarken band ayrışıyor. */
+  box-shadow: 0 1px 0 var(--header-line), 0 8px 18px -14px rgb(0 0 0 / 0.7);
 }
-.header__title { margin: 0; font-size: 17px; font-weight: 650; }
-.header__subtitle { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+.header__bar {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+/* Resmi Yapı Kredi amblemi. Boyut SVG'nin kendi width/height'ından
+   gelir; burada yalnızca rengi ve hizası ayarlanır.
+
+   Beyaz kullanılıyor çünkü amblemin kurumsal grisi (--yk-grey) beyaz
+   zemin için tanımlı; lacivert bandda gri de beyaz da resmî olmayan bir
+   kullanım, o hâlde koyu zeminin standardı olan "reverse" tercih edildi
+   (8.91:1, griye göre 3.79:1). Griye dönmek için: color: var(--yk-grey). */
+.header__mark {
+  flex: none;
+  color: var(--header-ink);
+}
+
+/* Amblem ile ürün adı arasına ince ayraç: "banka | ürün" okunuşu.
+   min-width:0 olmadan uzun isim flex içinde taşar, ellipsis çalışmaz. */
+.header__id {
+  flex: 1;
+  min-width: 0;
+  padding-left: 11px;
+  border-left: 1px solid rgb(255 255 255 / 0.22);
+}
+
+.header__title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header__subtitle {
+  margin: 1px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--header-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .header__flag {
-  font-size: 11px;
-  padding: 4px 8px;
+  flex: none;
+  font-size: var(--fs-xs);
+  padding: 4px 9px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid var(--accent);
+  background: rgb(255 255 255 / 0.18);
+  color: var(--header-ink);
+  border: 1px solid rgb(255 255 255 / 0.45);
+}
+
+/* --- Header: limit göstergesi --------------------------------------
+   Uygulamanın çekirdek sayısı; eskiden 12px soluk alt başlıktaydı. */
+.header__limit { margin-top: 13px; }
+
+.header__limit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.header__limit-label {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--header-ink-muted);
+}
+.header__limit-value {
+  font-size: var(--fs-ui);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.header__limit-total {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--header-ink-muted);
+}
+
+.header__meter {
+  height: 5px;
+  border-radius: 999px;
+  /* Beyaz yerine siyah tint: açık mavi dolgu oluğa karşı 3:1'i ancak
+     böyle geçiyor, oluk da banddan ayrışıyor. */
+  background: rgb(0 0 0 / 0.32);
+  overflow: hidden;
+}
+.header__meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--header-meter);
+  transition: width 0.45s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .header__meter-fill { transition: none; }
 }
 
 /* --- Chat --------------------------------------------------------- */
@@ -74,7 +282,8 @@ body {
   gap: 14px;
 }
 
-.row { display: flex; gap: 8px; align-items: flex-end; }
+/* Üstten hizalı: uzun kartlarda avatar dibe düşüp mesajdan kopuyordu. */
+.row { display: flex; gap: 8px; align-items: flex-start; }
 .row--user { justify-content: flex-end; }
 
 .avatar {
@@ -82,10 +291,10 @@ body {
   flex: 0 0 26px;
   border-radius: 50%;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 
@@ -94,22 +303,26 @@ body {
   padding: 11px 14px;
   border-radius: var(--radius);
   background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--card-border);
 }
 .bubble--user {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .bubble__text { margin: 0; white-space: pre-line; }
 
-/* Sadece fotoğraf içeren balon çerçevesiz görünür. */
-.bubble:has(.photo) {
+/* Balon yalnızca metnin kabıdır. İçeride kendi kabı olan bir şey varsa
+   (foto, teklif kartları, hızlı yanıtlar) balon çerçevesini bırakır —
+   yoksa kap içinde kap oluşuyor. */
+.bubble:has(.photo),
+.bubble:has(.offers),
+.bubble:has(.chips--replies) {
   padding: 0;
   background: transparent;
   border: none;
-  overflow: hidden;
 }
+.bubble:has(.photo) { overflow: hidden; }
 
 .photo {
   display: block;
@@ -117,15 +330,18 @@ body {
   border-radius: 12px;
 }
 
-/* --- Kart --------------------------------------------------------- */
-.card {
-  margin-top: 10px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+/* --- Kart ---------------------------------------------------------
+   Kart her zaman bir balonun içinde duruyor; kabı balon sağlıyor. Kendi
+   zemini/çerçevesi olduğunda balon+kart iç içe iki kutu görünüyordu. */
+.card { margin-top: 10px; }
+.card:first-child { margin-top: 0; }
+/* Kart içinde kart (ör. kredi simülasyonunun altındaki karar): ince ayraç
+   olmadan iki bölüm tek blok gibi okunuyordu. */
+.card .card {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
-.bubble--user .card { background: var(--panel); color: var(--text); }
 .card__head {
   display: flex;
   align-items: flex-start;
@@ -134,24 +350,40 @@ body {
   margin-bottom: 10px;
 }
 .card__title { font-weight: 650; }
-.card__note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
-.card__error { margin: 8px 0 0; font-size: 13px; color: var(--danger); }
+.card__note { margin: 10px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.card__error { margin: 8px 0 0; font-size: var(--fs-base); color: var(--danger-ink); }
 
+/* Karar rozeti: kullanıcının aradığı cevap, o yüzden dolu tonda. */
 .badge {
   flex: none;
-  font-size: 11px;
-  padding: 3px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 4px 9px;
   border-radius: 999px;
-  border: 1px solid;
   white-space: nowrap;
 }
-.badge--high { color: var(--ok); border-color: var(--ok); }
-.badge--medium { color: var(--warn); border-color: var(--warn); }
-.badge--low { color: var(--danger); border-color: var(--danger); }
+.badge--high { color: var(--ok); background: var(--ok-soft); }
+.badge--medium { color: var(--warn); background: var(--warn-soft); }
+.badge--low { color: var(--danger-ink); background: var(--danger-soft); }
+
+/* Güven göstergesi: karar değil, yan bilgi — renk yalnızca noktada. */
+.confidence {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.confidence__dot { width: 6px; height: 6px; border-radius: 50%; }
+.confidence--high .confidence__dot { background: var(--ok); }
+.confidence--medium .confidence__dot { background: var(--warn); }
+.confidence--low .confidence__dot { background: var(--danger); }
 
 .pricelist { margin: 0; display: grid; gap: 6px; }
 .pricelist__row { display: flex; justify-content: space-between; gap: 12px; }
-.pricelist dt { color: var(--muted); font-size: 13px; }
+.pricelist dt { color: var(--muted); font-size: var(--fs-base); }
 .pricelist dd { margin: 0; font-variant-numeric: tabular-nums; }
 
 .result {
@@ -164,8 +396,26 @@ body {
   justify-content: space-between;
   gap: 10px;
 }
-.result__label { font-size: 13px; color: var(--muted); }
-.result__value { font-size: 19px; font-variant-numeric: tabular-nums; }
+.result__label {
+  font-size: var(--fs-base);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Sunucu doğrulaması sürerken: sayı ekranda kalır, yalnızca bu nokta atar. */
+.result__syncing {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+  animation: blink 1.2s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .result__syncing { animation: none; opacity: 0.6; }
+}
+.result__value { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; color: var(--accent-ink); font-weight: 600; }
 
 /* --- Clarification ------------------------------------------------ */
 .clarify__question { margin: 0 0 10px; }
@@ -179,22 +429,108 @@ body {
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 .chip:hover:not(:disabled) { border-color: var(--accent); }
-.chip--active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip--active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* --- Form --------------------------------------------------------- */
 .field { margin-bottom: 12px; }
 .field label, .field__label {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
   margin-bottom: 5px;
 }
 .field__static { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* Etiket ile yardımcı bilgi (oran, kalan kredi) aynı satırda. */
+.field__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.field__row label { margin-bottom: 5px; }
+.field__hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- Tutar alanı ---------------------------------------------------
+   Para girişi: sağa hizalı, binlik ayraçlı, sabit genişlikli rakamlar.
+   type=number'ın ok tuşları/çevirici oku para için işe yaramıyordu. */
+.amount { position: relative; display: flex; align-items: center; }
+.amount .amount__input {
+  padding-right: 42px;
+  font-size: var(--fs-ui);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.amount__suffix {
+  position: absolute;
+  right: 12px;
+  font-size: var(--fs-base);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* --- Kaydırıcı -----------------------------------------------------
+   Tarayıcı varsayılanı markayla ilgisiz; iki motor için ayrı ayrı yazılıyor.
+   Dolu kısım WebKit'te ayrı bir sözde-öğe olmadığı için --fill ile
+   arka plan boyutundan çiziliyor (değeri React satır içi veriyor). */
+.range {
+  /* Dolu oranı React'ten satır içi geliyor; buradaki değer yalnızca varsayılan. */
+  --fill: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  margin: 12px 0 0;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--range-fill), var(--range-fill)) 0 / var(--fill, 0%) 100% no-repeat,
+    var(--range-track);
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--range-fill);
+  box-shadow: 0 1px 3px rgb(0 32 64 / 0.28);
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--range-track);
+}
+.range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--range-fill);
+}
+.range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--range-fill);
+}
+.range:disabled { opacity: 0.5; cursor: not-allowed; }
 
 input[type="text"], input[type="number"] {
   width: 100%;
@@ -203,10 +539,9 @@ input[type="text"], input[type="number"] {
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   font-family: inherit;
 }
-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 .btn {
   padding: 9px 15px;
@@ -214,11 +549,20 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   font-family: inherit;
   cursor: pointer;
 }
-.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn--primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+/* Önerilmeyen tekliflerin onayı: eylem hâlâ açık ama görsel ağırlığı düşük. */
+.btn--outline {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.btn--outline:hover:not(:disabled) { background: var(--accent-soft); }
 .btn--block { width: 100%; padding: 12px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -230,14 +574,14 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   bottom: 0;
   background: var(--panel);
 }
-.composer__hint { margin: 8px 0 0; font-size: 11px; color: var(--muted); text-align: center; }
+.composer__hint { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--muted); text-align: center; }
 
 .error {
   margin: 0;
   padding: 10px 18px;
-  background: #3d1518;
-  color: #ffb4ac;
-  font-size: 13px;
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  font-size: var(--fs-base);
 }
 
 /* --- Yazıyor animasyonu ------------------------------------------- */
@@ -264,10 +608,10 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   background: var(--bg);
   border: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
-.muted { color: var(--muted); font-size: 12px; }
+.muted { color: var(--muted); font-size: var(--fs-sm); }
 
 /* --- Karar kartı --------------------------------------------------- */
 .reasons {
@@ -275,10 +619,10 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   padding-left: 18px;
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-base);
   color: var(--text);
 }
-.reasons li::marker { color: var(--accent); }
+.reasons li::marker { color: var(--accent-ink); }
 
 /* --- Teklif kartları ----------------------------------------------- */
 .offers { display: grid; gap: 10px; margin-top: 10px; }
@@ -286,30 +630,41 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .offer {
   padding: 13px;
   border-radius: 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
 }
+/* Yalnızca önerilen teklifte: eskiden bu sınıf hepsine basılıyordu,
+   dolayısıyla hiçbiri öne çıkmıyordu. */
 .offer--primary { border-color: var(--accent); }
 .offer--chosen { opacity: 0.7; }
 
+/* Vade tablosu teklif değil; kart yüzeyi almaz. */
+.offer--info {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line);
+  box-shadow: none;
+}
+
 .offer__head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
-.offer__amount { font-variant-numeric: tabular-nums; font-weight: 600; }
-.offer__title { margin: 0 0 3px; font-weight: 600; }
-.offer__desc { margin: 0; font-size: 13px; color: var(--muted); }
+.offer__amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.offer__title { margin: 0; font-weight: 600; }
+.offer__desc { margin: 0; font-size: var(--fs-base); color: var(--muted); }
 
 .offer__actions { display: flex; gap: 8px; margin-top: 12px; }
 .offer__actions .btn { flex: 1; }
 
 .offer__outcome {
   margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--accent);
+  font-size: var(--fs-sm);
+  color: var(--accent-ink);
 }
 
 /* --- Senaryo seçici ------------------------------------------------ */
@@ -329,11 +684,11 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   border-radius: 8px;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-family: inherit;
   cursor: pointer;
 }
-.segmented__item--active { background: var(--panel-2); color: var(--text); font-weight: 600; }
+.segmented__item--active { background: var(--panel); color: var(--text); font-weight: 600; }
 .segmented__item:disabled { cursor: not-allowed; }
 
 /* --- Sohbet giriş alanı -------------------------------------------- */
@@ -353,11 +708,10 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--fs-ui);
   line-height: 1.4;
   field-sizing: content;
 }
-.composer__input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .composer__input:disabled { opacity: 0.5; }
 
 .composer__attach,
@@ -379,7 +733,11 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .composer__send {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
+}
+.composer__send:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .composer__attach:disabled,
 .composer__send:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -405,11 +763,11 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 
 .notice__body { flex: 1; min-width: 0; }
-.notice__title { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
-.notice__text { margin: 0; font-size: 12px; color: var(--muted); }
+.notice__title { margin: 0 0 2px; font-size: var(--fs-base); font-weight: 600; }
+.notice__text { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 
 .notice__actions { display: flex; align-items: center; gap: 6px; flex: none; }
-.notice__actions .btn { padding: 7px 12px; font-size: 13px; }
+.notice__actions .btn { padding: 7px 12px; font-size: var(--fs-base); }
 
 .notice__close {
   width: 28px;
@@ -418,7 +776,7 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 .notice__close:hover { background: var(--panel-2); color: var(--text); }

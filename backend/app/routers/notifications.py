@@ -53,11 +53,17 @@ def _build(session) -> PendingNotification:
 
 @router.get("", response_model=NotificationResponse)
 def pending(sessionId: str | None = None) -> NotificationResponse:
-    """Yanıtsız kalmış bir teklif varsa bir kez bildirir."""
+    """Yanıtsız kalmış bir teklif varsa bir kez bildirir.
+
+    Bildirim **yalnızca** istekte belirtilen oturuma göre verilir. sessionId yoksa
+    hiçbir şey dönmez: aksi hâlde uç, çağıranın kendi oturumu olmayan bir sohbetin
+    tutarını sızdırıyordu (tek kullanıcılı demoda zararsız, paylaşılan kurulumda değil).
+    """
+    if not sessionId:
+        return NotificationResponse()
+
     bekleyenler = [
-        s
-        for s in session_store.pending_offers()
-        if not s.notified and (sessionId is None or s.session_id == sessionId)
+        s for s in session_store.pending_offers() if not s.notified and s.session_id == sessionId
     ]
     if not bekleyenler:
         return NotificationResponse()
