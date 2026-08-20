@@ -93,6 +93,13 @@ export default function App() {
   const chatRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * Senaryosu henüz bilinmeyen fotoğraf. Sunucu durumsuz (serverless) olduğu
+   * için fotoğrafı saklamıyor; "ürün mü, araç mı, mekân mı?" sorusuna yanıt
+   * gelince dosyayı yanıtla birlikte BİZ tekrar göndeririz. Kullanıcı fark etmez.
+   */
+  const pendingPhotoRef = useRef<File | null>(null);
+
   useEffect(() => {
     fetchUserProfile()
       .then((p) => {
@@ -205,6 +212,11 @@ export default function App() {
       });
     }
 
+    // Senaryo sorusu dışındaki her yanıtta bekleyen fotoğraf düşer.
+    if (res.clarificationField !== "scenario") {
+      pendingPhotoRef.current = null;
+    }
+
     if (res.needsClarification && res.clarificationQuestion) {
       yeni.push({ id: id(), role: "assistant", kind: "text", text: res.clarificationQuestion });
     }
@@ -218,7 +230,9 @@ export default function App() {
 
   const handleSend = (text: string) => {
     push({ id: id(), role: "user", kind: "text", text });
-    return run(async () => render(await sendChat({ message: text, sessionId })));
+    // Senaryo sorusu bekliyorsa fotoğraf yanıtla birlikte gider.
+    const image = pendingPhotoRef.current ?? undefined;
+    return run(async () => render(await sendChat({ message: text, image, sessionId })));
   };
 
   const handlePhoto = (file: File) => {
@@ -226,6 +240,7 @@ export default function App() {
       id: id(), role: "user", kind: "image",
       imageUrl: URL.createObjectURL(file), fileName: file.name,
     });
+    pendingPhotoRef.current = file;
     return run(async () => render(await sendChat({ image: file, sessionId })));
   };
 
