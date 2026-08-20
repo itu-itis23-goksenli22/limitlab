@@ -276,3 +276,23 @@ export async function dismissNotification(sessionId: string): Promise<void> {
     body: JSON.stringify({ sessionId }),
   });
 }
+
+/** Konum izniyle gelen koordinatı semte çevirir (Senaryo B semt sorusu). */
+export async function sendLocation(
+  sessionId: string,
+  lat: number,
+  lon: number,
+): Promise<ChatResponse> {
+  if (USE_MOCK) return demoChat({ message: "Kadıköy", sessionId });
+
+  const form = new FormData();
+  form.append("sessionId", sessionId);
+  form.append("lat", String(lat));
+  form.append("lon", String(lon));
+
+  return parse<ChatResponse>(
+    await fetch(`${API_BASE}/api/v1/chat/location`, {
+      method: "POST", body: form, headers: authHeaders(),
+    }),
+  );
+}

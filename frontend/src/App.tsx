@@ -9,11 +9,13 @@ import {
   fetchPendingNotification,
   fetchUserProfile,
   sendChat,
+  sendLocation,
   setAccessToken,
   USE_MOCK,
 } from "./api/client";
 import { Composer } from "./components/Composer";
 import { DecisionCard } from "./components/DecisionCard";
+import { LimitRing } from "./components/LimitRing";
 import { LoanSimulatorCard } from "./components/LoanSimulatorCard";
 import { MessageBubble } from "./components/MessageBubble";
 import { NotificationBanner } from "./components/NotificationBanner";
@@ -63,6 +65,7 @@ type Message =
   | { id: number; role: "assistant"; kind: "decision"; text: string; decision: Decision }
   | { id: number; role: "assistant"; kind: "offers"; offers: Offer[] }
   | { id: number; role: "assistant"; kind: "quickReplies"; replies: QuickReply[] }
+  | { id: number; role: "assistant"; kind: "locate" }
   | {
       id: number;
       role: "assistant";
@@ -250,6 +253,11 @@ export default function App() {
       yeni.push({ id: id(), role: "assistant", kind: "quickReplies", replies: res.quickReplies });
     }
 
+    // Semt sorusunda konum kısayolu: izin tarayıcıda, butona basınca istenir (KVKK).
+    if (res.scenario === "restaurant" && res.clarificationField === "district") {
+      yeni.push({ id: id(), role: "assistant", kind: "locate" });
+    }
+
     push(...yeni);
   };
 
@@ -267,6 +275,28 @@ export default function App() {
     });
     pendingPhotoRef.current = file;
     return run(async () => render(await sendChat({ image: file, sessionId })));
+  };
+
+  const handleLocate = () => {
+    if (!sessionId || !navigator.geolocation) return;
+    push({ id: id(), role: "user", kind: "text", text: "📍 Konumumu kullan" });
+
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (poz) => {
+        run(async () =>
+          render(await sendLocation(sessionId, poz.coords.latitude, poz.coords.longitude)),
+        );
+      },
+      () => {
+        setBusy(false);
+        push({
+          id: id(), role: "assistant", kind: "text",
+          text: "Konum iznine erişemedim — semtini yazman yeterli.",
+        });
+      },
+      { timeout: 8000 },
+    );
   };
 
   const handleOffer = (offer: Offer, action: OfferAction) => {
@@ -311,6 +341,9 @@ export default function App() {
         <div>
           <h1 className="header__title">Limitini Konuştur</h1>
           <p className="header__subtitle">
+            {profile && (
+              <LimitRing available={profile.availableLimit} total={profile.totalLimit} />
+            )}
             {profile ? `Kullanılabilir limit ${formatTL(profile.availableLimit)}` : "Prototip"}
           </p>
         </div>
@@ -407,6 +440,20 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+                  </MessageBubble>
+                );
+
+              case "locate":
+                return (
+                  <MessageBubble key={m.id} role="assistant">
+                    <button
+                      type="button"
+                      className="chip"
+                      disabled={busy}
+                      onClick={handleLocate}
+                    >
+                      📍 Konumumu kullan
+                    </button>
                   </MessageBubble>
                 );
 

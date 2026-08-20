@@ -21,7 +21,7 @@ from app.models.decision import DecisionModel
 from app.routers import product as product_router
 from app.routers import restaurant as restaurant_router
 from app.routers import vehicle as vehicle_router
-from app.services import conversation, intent_service, session_store, user_profile
+from app.services import conversation, geo_service, intent_service, session_store, user_profile
 from app.services.intent_service import Intent
 from app.services.session_store import ProductSession, RestaurantSession, VehicleSession
 from app.services.upload import read_image
@@ -69,6 +69,32 @@ def chat(
         return _handle_image(image, message, sessionId, scenario, intent, settings, profileId)
 
     return _handle_text(message or "", sessionId, intent, settings)
+
+
+@router.post("/chat/location", response_model=ChatResponse)
+def chat_location(
+    sessionId: str = Form(...),
+    lat: float = Form(...),
+    lon: float = Form(...),
+) -> ChatResponse:
+    """Kullanıcının konum izniyle gönderdiği koordinattan semti doldurur.
+
+    Yalnızca restoran akışında anlamlı: bekleyen semt sorusunu yanıtlar.
+    Semt çıkarılamazsa uydurulmaz; soru sorulmaya devam eder.
+    """
+    session = session_store.get_typed(sessionId, RestaurantSession)
+    if session is None:
+        raise HTTPException(404, "Oturum bulunamadı, fotoğrafı tekrar yükler misin?")
+
+    semt = geo_service.district_from_coords(lat, lon)
+    if semt is None:
+        inner = restaurant_router._to_response(
+            session, "Konumdan semti çıkaramadım — semtini yazar mısın?"
+        )
+        return _from_restaurant(inner)
+
+    inner = _restaurant_clarify(session, "district", semt)
+    return _from_restaurant(inner)
 
 
 # --- Fotoğraflı mesaj ---------------------------------------------------
