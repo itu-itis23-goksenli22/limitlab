@@ -58,12 +58,12 @@ describe("niyet tespiti", () => {
 describe("ortak karar kuralları", () => {
   it("eşikleri ve profili contracts/decision-rules.json'dan alır", () => {
     // Sürüklenme koruması: backend de aynı dosyayı okuyor.
-    expect(DEMO_PROFILE.monthlyIncome).toBe(rules.demoProfile.monthlyIncome);
-    expect(DEMO_PROFILE.availableLimit).toBe(rules.demoProfile.availableLimit);
+    const varsayilan = rules.personas.find((p) => p.profileId === rules.defaultPersonaId)!;
+
+    expect(DEMO_PROFILE.monthlyIncome).toBe(varsayilan.monthlyIncome);
+    expect(DEMO_PROFILE.availableLimit).toBe(varsayilan.availableLimit);
     expect(DEMO_PROFILE.disposableIncome).toBe(
-      rules.demoProfile.monthlyIncome -
-        rules.demoProfile.monthlyExpenses -
-        rules.demoProfile.existingMonthlyDebt,
+      varsayilan.monthlyIncome - varsayilan.monthlyExpenses - varsayilan.existingMonthlyDebt,
     );
   });
 

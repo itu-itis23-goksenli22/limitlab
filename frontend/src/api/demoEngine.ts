@@ -26,7 +26,7 @@ const DTI_LIMIT = rules.thresholds.dtiLimit;
 const INSTALLMENT_TO_INCOME_LIMIT = rules.thresholds.installmentToIncomeLimit;
 const SAVINGS_RATE = rules.thresholds.savingsRate;
 
-const p0 = rules.demoProfile;
+const p0 = rules.personas.find((p) => p.profileId === rules.defaultPersonaId)!;
 
 export const DEMO_PROFILE: UserProfile = {
   profileId: p0.profileId,

@@ -20,7 +20,7 @@ os.environ["TEXT_BASE_URL"] = ""
 import pytest  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.services import composer, vlm_client  # noqa: E402
+from app.services import composer, price_service, vlm_client  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -30,6 +30,9 @@ def _reset_vlm_client():
     """İstemciler tekil; testler arasında sızmasın."""
     vlm_client.reset_vlm_client()
     composer.reset_composer()
+    # Fiyat tablosu lru_cache'li; ayar değişen testler arasında sızmasın.
+    price_service.reset_price_table()
     yield
     vlm_client.reset_vlm_client()
     composer.reset_composer()
+    price_service.reset_price_table()

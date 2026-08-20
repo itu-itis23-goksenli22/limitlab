@@ -19,3 +19,5 @@ class UserProfileResponse(BaseModel):
     availableLimit: float
     maxLimitIncrease: float
     disposableIncome: float
+    note: str = ""
+    """Personanın demoda ne gösterdiği — seçicide açıklama olarak kullanılır."""

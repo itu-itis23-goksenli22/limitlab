@@ -45,7 +45,9 @@ CONTRACTS_DIR = _find_contracts_dir()
 _RULES: dict = json.loads((CONTRACTS_DIR / "decision-rules.json").read_text(encoding="utf-8"))
 _LOAN: dict = _RULES["loan"]
 _THRESHOLDS: dict = _RULES["thresholds"]
-DEMO_PROFILE_RULES: dict = _RULES["demoProfile"]
+PERSONA_RULES: list[dict] = _RULES["personas"]
+"""Demo personaları — sıra dar bütçeden geniş bütçeye. Bkz. contracts/decision-rules.json."""
+DEFAULT_PERSONA_ID: str = _RULES["defaultPersonaId"]
 
 
 class Settings(BaseSettings):

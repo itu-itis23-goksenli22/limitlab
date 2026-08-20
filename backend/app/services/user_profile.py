@@ -1,9 +1,13 @@
 """Kullanıcının finansal profili — prototipte seçilebilir personalar.
 
 Gerçek üründe bu veriler çekirdek bankacılıktan gelir ve kullanıcı SEÇMEZ.
-Demo için üç persona var: karar motorunun üç farklı sonucunu (uygun / limit
-artırımı / dürüst ret) aynı fotoğrafla gösterebilmek için. Sunumda bu ayrım
-açıkça söylenmeli.
+Demo için birden çok persona var: karar motorunun farklı sonuçlarını (uygun /
+limit artırımı / ihtiyaç kredisi / dürüst ret) aynı fotoğrafla gösterebilmek
+için. Sunumda bu ayrım açıkça söylenmeli.
+
+Personaların kendisi `contracts/decision-rules.json` içinde durur — eşiklerle
+aynı dosyada, çünkü ikisi birlikte anlam taşıyor ve frontend demo motoru da
+aynı dosyayı okuyor.
 
 Arayüz (get_profile) aynı kaldığı için gerçek kaynak bağlandığında yalnızca
 bu dosya değişir.
@@ -13,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.config import DEMO_PROFILE_RULES
+from app.config import DEFAULT_PERSONA_ID, PERSONA_RULES
 
 
 @dataclass(frozen=True)
@@ -32,6 +36,8 @@ class UserProfile:
     """Hazır limitin kullanılabilir kalan kısmı."""
     max_limit_increase: float
     """Ön onaylı limit artırım kapasitesi."""
+    note: str = ""
+    """Bu personanın demoda ne gösterdiği — sunumda seçiciyi açıklamak için."""
 
     @property
     def disposable_income(self) -> float:
@@ -44,42 +50,21 @@ class UserProfile:
         return self.available_limit + self.max_limit_increase
 
 
-DEFAULT_PROFILE_ID = "orta"
+DEFAULT_PROFILE_ID = DEFAULT_PERSONA_ID
 
-#: Varsayılan persona contracts/decision-rules.json'dan gelir — frontend demo
-#: motoru da aynı rakamları oradan okuyor, iki taraf sessizce ayrılmasın.
-#: Diğer personalar yalnızca demo içindir ve kodda durur.
 PROFILES: dict[str, UserProfile] = {
-    "dar": UserProfile(
-        profile_id="dar",
-        display_name="Dar Bütçe (Öğrenci)",
-        monthly_income=28_000,
-        monthly_expenses=22_000,
-        existing_monthly_debt=2_500,
-        total_limit=15_000,
-        available_limit=8_000,
-        max_limit_increase=5_000,
-    ),
-    "orta": UserProfile(
-        profile_id=DEFAULT_PROFILE_ID,
-        display_name=DEMO_PROFILE_RULES["displayName"],
-        monthly_income=DEMO_PROFILE_RULES["monthlyIncome"],
-        monthly_expenses=DEMO_PROFILE_RULES["monthlyExpenses"],
-        existing_monthly_debt=DEMO_PROFILE_RULES["existingMonthlyDebt"],
-        total_limit=DEMO_PROFILE_RULES["totalLimit"],
-        available_limit=DEMO_PROFILE_RULES["availableLimit"],
-        max_limit_increase=DEMO_PROFILE_RULES["maxLimitIncrease"],
-    ),
-    "genis": UserProfile(
-        profile_id="genis",
-        display_name="Yüksek Gelir",
-        monthly_income=180_000,
-        monthly_expenses=90_000,
-        existing_monthly_debt=15_000,
-        total_limit=300_000,
-        available_limit=250_000,
-        max_limit_increase=150_000,
-    ),
+    kayit["profileId"]: UserProfile(
+        profile_id=kayit["profileId"],
+        display_name=kayit["displayName"],
+        monthly_income=kayit["monthlyIncome"],
+        monthly_expenses=kayit["monthlyExpenses"],
+        existing_monthly_debt=kayit["existingMonthlyDebt"],
+        total_limit=kayit["totalLimit"],
+        available_limit=kayit["availableLimit"],
+        max_limit_increase=kayit["maxLimitIncrease"],
+        note=kayit.get("note", ""),
+    )
+    for kayit in PERSONA_RULES
 }
 
 #: Geriye dönük uyumluluk — eski testler ve dokümanlar bunu kullanıyor.

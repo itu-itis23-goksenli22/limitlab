@@ -67,8 +67,3 @@ def get_per_person_range(
 
     carpan = _DISTRICT_MULTIPLIERS.get((district or "").strip().lower(), 1.0)
     return round(taban[0] * carpan, -1), round(taban[1] * carpan, -1)
-
-
-def known_districts() -> list[str]:
-    """Arayüzün hızlı yanıt butonlarında göstereceği semtler."""
-    return ["Kadıköy", "Beşiktaş", "Beyoğlu", "Nişantaşı", "Bebek", "Üsküdar"]

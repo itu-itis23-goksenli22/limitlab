@@ -136,6 +136,56 @@ def _fits(
     return _TermFit(term, installment, installment_ratio, dti)
 
 
+def _binding_reason(
+    profile: UserProfile,
+    amount: float,
+    *,
+    monthly_rate: float,
+    longest_term: int,
+    dti_limit: float,
+    installment_to_income_limit: float,
+) -> str:
+    """Hangi kural reddi doğurdu? En uzun vadedeki taksitle bakılır.
+
+    Üç eşik de "bütçe yetmiyor" der ama sebepleri farklıdır ve kullanıcının
+    yapabileceği şey de farklıdır: gelir azsa vade/tutar, mevcut borç çoksa önce
+    o borçlar. Tek bir genel cümle bu ayrımı gizliyordu — özellikle geliri iyi
+    ama borcu çok olan profilde yanıltıcıydı.
+    """
+    sim = simulate_loan(
+        amount, 0, longest_term, monthly_rate=monthly_rate, allowed_terms=[longest_term]
+    )
+    taksit = sim.monthly_payment
+    gelir = profile.monthly_income
+
+    if gelir <= 0:
+        return "Gelir bilgin olmadan taksit önermek doğru olmaz."
+
+    # Sıra önemli: taksitin KENDİSİ zaten eşiği aşıyorsa sorun tutarın büyüklüğü,
+    # mevcut borç değil. "Borcun çok" demek ancak taksit tek başına uygunken ve
+    # toplamı eşiği aşırıyorsa doğru — ve ancak gerçekten borcu varsa.
+    if taksit / gelir > installment_to_income_limit:
+        return (
+            f"En uzun vadede bile aylık taksit {_tl(taksit)} oluyor; bu tek başına "
+            f"gelirinin {_pct(installment_to_income_limit)} eşiğinin üstünde."
+        )
+
+    if (
+        profile.existing_monthly_debt > 0
+        and (profile.existing_monthly_debt + taksit) / gelir > dti_limit
+    ):
+        return (
+            f"Taksitin kendisi ({_tl(taksit)}) sınırların içinde, ama mevcut aylık "
+            f"{_tl(profile.existing_monthly_debt)} borcunla toplanınca gelirinin "
+            f"{_pct(dti_limit)} sınırını aşıyor. Kısıt gelirin değil, üzerindeki borç yükü."
+        )
+
+    return (
+        f"En uzun vadede bile aylık {_tl(taksit)} taksit çıkıyor; gider ve mevcut "
+        f"taksitler sonrası kalan {_tl(profile.disposable_income)} bunu kaldırmıyor."
+    )
+
+
 def evaluate_affordability(
     profile: UserProfile,
     amount: float,
@@ -221,8 +271,14 @@ def evaluate_affordability(
             headline="Bu alışverişi şu an rahat ödeyebileceğini söyleyemem.",
             reasons=[
                 budget_line,
-                f"En uzun vadede bile taksit/gelir oranı {_pct(installment_to_income_limit)} "
-                "eşiğini veya kalan bütçe payını aşıyor.",
+                _binding_reason(
+                    profile,
+                    amount,
+                    monthly_rate=monthly_rate,
+                    longest_term=terms[-1],
+                    dti_limit=dti_limit,
+                    installment_to_income_limit=installment_to_income_limit,
+                ),
                 "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
             ],
             metrics=metrics,
@@ -355,7 +411,22 @@ def _evaluate_personal_loan(
                 budget_line,
                 f"Kullanılabilir limitin {_tl(profile.available_limit)}, ön onaylı "
                 f"artırımla birlikte {_tl(profile.funding_capacity)}'ye çıkıyor.",
-                "İhtiyaç kredisiyle de en uzun vadede taksit bütçeni aşıyor.",
+                # İhtiyaç kredisi basamağı kapalıysa (ör. restoran hesabı) o basamak
+                # hakkında cümle kurulmaz; olmayan bir seçeneği reddetmiş gibi görünür.
+                *(
+                    [
+                        _binding_reason(
+                            profile,
+                            amount,
+                            monthly_rate=monthly_rate,
+                            longest_term=kredi_vadeleri[-1],
+                            dti_limit=dti_limit,
+                            installment_to_income_limit=installment_to_income_limit,
+                        )
+                    ]
+                    if kredi_vadeleri
+                    else []
+                ),
                 "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
             ],
             metrics=metrics,

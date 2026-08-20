@@ -7,25 +7,16 @@
 
 import type {
   ChatResponse,
-  ClarificationField,
   LoanOptionsResponse,
   OfferAction,
   OfferDecisionResponse,
   OfferType,
   PendingNotification,
-  ProductAnalyzeResponse,
-  ProductClarificationField,
   UserProfile,
-  VehicleAnalyzeResponse,
   VehicleEvaluateResponse,
 } from "../types/contract";
 import { demoChat } from "./demoChat";
 import {
-  mockAnalyze,
-  mockAnalyzeProduct,
-  mockClarify,
-  mockClarifyProduct,
-  mockConfirmPrice,
   mockDecideOffer,
   mockEvaluateVehicle,
   mockLoanOptions,
@@ -85,39 +76,6 @@ async function parse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function analyzeVehicle(
-  file: File,
-  sessionId?: string,
-): Promise<VehicleAnalyzeResponse> {
-  if (USE_MOCK) return mockAnalyze(file);
-
-  const form = new FormData();
-  form.append("image", file);
-  if (sessionId) form.append("sessionId", sessionId);
-
-  return parse<VehicleAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/vehicle/analyze`, {
-      method: "POST", body: form, headers: authHeaders(),
-    }),
-  );
-}
-
-export async function clarifyVehicle(
-  sessionId: string,
-  field: ClarificationField,
-  value: string,
-): Promise<VehicleAnalyzeResponse> {
-  if (USE_MOCK) return mockClarify(field, value);
-
-  return parse<VehicleAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/vehicle/clarify`, {
-      method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ sessionId, field, value }),
-    }),
-  );
-}
-
 export async function fetchLoanOptions(
   vehiclePrice: number,
   downPayment: number,
@@ -134,54 +92,6 @@ export async function fetchLoanOptions(
 }
 
 // --- Senaryo A: ürün ---------------------------------------------------
-
-export async function analyzeProduct(
-  file: File,
-  sessionId?: string,
-): Promise<ProductAnalyzeResponse> {
-  if (USE_MOCK) return mockAnalyzeProduct();
-
-  const form = new FormData();
-  form.append("image", file);
-  if (sessionId) form.append("sessionId", sessionId);
-
-  return parse<ProductAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/product/analyze`, {
-      method: "POST", body: form, headers: authHeaders(),
-    }),
-  );
-}
-
-export async function clarifyProduct(
-  sessionId: string,
-  field: ProductClarificationField,
-  value: string,
-): Promise<ProductAnalyzeResponse> {
-  if (USE_MOCK) return mockClarifyProduct(field, value);
-
-  return parse<ProductAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/product/clarify`, {
-      method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ sessionId, field, value }),
-    }),
-  );
-}
-
-export async function confirmPrice(
-  sessionId: string,
-  price: number,
-): Promise<ProductAnalyzeResponse> {
-  if (USE_MOCK) return mockConfirmPrice(price);
-
-  return parse<ProductAnalyzeResponse>(
-    await fetch(`${API_BASE}/api/v1/product/confirm-price`, {
-      method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ sessionId, price }),
-    }),
-  );
-}
 
 export async function decideOffer(
   sessionId: string,

@@ -4,15 +4,11 @@
  */
 
 import type {
-  ClarificationField,
   LoanOptionsResponse,
   LoanSimulation,
   OfferAction,
   OfferDecisionResponse,
-  ProductAnalyzeResponse,
-  ProductClarificationField,
   UserProfile,
-  VehicleAnalyzeResponse,
   VehicleEvaluateResponse,
 } from "../types/contract";
 
@@ -20,91 +16,6 @@ const MOCK_RATE = 0.0329;
 const TERMS = [12, 24, 36, 48];
 
 const delay = (ms = 600) => new Promise((r) => setTimeout(r, ms));
-
-export async function mockAnalyze(file: File): Promise<VehicleAnalyzeResponse> {
-  await delay();
-  const bulanik = /blurry|bulanik/i.test(file.name);
-
-  if (bulanik) {
-    return {
-      sessionId: "mock-session",
-      analysis: {
-        brand: null,
-        model: null,
-        vehicleCategory: "unknown",
-        confidence: "low",
-        needsClarification: true,
-        clarificationField: "brand",
-        clarificationQuestion:
-          "Fotoğraf biraz bulanık çıkmış, aracın markasını yazar mısın?",
-      },
-      price: null,
-      confirmedPrice: null,
-      condition: null,
-      message: "Fotoğraftaki aracı net olarak tanıyamadım. Bu tahminden emin değilim.",
-      needsClarification: true,
-      clarificationField: "brand",
-      clarificationQuestion:
-        "Fotoğraf biraz bulanık çıkmış, aracın markasını yazar mısın?",
-    };
-  }
-
-  return {
-    sessionId: "mock-session",
-    analysis: {
-      brand: "BMW",
-      model: "3 Series",
-      vehicleCategory: "sedan",
-      confidence: "high",
-      needsClarification: false,
-      clarificationField: null,
-      clarificationQuestion: null,
-    },
-    price: {
-      newMin: 3_450_000,
-      newMax: 4_250_000,
-      usedMin: 1_600_000,
-      usedMax: 3_200_000,
-      currency: "TRY",
-      source: "mock",
-      basis: "model",
-      productionEndedYear: null,
-    },
-    confirmedPrice: null,
-    condition: null,
-    message:
-      "BMW 3 Series olarak tahmin edildi.\n" +
-      "Sıfır fiyat aralığı: 3.450.000 TL – 4.250.000 TL\n" +
-      "2. el fiyat aralığı: 1.600.000 TL – 3.200.000 TL\n" +
-      "Bunlar tahmini aralıklardır.",
-    needsClarification: true,
-    clarificationField: "condition",
-    clarificationQuestion: "Sıfır mı, ikinci el mi düşünüyorsun?",
-  };
-}
-
-export async function mockClarify(
-  field: ClarificationField,
-  value: string,
-): Promise<VehicleAnalyzeResponse> {
-  await delay(400);
-  const base = await mockAnalyze(new File([], "bmw.jpg"));
-
-  if (field === "condition") {
-    const sifir = value === "new";
-    return {
-      ...base,
-      message: sifir
-        ? "Sıfır BMW 3 Series için tahmini aralık: 3.450.000 TL – 4.250.000 TL.\nPeşinat ve vadeyi seçersen taksitini hesaplayabilirim."
-        : "2. el BMW 3 Series için tahmini aralık: 1.600.000 TL – 3.200.000 TL.\nPeşinat ve vadeyi seçersen taksitini hesaplayabilirim.",
-      needsClarification: false,
-      clarificationField: null,
-      clarificationQuestion: null,
-    };
-  }
-
-  return { ...base, message: `Teşekkürler — ${value} olarak güncelledim.` };
-}
 
 function annuity(principal: number, rate: number, n: number): number {
   if (rate === 0) return principal / n;
@@ -166,97 +77,6 @@ export async function mockProfiles(): Promise<UserProfile[]> {
   return [MOCK_PROFILE];
 }
 
-const MOCK_PRODUCT: ProductAnalyzeResponse = {
-  sessionId: "mock-product-session",
-  analysis: {
-    category: "sneaker",
-    brand: "Nike",
-    productName: "Air Force 1",
-    attributes: ["beyaz", "deri", "bilek altı"],
-    estimatedPriceMin: 4000,
-    estimatedPriceMax: 5200,
-    confidence: "high",
-    needsClarification: false,
-    clarificationField: null,
-    clarificationQuestion: null,
-  },
-  message:
-    "Nike Air Force 1 olarak tanıdım.\n" +
-    "Gördüklerim: beyaz, deri, bilek altı.\n" +
-    "Tahmini fiyat aralığı: 4.000 TL – 5.200 TL.",
-  needsClarification: true,
-  clarificationField: "price",
-  clarificationQuestion: "Nike Air Force 1 yaklaşık 4.600 TL, doğru mu?",
-  suggestedPrice: 4600,
-  decision: null,
-};
-
-export async function mockAnalyzeProduct(): Promise<ProductAnalyzeResponse> {
-  await delay();
-  return structuredClone(MOCK_PRODUCT);
-}
-
-export async function mockConfirmPrice(price: number): Promise<ProductAnalyzeResponse> {
-  await delay(500);
-  const affordable = price <= MOCK_PROFILE.availableLimit;
-  const term = 3;
-  const monthly = Math.round(annuity(price, MOCK_RATE, term) * 100) / 100;
-
-  return {
-    ...structuredClone(MOCK_PRODUCT),
-    needsClarification: false,
-    clarificationField: null,
-    clarificationQuestion: null,
-    suggestedPrice: price,
-    message: affordable
-      ? "Bu alışverişi rahatlıkla yapabilirsin."
-      : "Bütçen uygun, ama mevcut limitin biraz yetersiz.",
-    decision: {
-      verdict: affordable ? "affordable" : "needs_limit_increase",
-      headline: affordable
-        ? "Bu alışverişi rahatlıkla yapabilirsin."
-        : "Bütçen uygun, ama mevcut limitin biraz yetersiz.",
-      reasons: [
-        "Aylık 65.000 TL gelirin var; gider ve mevcut taksitler sonrası 20.500 TL nefes payı kalıyor.",
-        affordable
-          ? "Bu tutar kullanılabilir hazır limitinin içinde."
-          : "Bu alışveriş için ek limit gerekiyor.",
-      ],
-      metrics: {
-        requestedAmount: price,
-        monthlyIncome: MOCK_PROFILE.monthlyIncome,
-        disposableIncome: MOCK_PROFILE.disposableIncome,
-        availableLimit: MOCK_PROFILE.availableLimit,
-        selectedTermMonths: term,
-        monthlyPayment: monthly,
-        installmentToIncome: monthly / MOCK_PROFILE.monthlyIncome,
-        dtiLimit: 0.5,
-      installmentToIncomeLimit: 0.3,
-      debtToIncome:
-          (MOCK_PROFILE.existingMonthlyDebt + monthly) / MOCK_PROFILE.monthlyIncome,
-      },
-      offers: [
-        {
-          type: affordable ? "ready_limit" : "limit_increase",
-          title: affordable ? "Hazır limitini kullan" : "Limitini artır",
-          description: `${term} ayda öde, aylık ${Math.round(monthly).toLocaleString("tr-TR")} TL`,
-          amount: price,
-          termMonths: term,
-          monthlyPayment: monthly,
-        },
-      ],
-    },
-  };
-}
-
-export async function mockClarifyProduct(
-  field: ProductClarificationField,
-  value: string,
-): Promise<ProductAnalyzeResponse> {
-  await delay(400);
-  if (field === "price") return mockConfirmPrice(Number(value.replace(/\./g, "")));
-  return structuredClone(MOCK_PRODUCT);
-}
 
 export async function mockDecideOffer(action: OfferAction): Promise<OfferDecisionResponse> {
   await delay(300);

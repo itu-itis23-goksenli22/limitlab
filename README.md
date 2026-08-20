@@ -164,6 +164,31 @@ kendisi kural motorundan gelir; modele "bunları değiştirme, yenisini uydurma"
 Ağ hatası, bozuk JSON, boş yanıt — hepsi aynı yere düşer. Sohbet hiçbir koşulda modelin
 ayakta olmasına bağlı değildir.
 
+### Demo personaları
+
+Karar motorunun aynı fotoğrafla farklı sonuçlar vermesini gösterebilmek için yedi
+persona var ([`contracts/decision-rules.json`](contracts/decision-rules.json) →
+`personas`). Arayüzdeki seçiciden değiştirilir; seçim oturumla taşınır.
+
+| Persona | Gelir | Nefes payı | Ne gösterir |
+|---|---|---|---|
+| Dar Bütçe (Öğrenci) | 28.000 | 3.500 | Orta ölçekli alışverişte dürüst ret |
+| Emekli | 21.000 | 6.000 | Sabit gelir, borç yok, temkinli limit |
+| Yeni Mezun | 32.000 | 9.000 | Bütçe rahat ama limit küçük — kısıt limit tarafında |
+| Orta Gelir *(varsayılan)* | 65.000 | 20.500 | Limit merdiveninin her basamağı |
+| Borç Yükü Yüksek | 60.000 | 13.000 | Kısıt DTI eşiği; geliri iyi ama borcu çok |
+| Serbest Çalışan | 75.000 | 24.000 | Düzensiz gelir, gelire göre temkinli limit |
+| Yüksek Gelir | 180.000 | 75.000 | Çoğu alışveriş doğrudan hazır limitten |
+
+> Gerçek üründe profil çekirdek bankacılıktan gelir ve kullanıcı **seçmez**;
+> persona seçici yalnızca demo içindir ve sunumda bu ayrım söylenmelidir.
+
+**Ret gerekçesi hangi kuralın bağladığını söyler.** Üç eşik de "bütçe yetmiyor"
+sonucunu verir ama kullanıcının yapabileceği şey farklıdır: taksit tek başına
+gelirin %30'unu aşıyorsa sorun tutarın büyüklüğüdür, mevcut borçla toplanınca
+%50'yi aşıyorsa sorun borç yüküdür. Karar motoru ikisini ayırt edip öyle yazar
+(bkz. `_binding_reason`).
+
 ### Karar motoru
 
 Alabilirlik kural tabanlı ve açıklanabilirdir — kara kutu skor yok, üç eşik var

@@ -279,11 +279,3 @@ def get_price_range(
         basis=PriceBasis.CATEGORY,
     )
 
-
-def midpoint(price: PriceRange, condition: str = "used") -> float | None:
-    """Kredi simülasyonuna varsayılan araç fiyatı olarak verilecek orta değer."""
-    if condition == "new" and price.newMin is not None and price.newMax is not None:
-        return round((price.newMin + price.newMax) / 2, 2)
-    if price.usedMin is not None and price.usedMax is not None:
-        return round((price.usedMin + price.usedMax) / 2, 2)
-    return None

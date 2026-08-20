@@ -1,5 +1,5 @@
 {
-  "$comment": "Karar motorunun ve kredi simülasyonunun TEK kaynağı. Backend (app/config.py, app/services/user_profile.py) ve frontend demo motoru (frontend/src/api/demoEngine.ts) bu dosyayı okur — eşikler iki yerde ayrı ayrı yazılıp sessizce birbirinden ayrılmasın. Backend'de her değer ortam değişkeniyle ezilebilir (bkz. backend/.env.example).",
+  "$comment": "Karar motorunun, kredi simülasyonunun ve demo personalarının TEK kaynağı. Backend (app/config.py, app/services/user_profile.py) ve frontend demo motoru (frontend/src/api/demoEngine.ts) bu dosyayı okur — eşikler ve profiller iki yerde ayrı ayrı yazılıp sessizce birbirinden ayrılmasın. Backend'de kredi/eşik değerleri ortam değişkeniyle ezilebilir (bkz. backend/.env.example).",
   "loan": {
     "monthlyRate": 0.0249,
     "termOptions": [
@@ -27,14 +27,85 @@
     "installmentToIncomeLimit": 0.3,
     "savingsRate": 0.3
   },
-  "demoProfile": {
-    "profileId": "orta",
-    "displayName": "Orta Gelir",
-    "monthlyIncome": 65000,
-    "monthlyExpenses": 38000,
-    "existingMonthlyDebt": 6500,
-    "totalLimit": 50000,
-    "availableLimit": 32000,
-    "maxLimitIncrease": 25000
-  }
+  "defaultPersonaId": "orta",
+  "personasNote": "Gerçek üründe profil çekirdek bankacılıktan gelir ve kullanıcı SEÇMEZ. Personalar karar motorunun farklı sonuçlarını tek demoda gösterebilmek için var; sunumda bu ayrım açıkça söylenmeli. Sıra dar bütçeden geniş bütçeye doğrudur.",
+  "personas": [
+    {
+      "profileId": "dar",
+      "displayName": "Dar Bütçe (Öğrenci)",
+      "monthlyIncome": 28000,
+      "monthlyExpenses": 22000,
+      "existingMonthlyDebt": 2500,
+      "totalLimit": 15000,
+      "availableLimit": 8000,
+      "maxLimitIncrease": 5000,
+      "note": "Nefes payı dar; orta ölçekli alışverişte dürüst ret çıkar."
+    },
+    {
+      "profileId": "emekli",
+      "displayName": "Emekli",
+      "monthlyIncome": 21000,
+      "monthlyExpenses": 15000,
+      "existingMonthlyDebt": 0,
+      "totalLimit": 25000,
+      "availableLimit": 18000,
+      "maxLimitIncrease": 3000,
+      "note": "Sabit gelir, borç yok. Limit temkinli: artırım kapasitesi küçük."
+    },
+    {
+      "profileId": "yeni_mezun",
+      "displayName": "Yeni Mezun",
+      "monthlyIncome": 32000,
+      "monthlyExpenses": 23000,
+      "existingMonthlyDebt": 0,
+      "totalLimit": 12000,
+      "availableLimit": 10000,
+      "maxLimitIncrease": 8000,
+      "note": "Bütçe rahat ama limit yeni ve küçük — kısıt gelir değil, limit."
+    },
+    {
+      "profileId": "orta",
+      "displayName": "Orta Gelir",
+      "monthlyIncome": 65000,
+      "monthlyExpenses": 38000,
+      "existingMonthlyDebt": 6500,
+      "totalLimit": 50000,
+      "availableLimit": 32000,
+      "maxLimitIncrease": 25000,
+      "note": "Varsayılan demo profili; limit merdiveninin her basamağını gösterir."
+    },
+    {
+      "profileId": "borclu",
+      "displayName": "Borç Yükü Yüksek",
+      "monthlyIncome": 60000,
+      "monthlyExpenses": 25000,
+      "existingMonthlyDebt": 22000,
+      "totalLimit": 90000,
+      "availableLimit": 15000,
+      "maxLimitIncrease": 10000,
+      "note": "Geliri iyi ama mevcut borcu çok: kısıt DTI eşiği, nefes payı değil."
+    },
+    {
+      "profileId": "serbest",
+      "displayName": "Serbest Çalışan",
+      "monthlyIncome": 75000,
+      "monthlyExpenses": 40000,
+      "existingMonthlyDebt": 11000,
+      "totalLimit": 60000,
+      "availableLimit": 35000,
+      "maxLimitIncrease": 20000,
+      "note": "Geliri düzensiz olduğu için limit gelire göre temkinli kalır."
+    },
+    {
+      "profileId": "genis",
+      "displayName": "Yüksek Gelir",
+      "monthlyIncome": 180000,
+      "monthlyExpenses": 90000,
+      "existingMonthlyDebt": 15000,
+      "totalLimit": 300000,
+      "availableLimit": 250000,
+      "maxLimitIncrease": 150000,
+      "note": "Çoğu alışveriş doğrudan hazır limitten karşılanır."
+    }
+  ]
 }

@@ -123,15 +123,7 @@ def parse_product_output(raw: str) -> ProductAnalysis:
         return FALLBACK_PRODUCT_ANALYSIS
 
 
-SCENE_VALUES = ("product", "vehicle", "restaurant", "unknown")
-"""Geriye dönük: sahne değerleri artık models/scene.py'deki Scene enum'ında."""
 
-#: Sahne sınıflandırması için sadeleştirilmiş şema (guided_json / responseSchema).
-SCENE_SCHEMA: dict = {
-    "type": "object",
-    "properties": {"scene": {"type": "string", "enum": list(SCENE_VALUES)}},
-    "required": ["scene"],
-}
 
 
 def parse_restaurant_output(raw: str) -> RestaurantAnalysis:

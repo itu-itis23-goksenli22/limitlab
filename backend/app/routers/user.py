@@ -24,6 +24,7 @@ def _to_response(p: UserProfile) -> UserProfileResponse:
         availableLimit=p.available_limit,
         maxLimitIncrease=p.max_limit_increase,
         disposableIncome=p.disposable_income,
+        note=p.note,
     )
 
 
