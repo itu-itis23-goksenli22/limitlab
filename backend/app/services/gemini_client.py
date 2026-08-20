@@ -21,23 +21,24 @@ import httpx
 from app.config import Settings
 from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
+from app.models.scene import SceneTriage
 from app.models.vehicle import VehicleAnalysis
 from app.services.image import prepare_image
 from app.services.vlm_client import (
     PRODUCT_PROMPT_PATH,
-    SCENE_PROMPT_PATH,
-    SCENE_SCHEMA,
-    parse_scene_output,
     PRODUCT_SCHEMA_PATH,
     PROMPT_PATH,
     RESTAURANT_PROMPT_PATH,
     RESTAURANT_SCHEMA_PATH,
+    SCENE_PROMPT_PATH,
+    SCENE_SCHEMA_PATH,
     SCHEMA_PATH,
     VLMError,
     _load_system_prompt,
     _guided_schema,
     parse_product_output,
     parse_restaurant_output,
+    parse_scene_output,
     parse_vlm_output,
 )
 
@@ -113,7 +114,7 @@ class GeminiVLMClient:
         self.restaurant_prompt = _load_system_prompt(RESTAURANT_PROMPT_PATH)
         self.restaurant_schema = to_gemini_schema(_guided_schema(RESTAURANT_SCHEMA_PATH))
         self.scene_prompt = _load_system_prompt(SCENE_PROMPT_PATH)
-        self.scene_schema = to_gemini_schema(SCENE_SCHEMA)
+        self.scene_schema = to_gemini_schema(_guided_schema(SCENE_SCHEMA_PATH))
 
         self._client = client or httpx.Client(
             base_url=settings.gemini_base_url.rstrip("/"),
@@ -148,6 +149,9 @@ class GeminiVLMClient:
                 "maxOutputTokens": self._settings.vlm_max_tokens,
                 "responseMimeType": "application/json",
                 "responseSchema": schema,
+                # Düşünme token'ları maxOutputTokens'tan düşüyor; şema zaten çıktıyı
+                # bağladığı için muhakemeye gerek yok ve bütçeyi yemesin.
+                "thinkingConfig": {"thinkingBudget": self._settings.gemini_thinking_budget},
             },
         }
 
@@ -176,22 +180,30 @@ class GeminiVLMClient:
             sebep = (body.get("promptFeedback") or {}).get("blockReason", "bilinmiyor")
             raise VLMError(f"Model yanıt üretmedi (sebep: {sebep}).")
 
-        bitis = adaylar[0].get("finishReason")
+        aday = adaylar[0]
+        bitis = aday.get("finishReason", "bilinmiyor")
+        parcalar = (aday.get("content") or {}).get("parts") or []
+        metin = "".join(p.get("text", "") for p in parcalar).strip()
+
+        dusunme = body.get("usageMetadata", {}).get("thoughtsTokenCount")
 
         # Kesilmiş yanıt geçersiz JSON üretir ve fallback'e düşerdi; bu da
-        # yapılandırma hatasını "model anlamadı" gibi gösterirdi. Ayrı ele alınır.
+        # yapılandırma hatasını "model anlamadı" gibi gösterirdi. Önce bu bakılır:
+        # "boş yanıt"tan daha spesifik ve eyleme dönük bir teşhis.
         if bitis == "MAX_TOKENS":
+            ek = f" Düşünmeye {dusunme} token gitti." if dusunme else ""
             raise VLMError(
-                "Model yanıtı token sınırına takıldı; VLM_MAX_TOKENS değerini artırın "
-                f"(şu an {self._settings.vlm_max_tokens})."
+                "Görsel analiz yanıtı token sınırına takıldı. VLM_MAX_TOKENS'ı artırın "
+                f"(şu an {self._settings.vlm_max_tokens}) ya da GEMINI_THINKING_BUDGET=0 "
+                f"yapın — düşünme token'ları da bu bütçeden düşüyor.{ek}"
             )
 
-        try:
-            return adaylar[0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError, TypeError) as exc:
+        if not metin:
+            ek = f", düşünmeye {dusunme} token gitti" if dusunme else ""
             raise VLMError(
-                f"Görsel analiz servisi beklenmedik bir yanıt döndürdü (finishReason: {bitis})."
-            ) from exc
+                f"Görsel analiz servisi boş yanıt döndürdü (finishReason: {bitis}{ek})."
+            )
+        return metin
 
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:
         return parse_vlm_output(
@@ -208,7 +220,7 @@ class GeminiVLMClient:
             self._generate(self.restaurant_prompt, image_bytes, self.restaurant_schema)
         )
 
-    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
+    def triage(self, image_bytes: bytes, filename: str) -> SceneTriage:
         return parse_scene_output(
             self._generate(self.scene_prompt, image_bytes, self.scene_schema)
         )

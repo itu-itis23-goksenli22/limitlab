@@ -6,13 +6,23 @@
  * MockVLMClient'ı ile aynı davranış.
  */
 
+import sceneCases from "@contracts/test-cases/scene_cases.json";
 import type {
   ChatResponse,
   ProductAnalysis,
+  QuickReply,
   RestaurantAnalysis,
   VehicleAnalysis,
 } from "../types/contract";
-import { detectIntent, evaluateAffordability, normalize, range, tl } from "./demoEngine";
+import {
+  DEMO_PROFILE,
+  DISENGAGING,
+  detectIntent,
+  evaluateAffordability,
+  normalize,
+  range,
+  tl,
+} from "./demoEngine";
 
 type Scenario = "product" | "vehicle" | "restaurant";
 
@@ -64,7 +74,10 @@ const VEHICLES: Record<string, { analysis: VehicleAnalysis; price: ChatResponse[
       brand: "BMW", model: "3 Series", vehicleCategory: "sedan", confidence: "high",
       needsClarification: false, clarificationField: null, clarificationQuestion: null,
     },
-    price: { newMin: 3450000, newMax: 4250000, usedMin: 1600000, usedMax: 3200000, currency: "TRY", source: "mock" },
+    price: {
+      newMin: 3450000, newMax: 4250000, usedMin: 1600000, usedMax: 3200000,
+      currency: "TRY", source: "mock", basis: "model", productionEndedYear: null,
+    },
   },
   blurry: {
     analysis: {
@@ -107,6 +120,35 @@ function pick<T>(table: Record<string, T>, filename: string, fallback: string): 
   return structuredClone(table[key ?? fallback]);
 }
 
+// --- Sahne ön elemesi ---------------------------------------------------
+//
+// Backend'le aynı tabloyu okur (contracts/test-cases/scene_cases.json), böylece
+// demo ve gerçek orchestrator aynı fotoğrafta aynı kararı verir. Amaç: apaçık bir
+// araba fotoğrafına "bu bir ürün mü, araç mı?" diye sormamak.
+
+interface SceneTriage {
+  scene: Scenario | "unknown";
+  summary: string | null;
+  candidates: { scene: Scenario; label: string }[];
+  needsClarification: boolean;
+  clarificationQuestion: string | null;
+}
+
+const SCENE_WORD: Record<Scenario, string> = {
+  product: "ürün",
+  vehicle: "araç",
+  restaurant: "restoran",
+};
+
+function triage(filename: string): SceneTriage {
+  const n = normalize(filename);
+  const bulunan =
+    sceneCases.cases.find((c) => c.match.some((token) => n.includes(normalize(token)))) ??
+    sceneCases.cases.find((c) => c.id === sceneCases.defaultCase) ??
+    sceneCases.cases[0];
+  return structuredClone(bulunan.expected) as SceneTriage;
+}
+
 // --- Yanıt kurucular ----------------------------------------------------
 
 const base = (message: string): ChatResponse => ({
@@ -117,6 +159,8 @@ const base = (message: string): ChatResponse => ({
   vehicleAnalysis: null,
   restaurantAnalysis: null,
   price: null,
+  confirmedPrice: null,
+  condition: null,
   estimatedTotal: null,
   decision: null,
   needsClarification: false,
@@ -261,29 +305,41 @@ export async function demoChat(input: {
 
   // Fotoğraf geldi
   if (input.image) {
-    let scenario = asScenario(intent);
-    // Metinden niyet çıkmadıysa "sahne sınıflandırması" — demoda dosya adından.
-    if (!scenario) {
-      const n = normalize(input.image.name);
-      if (/bmw|toyota|araba|arac|car|oto/.test(n)) scenario = "vehicle";
-      else if (/restoran|kadikoy|huqqa|kahvalti|cafe|fine|sokak/.test(n)) scenario = "restaurant";
-      else if (/nike|adidas|shoe|sneaker|ayakkabi|bag|canta|watch|saat|laptop/.test(n)) scenario = "product";
+    // Kullanıcı ne olduğunu yazdıysa doğrudan git — ön elemeye gerek yok.
+    const scenario = asScenario(intent);
+    if (scenario) return analyze(scenario, input.image.name);
+
+    // Yazmadıysa sormadan önce fotoğrafa bak.
+    const sahne = triage(input.image.name);
+    if (!sahne.needsClarification && sahne.scene !== "unknown") {
+      return analyze(sahne.scene, input.image.name);
     }
-    if (!scenario) {
-      session.pendingPhoto = input.image.name;
-      return {
-        ...base("Fotoğrafı aldım."),
-        needsClarification: true,
-        clarificationField: "scenario",
-        clarificationQuestion: "Fotoğrafta ne var — bir ürün mü, araç mı, yoksa bir mekân mı?",
-        quickReplies: [
-          { label: "Ürün", value: "ürün" },
-          { label: "Araç", value: "araç" },
-          { label: "Mekân", value: "restoran" },
-        ],
-      };
-    }
-    return analyze(scenario, input.image.name);
+
+    // Gerçekten belirsiz: kadrajda birden fazla konu var ya da hiçbiri seçilemedi.
+    session.pendingPhoto = input.image.name;
+    const replies: QuickReply[] = sahne.candidates.map((c) => ({
+      label: c.label,
+      value: SCENE_WORD[c.scene],
+    }));
+    return {
+      ...base(
+        sahne.summary
+          ? `Fotoğrafta ${sahne.summary} görüyorum.`
+          : "Fotoğrafı aldım ama içindekini net seçemedim.",
+      ),
+      needsClarification: true,
+      clarificationField: "scenario",
+      clarificationQuestion:
+        sahne.clarificationQuestion ??
+        "Fotoğrafta ne var — bir ürün mü, araç mı, yoksa bir mekân mı?",
+      quickReplies: replies.length
+        ? replies
+        : [
+            { label: "Ürün", value: "ürün" },
+            { label: "Araç", value: "araç" },
+            { label: "Mekân", value: "restoran" },
+          ],
+    };
   }
 
   // Bekleyen fotoğrafın senaryosu soruldu
@@ -292,6 +348,36 @@ export async function demoChat(input: {
     const filename = session.pendingPhoto;
     session.pendingPhoto = null;
     return analyze(scenario, filename);
+  }
+
+  // Alışverişten uzaklaşan mesajlar bekleyen soruyu da geçer: "borçlarıma zor
+  // yetişiyorum" diyen kullanıcıya "tutarı sayı olarak yaz" denmemeli.
+  if (intent && DISENGAGING.includes(intent)) {
+    if (intent === "financial_stress") {
+      return base(
+        "Öyle hissettirdiysem kusura bakma — sana bir şey satmaya çalışmıyorum. " +
+          "İşim tam tersi: bütçeni zorlayacak bir adımı sana önermemek.\n" +
+          `Şu an aylık ${tl(DEMO_PROFILE.monthlyIncome)} gelirine karşılık ` +
+          `${tl(DEMO_PROFILE.monthlyExpenses)} gider ve ` +
+          `${tl(DEMO_PROFILE.existingMonthlyDebt)} taksit görünüyor; ` +
+          `ay sonunda ${tl(DEMO_PROFILE.disposableIncome)} kalıyor.\n` +
+          "İstersen mevcut taksitlerine birlikte bakalım ya da hiçbir şey almadan " +
+          "sadece harcama alışkanlıklarını gözden geçirelim. Alışveriş konuşmak " +
+          "zorunda değiliz.",
+      );
+    }
+    if (intent === "pushback") {
+      return base(
+        "Haklısın, öyle görünmüş olabilir — amacım bir şey aldırmak değil. " +
+          "Bir şey almak zorunda değilsin; istersen sadece bütçene bakarız, " +
+          "istersen burada bırakırız.",
+      );
+    }
+    session.pendingPhoto = null;
+    return base(
+      "Tamam, ısrar etmiyorum. İstersen limitine ya da bütçene bakabiliriz; " +
+        "istemezsen de sorun değil, buradayım.",
+    );
   }
 
   // Bekleyen soruya yanıt
@@ -349,11 +435,13 @@ export async function demoChat(input: {
       a.clarificationQuestion = null;
       return { ...vehicleStep(), message: `Teşekkürler — ${text} olarak güncelledim.` };
     }
-    if (["new", "used", "sıfır", "sifir", "2. el", "ikinci el"].includes(normalize(text))) {
+    const secim = normalize(text);
+    if (["new", "used", "sıfır", "sifir", "2. el", "ikinci el"].includes(secim)) {
       return {
         ...base("Peşinat ve vadeyi seçersen taksitini hesaplayabilirim."),
         scenario: "vehicle",
         price: VEHICLES.bmw.price,
+        condition: ["new", "sifir", "sıfır"].includes(secim) ? "new" : "used",
       };
     }
   }
@@ -387,7 +475,7 @@ export async function demoChat(input: {
   }
 
   return base(
-    "Tam anlayamadım. Bir ürünün, aracın ya da mekânın fotoğrafını yükleyebilir " +
-    "ya da ne almak istediğini yazabilirsin.",
+    "Tam anlayamadım. İstersen bütçene ve limitine bakalım, istersen bir ürün, " +
+      "araç ya da mekân fotoğrafı üzerinden hesap yapalım — hangisi işine yarıyorsa.",
   );
 }

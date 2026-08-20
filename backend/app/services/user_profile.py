@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.config import DEMO_PROFILE_RULES
+
 
 @dataclass(frozen=True)
 class UserProfile:
@@ -44,6 +46,9 @@ class UserProfile:
 
 DEFAULT_PROFILE_ID = "orta"
 
+#: Varsayılan persona contracts/decision-rules.json'dan gelir — frontend demo
+#: motoru da aynı rakamları oradan okuyor, iki taraf sessizce ayrılmasın.
+#: Diğer personalar yalnızca demo içindir ve kodda durur.
 PROFILES: dict[str, UserProfile] = {
     "dar": UserProfile(
         profile_id="dar",
@@ -56,14 +61,14 @@ PROFILES: dict[str, UserProfile] = {
         max_limit_increase=5_000,
     ),
     "orta": UserProfile(
-        profile_id="orta",
-        display_name="Orta Gelir",
-        monthly_income=65_000,
-        monthly_expenses=38_000,
-        existing_monthly_debt=6_500,
-        total_limit=50_000,
-        available_limit=32_000,
-        max_limit_increase=25_000,
+        profile_id=DEFAULT_PROFILE_ID,
+        display_name=DEMO_PROFILE_RULES["displayName"],
+        monthly_income=DEMO_PROFILE_RULES["monthlyIncome"],
+        monthly_expenses=DEMO_PROFILE_RULES["monthlyExpenses"],
+        existing_monthly_debt=DEMO_PROFILE_RULES["existingMonthlyDebt"],
+        total_limit=DEMO_PROFILE_RULES["totalLimit"],
+        available_limit=DEMO_PROFILE_RULES["availableLimit"],
+        max_limit_increase=DEMO_PROFILE_RULES["maxLimitIncrease"],
     ),
     "genis": UserProfile(
         profile_id="genis",

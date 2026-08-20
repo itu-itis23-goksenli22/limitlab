@@ -43,13 +43,38 @@ def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) 
     if price is None:
         return baslik
 
-    satirlar = [
-        baslik,
-        f"Sıfır fiyat aralığı: {format_range(price.newMin, price.newMax)}",
-        f"2. el fiyat aralığı: {format_range(price.usedMin, price.usedMax)}",
-        "Bunlar tahmini aralıklardır.",
-    ]
+    # Elimizde bu modelin fiyatı yoksa gövde tipi tahminini "bu aracın fiyatı"
+    # diye sunmuyoruz — sıradaki adım zaten kullanıcıya sormak.
+    if not price.is_trustworthy:
+        return baslik + "\nBu model için elimde fiyat verisi yok; tahmin uydurmak istemiyorum."
+
+    satirlar = [baslik]
+    if price.has_new:
+        satirlar.append(f"Sıfır fiyat aralığı: {format_range(price.newMin, price.newMax)}")
+    elif price.productionEndedYear:
+        satirlar.append(
+            f"Bu model {price.productionEndedYear} yılında üretimden kalkmış, "
+            "sıfırı bulunmuyor."
+        )
+    if price.has_used:
+        satirlar.append(f"2. el fiyat aralığı: {format_range(price.usedMin, price.usedMax)}")
+    satirlar.append("Bunlar tahmini aralıklardır.")
     return "\n".join(satirlar)
+
+
+def build_vehicle_price_question(analysis: VehicleAnalysis, price: PriceRange | None) -> str:
+    """Bu model için verimiz yoksa fiyatı uydurmak yerine kullanıcıya sorarız.
+
+    Ürün akışındaki kuralın aynısı: alabilirlik hesabı doğrulanmış fiyat üzerinden.
+    """
+    arac = " ".join(filter(None, [analysis.brand, analysis.model])) or "Bu araç"
+    if price is not None and price.has_used:
+        ipucu = format_range(price.usedMin, price.usedMax)
+        return (
+            f"{arac} için elimde fiyat verisi yok. Benzer gövde tipindeki araçlar "
+            f"kabaca {ipucu} bandında — sen ne kadara bakıyorsun?"
+        )
+    return f"{arac} için elimde fiyat verisi yok. Ne kadara bakıyorsun?"
 
 
 def build_condition_message(
@@ -198,3 +223,56 @@ def build_bill_question(analysis, total: float | None) -> str:
     if total is None:
         return "Hesap yaklaşık ne kadar tuttu? Rakamı yazabilirsin."
     return f"Toplam yaklaşık {format_try(total)}, doğru mu?"
+
+
+# --- Alışverişten uzaklaşan mesajlar -----------------------------------
+#
+# Brief'in sorumlu bankacılık kuralı yalnızca "olumsuz kararı dürüstçe söyle"
+# değil; asistanın kullanıcıyı harcamaya İTMEMESİ de gerekiyor. Eskiden
+# eşleşmeyen her mesaj "ne almak istediğini yazabilirsin"e düşüyordu, yani
+# almak istemediğini söyleyen kullanıcı bile alışverişe davet ediliyordu.
+
+
+def build_financial_stress_message(profile) -> str:
+    """Kullanıcı parasal zorluk anlattığında verilecek yanıt.
+
+    Kural: bu mesaja ürün/araç/mekân önerisiyle karşılık verilmez. Fotoğraf
+    istenmez. Bunun yerine mevcut tablo gösterilir ve borç büyütmeyen seçenekler
+    sunulur.
+    """
+    return (
+        "Öyle hissettirdiysem kusura bakma — sana bir şey satmaya çalışmıyorum. "
+        "İşim tam tersi: bütçeni zorlayacak bir adımı sana önermemek.\n"
+        f"Şu an aylık {format_try(profile.monthly_income)} gelirine karşılık "
+        f"{format_try(profile.monthly_expenses)} gider ve "
+        f"{format_try(profile.existing_monthly_debt)} taksit görünüyor; "
+        f"ay sonunda {format_try(profile.disposable_income)} kalıyor.\n"
+        "İstersen mevcut taksitlerine birlikte bakalım ya da hiçbir şey almadan "
+        "sadece harcama alışkanlıklarını gözden geçirelim. Alışveriş konuşmak "
+        "zorunda değiliz."
+    )
+
+
+def build_pushback_message() -> str:
+    """Kullanıcı asistanın kendisinden şikâyetçiyse: savunma değil, geri çekilme."""
+    return (
+        "Haklısın, öyle görünmüş olabilir — amacım bir şey aldırmak değil. "
+        "Bir şey almak zorunda değilsin; istersen sadece bütçene bakarız, "
+        "istersen burada bırakırız."
+    )
+
+
+def build_decline_message() -> str:
+    """Kullanıcı almak istemediğini söyledi: ısrar yok."""
+    return (
+        "Tamam, ısrar etmiyorum. İstersen limitine ya da bütçene bakabiliriz; "
+        "istemezsen de sorun değil, buradayım."
+    )
+
+
+def build_fallback_message() -> str:
+    """Niyet çıkarılamadığında. Alışverişe davet etmeden iki yönü de açık bırakır."""
+    return (
+        "Tam anlayamadım. İstersen bütçene ve limitine bakalım, istersen bir ürün, "
+        "araç ya da mekân fotoğrafı üzerinden hesap yapalım — hangisi işine yarıyorsa."
+    )

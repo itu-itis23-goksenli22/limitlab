@@ -104,3 +104,57 @@ def test_negative_rate_is_rejected():
 def test_simulate_all_terms_returns_one_result_per_option():
     sims = simulate_all_terms(1_800_000, 500_000, monthly_rate=RATE)
     assert [s.term_months for s in sims] == [12, 24, 36, 48]
+
+
+# --- Fiyat servisi: aralığın dayanağı ----------------------------------
+
+
+def test_known_model_is_marked_as_model_basis():
+    from app.models.vehicle import PriceBasis, VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("BMW", "3 Series", VehicleCategory.SEDAN)
+
+    assert fiyat.basis is PriceBasis.MODEL
+    assert fiyat.is_trustworthy
+    assert fiyat.offers_both_conditions
+
+
+def test_unknown_model_is_marked_as_category_guess():
+    """Gövde tipi tahmini "bu aracın fiyatı" olarak sunulamaz."""
+    from app.models.vehicle import PriceBasis, VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("Chery", "Tiggo 8", VehicleCategory.SEDAN)
+
+    assert fiyat.basis is PriceBasis.CATEGORY
+    assert not fiyat.is_trustworthy
+
+
+def test_discontinued_model_has_no_new_range():
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("Tofaş", "Murat 131", VehicleCategory.SEDAN)
+
+    assert fiyat.has_used
+    assert not fiyat.has_new
+    assert not fiyat.offers_both_conditions
+    assert fiyat.productionEndedYear == 2002
+
+
+def test_turkish_spelling_variants_hit_the_same_row():
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    a = get_price_range("Tofaş", "Murat 131", VehicleCategory.SEDAN)
+    b = get_price_range("TOFAS", "murat  131", VehicleCategory.SEDAN)
+
+    assert a.model_dump() == b.model_dump()
+
+
+def test_unknown_category_and_model_returns_nothing():
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    assert get_price_range(None, None, VehicleCategory.UNKNOWN) is None

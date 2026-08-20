@@ -116,15 +116,3 @@ class OfferDecisionResponse(BaseModel):
     sessionId: str
     message: str
     action: OfferAction
-
-
-class UserProfileResponse(BaseModel):
-    profileId: str
-    displayName: str
-    monthlyIncome: float
-    monthlyExpenses: float
-    existingMonthlyDebt: float
-    totalLimit: float
-    availableLimit: float
-    maxLimitIncrease: float
-    disposableIncome: float

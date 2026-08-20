@@ -15,7 +15,15 @@ export type VehicleCategory =
   | "van"
   | "unknown";
 
-export type ClarificationField = "brand" | "model" | "condition";
+export type ClarificationField = "brand" | "model" | "condition" | "price";
+
+/**
+ * Fiyat aralığının dayanağı.
+ * - "model"    : bu marka+model için gerçek veri var, gösterilebilir.
+ * - "category" : yalnızca gövde tipinden kaba tahmin. Bu ARACIN fiyatı değildir;
+ *                kullanıcıya "bu aracın fiyatı" diye gösterilmez.
+ */
+export type PriceBasis = "model" | "category";
 
 export type VehicleCondition = "new" | "used";
 
@@ -36,12 +44,19 @@ export interface PriceRange {
   usedMax: number | null;
   currency: string;
   source: string;
+  basis: PriceBasis;
+  /** Üretimin bittiği yıl. Doluysa sıfır fiyatı yoktur. */
+  productionEndedYear: number | null;
 }
 
 export interface VehicleAnalyzeResponse {
   sessionId: string;
   analysis: VehicleAnalysis;
   price: PriceRange | null;
+  /** Kullanıcının doğruladığı araç fiyatı; elimizde veri olmadığında kredi bunun üzerinden. */
+  confirmedPrice: number | null;
+  /** Kullanıcının seçtiği sıfır/2. el tercihi — kredi simülasyonu buna göre fiyatlar. */
+  condition: VehicleCondition | null;
   message: string;
   needsClarification: boolean;
   clarificationField: ClarificationField | null;
@@ -121,6 +136,9 @@ export interface AffordabilityMetrics {
   monthlyPayment: number | null;
   installmentToIncome: number | null;
   debtToIncome: number | null;
+  /** Kararda kullanılan eşikler — arayüz bunları yazar, sabit metin tutmaz. */
+  dtiLimit: number;
+  installmentToIncomeLimit: number;
 }
 
 export interface Decision {
@@ -202,6 +220,8 @@ export interface ChatResponse {
   vehicleAnalysis: VehicleAnalysis | null;
   restaurantAnalysis: RestaurantAnalysis | null;
   price: PriceRange | null;
+  confirmedPrice: number | null;
+  condition: VehicleCondition | null;
   estimatedTotal: number | null;
   decision: Decision | null;
   needsClarification: boolean;

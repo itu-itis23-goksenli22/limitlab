@@ -1,0 +1,193 @@
+{
+  "version": "1.0",
+  "schema": "../scene-triage.schema.json",
+  "description": "Sahne ön eleme senaryoları. Mock istemciler dosya adını 'match' listeleriyle sırayla karşılaştırır ve ilk eşleşen senaryoyu döner; hiçbiri tutmazsa 'defaultCase' kullanılır — tanınmayan dosya adı için 'seçemedim', çünkü sessizce bir senaryo seçmek kullanıcıyı yanlış akışa sokar. Bu tablo hem backend (MockVLMClient) hem frontend demo motoru (demoChat.ts) tarafından okunur — iki tarafta ayrı liste tutulmasın.",
+  "cases": [
+    {
+      "id": "multiple_subjects",
+      "title": "Kadrajda iki farklı konu — asıl soru sorulacak durum",
+      "input": {
+        "imageHint": "ayakkabi_araba_karisik.jpg",
+        "description": "Arabanın kaputunda duran spor ayakkabı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "summary": "bir arabanın kaputunda duran spor ayakkabı",
+        "candidates": [
+          {
+            "scene": "vehicle",
+            "label": "araba"
+          },
+          {
+            "scene": "product",
+            "label": "spor ayakkabı"
+          }
+        ],
+        "confidence": "medium",
+        "needsClarification": true,
+        "clarificationQuestion": "Fotoğrafta hem bir araba hem de bir spor ayakkabı görüyorum — hangisini konuşalım?"
+      },
+      "match": [
+        "karisik",
+        "karışık",
+        "mixed",
+        "both",
+        "ikisi"
+      ]
+    },
+    {
+      "id": "unclear_scene",
+      "title": "Hiçbir senaryoya girmiyor",
+      "input": {
+        "imageHint": "manzara.jpg",
+        "description": "Deniz manzarası, konu yok"
+      },
+      "expected": {
+        "scene": "unknown",
+        "summary": "açık havada çekilmiş bir manzara",
+        "candidates": [],
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationQuestion": "Fotoğrafta konuşabileceğim bir ürün, araç ya da mekân seçemedim — ne almak istiyorsun?"
+      },
+      "match": [
+        "manzara",
+        "landscape",
+        "notproduct",
+        "notvenue",
+        "belge"
+      ]
+    },
+    {
+      "id": "clear_restaurant",
+      "title": "Net mekân — soru sorulmamalı",
+      "input": {
+        "imageHint": "kadikoy_restoran.png",
+        "description": "Masada tabaklar, arkada tabela"
+      },
+      "expected": {
+        "scene": "restaurant",
+        "summary": "tabakların dizildiği bir restoran masası",
+        "candidates": [
+          {
+            "scene": "restaurant",
+            "label": "restoran masası"
+          }
+        ],
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationQuestion": null
+      },
+      "match": [
+        "restoran",
+        "restaurant",
+        "kadikoy",
+        "kadıköy",
+        "cafe",
+        "kafe",
+        "kahvalti",
+        "kahvaltı",
+        "masa",
+        "menu",
+        "menü"
+      ]
+    },
+    {
+      "id": "vehicle_low_confidence",
+      "title": "Bulanık ama yine de araç — senaryo sorusu yok, marka sorusu uzmanın işi",
+      "input": {
+        "imageHint": "blurry_car.png",
+        "description": "Bulanık, hareket hâlinde araç"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "summary": "bulanık çıkmış, hareket hâlinde bir araç",
+        "candidates": [
+          {
+            "scene": "vehicle",
+            "label": "araç"
+          }
+        ],
+        "confidence": "medium",
+        "needsClarification": false,
+        "clarificationQuestion": null
+      },
+      "match": [
+        "blurry",
+        "bulanik",
+        "bulanık"
+      ]
+    },
+    {
+      "id": "clear_vehicle",
+      "title": "Net araç — soru sorulmamalı",
+      "input": {
+        "imageHint": "bmw_3series.jpg",
+        "description": "Gündüz, önden çekilmiş sedan"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "summary": "önden çekilmiş, gün ışığında bir sedan",
+        "candidates": [
+          {
+            "scene": "vehicle",
+            "label": "sedan otomobil"
+          }
+        ],
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationQuestion": null
+      },
+      "match": [
+        "araba",
+        "arac",
+        "araç",
+        "car",
+        "bmw",
+        "toyota",
+        "corolla",
+        "mercedes",
+        "otopark",
+        "parking",
+        "vehicle"
+      ]
+    },
+    {
+      "id": "clear_product",
+      "title": "Net ürün — soru sorulmamalı",
+      "input": {
+        "imageHint": "nike_air_force.png",
+        "description": "Beyaz spor ayakkabı, düz zemin"
+      },
+      "expected": {
+        "scene": "product",
+        "summary": "düz bir zeminde duran beyaz spor ayakkabı",
+        "candidates": [
+          {
+            "scene": "product",
+            "label": "spor ayakkabı"
+          }
+        ],
+        "confidence": "high",
+        "needsClarification": false,
+        "clarificationQuestion": null
+      },
+      "match": [
+        "ayakkabi",
+        "ayakkabı",
+        "shoe",
+        "sneaker",
+        "nike",
+        "adidas",
+        "canta",
+        "çanta",
+        "bag",
+        "watch",
+        "saat",
+        "urun",
+        "ürün"
+      ]
+    }
+  ],
+  "defaultCase": "unclear_scene"
+}

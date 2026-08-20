@@ -1,11 +1,6 @@
 import type { PriceRange, VehicleAnalysis } from "../types/contract";
+import { ConfidenceChip } from "./ConfidenceChip";
 import { RangeBar } from "./RangeBar";
-
-const CONFIDENCE_LABEL: Record<string, string> = {
-  high: "Yüksek güven",
-  medium: "Orta güven",
-  low: "Düşük güven",
-};
 
 interface Props {
   analysis: VehicleAnalysis;
@@ -15,6 +10,11 @@ interface Props {
 /** Analiz sonucu kartı — İlk task hedefi: "BMW 3 Series olarak tahmin edildi". */
 export function VehicleResultCard({ analysis, price }: Props) {
   const arac = [analysis.brand, analysis.model].filter(Boolean).join(" ");
+  // Fiyat YALNIZCA bu model için gerçek verimiz varsa çizilir. basis="category"
+  // gövde tipinden kaba bir tahmindir; onu bu aracın fiyatı gibi göstermek
+  // Murat 131'e "sıfır 1.800.000 TL" dedirtiyordu. O durumda asistan zaten
+  // kullanıcıya fiyatı soruyor.
+  const guvenilir = price?.basis === "model";
 
   return (
     <div className="card">
@@ -22,21 +22,33 @@ export function VehicleResultCard({ analysis, price }: Props) {
         <span className="card__title">
           {arac ? `${arac} olarak tahmin edildi` : "Araç tanınamadı"}
         </span>
-        <span className={`badge badge--${analysis.confidence}`}>
-          {CONFIDENCE_LABEL[analysis.confidence]}
-        </span>
+        {/* Tanıma güveni fiyat hakkında bir şey söylemez; karar rozetinden
+            (.badge) kasıtlı olarak daha sessiz. */}
+        <ConfidenceChip level={analysis.confidence} />
       </div>
 
-      {price && price.newMin != null && price.newMax != null && (
+      {guvenilir && price.newMin != null && price.newMax != null && (
         <RangeBar label="Sıfır" min={price.newMin} max={price.newMax} />
       )}
-      {price && price.usedMin != null && price.usedMax != null && (
+      {guvenilir && price.newMin == null && price.productionEndedYear != null && (
+        <p className="card__note">
+          Bu model {price.productionEndedYear} yılında üretimden kalkmış, sıfırı bulunmuyor.
+        </p>
+      )}
+      {guvenilir && price.usedMin != null && price.usedMax != null && (
         <RangeBar label="2. el" min={price.usedMin} max={price.usedMax} />
       )}
 
-      {price && (
+      {guvenilir && (
         <p className="card__note">
           Fiyatlar tahmini aralıktır, kesin teklif değildir.
+          {price.source === "gercek_ilan" && " Aralık gerçek ilan verisinden türetildi."}
+        </p>
+      )}
+
+      {price?.basis === "category" && (
+        <p className="card__note">
+          Bu model için fiyat verim yok — tahmin uydurmak yerine sana soruyorum.
         </p>
       )}
     </div>

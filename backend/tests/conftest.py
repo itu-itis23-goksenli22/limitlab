@@ -1,30 +1,35 @@
 """Test ortamı.
 
-Testler geliştiricinin yerel `.env` dosyasından etkilenmemeli. Biri makinesinde
-`VLM_PROVIDER=gemini` bıraktıysa test paketi gerçek API'yi çağırmaya başlar:
-yavaşlar, para harcar ve ağ yokken kırmızıya döner. Ortam değişkeni `.env`
-dosyasından öncelikli olduğu için burada sabitliyoruz.
+Testler geliştiricinin yerel `.env` dosyasından **ve kod içindeki varsayılandan**
+etkilenmemeli. Biri `VLM_PROVIDER=gemini` ya da `TEXT_PROVIDER=gemini` bıraktıysa
+test paketi gerçek API'yi çağırmaya başlar: yavaşlar, para harcar ve ağ yokken
+kırmızıya döner. Ortam değişkeni hem `.env`den hem sınıf varsayılanından öncelikli
+olduğu için ikisini de burada sabitliyoruz.
 """
 
 import os
 
 os.environ["VLM_PROVIDER"] = "mock"
+os.environ["TEXT_PROVIDER"] = "template"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["VLM_BASE_URL"] = ""
 # Testler koddaki çekirdek tabloyla koşar; üretilmiş JSON sayıları değiştirebilir.
 os.environ["VEHICLE_PRICE_TABLE_PATH"] = ""
+os.environ["TEXT_BASE_URL"] = ""
 
 import pytest  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.services import vlm_client  # noqa: E402
+from app.services import composer, vlm_client  # noqa: E402
 
 get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)
 def _reset_vlm_client():
-    """İstemci tekil; testler arasında sızmasın."""
+    """İstemciler tekil; testler arasında sızmasın."""
     vlm_client.reset_vlm_client()
+    composer.reset_composer()
     yield
     vlm_client.reset_vlm_client()
+    composer.reset_composer()

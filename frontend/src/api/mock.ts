@@ -39,6 +39,8 @@ export async function mockAnalyze(file: File): Promise<VehicleAnalyzeResponse> {
           "Fotoğraf biraz bulanık çıkmış, aracın markasını yazar mısın?",
       },
       price: null,
+      confirmedPrice: null,
+      condition: null,
       message: "Fotoğraftaki aracı net olarak tanıyamadım. Bu tahminden emin değilim.",
       needsClarification: true,
       clarificationField: "brand",
@@ -65,7 +67,11 @@ export async function mockAnalyze(file: File): Promise<VehicleAnalyzeResponse> {
       usedMax: 3_200_000,
       currency: "TRY",
       source: "mock",
+      basis: "model",
+      productionEndedYear: null,
     },
+    confirmedPrice: null,
+    condition: null,
     message:
       "BMW 3 Series olarak tahmin edildi.\n" +
       "Sıfır fiyat aralığı: 3.450.000 TL – 4.250.000 TL\n" +
@@ -224,7 +230,9 @@ export async function mockConfirmPrice(price: number): Promise<ProductAnalyzeRes
         selectedTermMonths: term,
         monthlyPayment: monthly,
         installmentToIncome: monthly / MOCK_PROFILE.monthlyIncome,
-        debtToIncome:
+        dtiLimit: 0.5,
+      installmentToIncomeLimit: 0.3,
+      debtToIncome:
           (MOCK_PROFILE.existingMonthlyDebt + monthly) / MOCK_PROFILE.monthlyIncome,
       },
       offers: [
@@ -289,7 +297,9 @@ export async function mockEvaluateVehicle(
         selectedTermMonths: uygun ? 48 : null,
         monthlyPayment: uygun ? taksit : null,
         installmentToIncome: uygun ? taksit / MOCK_PROFILE.monthlyIncome : null,
-        debtToIncome: uygun
+        dtiLimit: 0.5,
+      installmentToIncomeLimit: 0.3,
+      debtToIncome: uygun
           ? (MOCK_PROFILE.existingMonthlyDebt + taksit) / MOCK_PROFILE.monthlyIncome
           : null,
       },

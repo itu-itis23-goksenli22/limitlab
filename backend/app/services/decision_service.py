@@ -69,6 +69,10 @@ class AffordabilityMetrics:
     monthly_payment: float | None
     installment_to_income: float | None
     debt_to_income: float | None
+    dti_limit: float
+    """Kararda kullanılan DTI eşiği — arayüz "eşik %50"yi buradan yazar,
+    sabit metinden değil."""
+    installment_to_income_limit: float
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,11 @@ def _fits(
     )
     installment = sim.monthly_payment
     income = profile.monthly_income
+
+    # Gerçek profil kaynağı bağlandığında gelir 0 gelebilir; bölme hatasıyla 500
+    # dönmek yerine "bu vade uymuyor" demek doğru davranış.
+    if income <= 0:
+        return None
 
     installment_ratio = installment / income
     dti = (profile.existing_monthly_debt + installment) / income
@@ -201,6 +210,8 @@ def evaluate_affordability(
         monthly_payment=best.monthly_payment if best else None,
         installment_to_income=best.installment_to_income if best else None,
         debt_to_income=best.debt_to_income if best else None,
+        dti_limit=dti_limit,
+        installment_to_income_limit=installment_to_income_limit,
     )
 
     # --- Bütçe uymuyor (limit yeterli ama taksit ağır): zorlamak yok ------
@@ -332,6 +343,8 @@ def _evaluate_personal_loan(
         monthly_payment=kredi_uygun[0].monthly_payment if kredi_uygun else None,
         installment_to_income=kredi_uygun[0].installment_to_income if kredi_uygun else None,
         debt_to_income=kredi_uygun[0].debt_to_income if kredi_uygun else None,
+        dti_limit=dti_limit,
+        installment_to_income_limit=installment_to_income_limit,
     )
 
     if not kredi_uygun:
@@ -428,6 +441,8 @@ def max_affordable_installment(
     installment_to_income_limit: float = DEFAULT_INSTALLMENT_TO_INCOME_LIMIT,
 ) -> float:
     """Üç eşiği birden sağlayan en yüksek aylık taksit."""
+    if profile.monthly_income <= 0:
+        return 0.0
     return max(
         0.0,
         min(
@@ -495,6 +510,8 @@ def evaluate_vehicle_affordability(
         monthly_payment=best.monthly_payment if best else None,
         installment_to_income=best.installment_to_income if best else None,
         debt_to_income=best.debt_to_income if best else None,
+        dti_limit=dti_limit,
+        installment_to_income_limit=installment_to_income_limit,
     )
 
     butce = (

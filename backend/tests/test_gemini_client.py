@@ -198,3 +198,78 @@ def test_truncated_response_with_partial_content_also_raises():
 def test_missing_api_key_is_rejected_early():
     with pytest.raises(VLMError, match="GEMINI_API_KEY"):
         GeminiVLMClient(Settings(vlm_provider="gemini", gemini_api_key=""))
+
+
+# --- Düşünme bütçesi görsel tarafta da bütçeyi yiyebilir ----------------
+
+
+def test_vision_disables_thinking_by_default():
+    import json as _json
+
+    import httpx as _httpx
+
+    from app.config import Settings
+    from app.services.gemini_client import GeminiVLMClient
+
+    gonderilen = {}
+
+    def handler(request: _httpx.Request) -> _httpx.Response:
+        gonderilen.update(_json.loads(request.content))
+        return _httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": '{"scene":"vehicle","summary":null,"candidates":'
+                                    '[{"scene":"vehicle","label":"sedan"}],"confidence":"high",'
+                                    '"needsClarification":false,"clarificationQuestion":null}'
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    client = GeminiVLMClient(
+        Settings(vlm_provider="gemini", gemini_api_key="anahtar"),
+        client=_httpx.Client(
+            transport=_httpx.MockTransport(handler),
+            base_url="https://generativelanguage.googleapis.com",
+        ),
+    )
+    client.triage(b"fake", "araba.png")
+
+    assert gonderilen["generationConfig"]["thinkingConfig"]["thinkingBudget"] == 0
+
+
+def test_truncated_vision_response_says_why():
+    import httpx as _httpx
+    import pytest as _pytest
+
+    from app.config import Settings
+    from app.services.gemini_client import GeminiVLMClient
+    from app.services.vlm_client import VLMError
+
+    def handler(request: _httpx.Request) -> _httpx.Response:
+        return _httpx.Response(
+            200,
+            json={
+                "candidates": [{"finishReason": "MAX_TOKENS", "content": {"role": "model"}}],
+                "usageMetadata": {"thoughtsTokenCount": 500},
+            },
+        )
+
+    client = GeminiVLMClient(
+        Settings(vlm_provider="gemini", gemini_api_key="anahtar"),
+        client=_httpx.Client(
+            transport=_httpx.MockTransport(handler),
+            base_url="https://generativelanguage.googleapis.com",
+        ),
+    )
+
+    with _pytest.raises(VLMError, match="MAX_TOKENS"):
+        client.analyze_vehicle(b"fake", "araba.png")

@@ -24,6 +24,7 @@ import { ProductResultCard } from "./components/ProductResultCard";
 import { TokenGate } from "./components/TokenGate";
 import { RestaurantResultCard } from "./components/RestaurantResultCard";
 import { VehicleResultCard } from "./components/VehicleResultCard";
+import { YapiKrediMark } from "./components/YapiKrediMark";
 import { formatTL } from "./format";
 import type {
   ChatResponse,
@@ -72,6 +73,7 @@ type Message =
       kind: "loan";
       price: PriceRange;
       condition: VehicleCondition;
+      confirmedPrice: number | null;
     };
 
 const GREETING =
@@ -100,6 +102,13 @@ export default function App() {
 
   const chatRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
+  /** Yüklenen fotoğrafların blob adresleri — sohbet kapanınca serbest bırakılır. */
+  const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    const urls = objectUrls.current;
+    return () => urls.forEach(URL.revokeObjectURL);
+  }, []);
 
   /**
    * Senaryosu henüz bilinmeyen fotoğraf. Sunucu durumsuz (serverless) olduğu
@@ -233,10 +242,13 @@ export default function App() {
     }
 
     // Araç akışında sıfır/2. el seçildiyse kredi kartını aç.
+    // Tercih backend'den geliyor; sabit "used" yazmak sıfır araçta yanlış
+    // fiyattan taksit hesaplatıyordu.
     if (res.scenario === "vehicle" && !res.needsClarification && res.price) {
       yeni.push({
         id: id(), role: "assistant", kind: "loan",
-        price: res.price, condition: "used",
+        price: res.price, condition: res.condition ?? "used",
+        confirmedPrice: res.confirmedPrice,
       });
     }
 
@@ -273,8 +285,7 @@ export default function App() {
       id: id(), role: "user", kind: "image",
       imageUrl: URL.createObjectURL(file), fileName: file.name,
     });
-    pendingPhotoRef.current = file;
-    return run(async () => render(await sendChat({ image: file, sessionId })));
+    pendingPhotoRef.current = file;    return run(async () => render(await sendChat({ image: file, sessionId })));
   };
 
   const handleLocate = () => {
@@ -334,12 +345,14 @@ export default function App() {
       />
     );
   }
-
   return (
     <div className="app">
       <header className="header">
         <div>
-          <h1 className="header__title">Limitini Konuştur</h1>
+          <h1 className="header__title">
+            <YapiKrediMark />
+            Limitini Konuştur
+          </h1>
           <p className="header__subtitle">
             {profile && (
               <LimitRing available={profile.availableLimit} total={profile.totalLimit} />
@@ -364,8 +377,7 @@ export default function App() {
             </select>
           )}
           {USE_MOCK && <span className="header__flag">mock veri</span>}
-        </div>
-      </header>
+        </div>      </header>
 
       <main className="chat" ref={chatRef}>
         <div className="chat__inner" ref={innerRef}>
@@ -427,7 +439,7 @@ export default function App() {
               case "quickReplies":
                 return (
                   <MessageBubble key={m.id} role="assistant">
-                    <div className="chips">
+                    <div className="chips chips--replies">
                       {m.replies.map((r) => (
                         <button
                           key={r.value}
@@ -460,7 +472,11 @@ export default function App() {
               case "loan":
                 return (
                   <MessageBubble key={m.id} role="assistant">
-                    <LoanSimulatorCard price={m.price} condition={m.condition} />
+                    <LoanSimulatorCard
+                      price={m.price}
+                      condition={m.condition}
+                      confirmedPrice={m.confirmedPrice}
+                    />
                   </MessageBubble>
                 );
             }

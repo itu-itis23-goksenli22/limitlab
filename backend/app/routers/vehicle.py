@@ -1,4 +1,7 @@
-"""Araç senaryosu endpointleri — Kişi 2 (orchestrator)."""
+"""Araç senaryosu endpointleri — Kişi 2 (orchestrator).
+
+Adım mantığı `services/flow.py` içinde; burası HTTP kabuğu.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +20,7 @@ from app.models.vehicle import (
     VehicleEvaluateRequest,
     VehicleEvaluateResponse,
 )
-from app.services import conversation, price_service, session_store, user_profile
+from app.services import conversation, flow, price_service, session_store, user_profile
 from app.services.decision_service import evaluate_vehicle_affordability
 from app.services.session_store import VehicleSession
 from app.services.upload import read_image
@@ -26,36 +29,6 @@ from app.services.vlm_client import VLMError, build_vlm_client
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/vehicle", tags=["vehicle"])
-
-def _next_step(
-    session: VehicleSession,
-) -> tuple[bool, ClarificationField | None, str | None]:
-    """Sohbette sıradaki adımı belirler.
-
-    VLM'in sorusu önceliklidir. Model emin olduğunda ve fiyat aralığı gösterildiğinde
-    orchestrator ayrı bir adım olarak sıfır/2. el tercihini sorar — bu soru VLM'in
-    işi değildir (bkz. contracts/prompts/vehicle_analysis_v1.md § 2).
-    """
-    a = session.analysis
-    if a.needsClarification:
-        return True, a.clarificationField, a.clarificationQuestion
-    if session.price is not None and session.condition is None:
-        return True, ClarificationField.CONDITION, conversation.CONDITION_QUESTION
-    return False, None, None
-
-
-def _to_response(session: VehicleSession, message: str) -> VehicleAnalyzeResponse:
-    needs, field, question = _next_step(session)
-    return VehicleAnalyzeResponse(
-        sessionId=session.session_id,
-        analysis=session.analysis,
-        price=session.price,
-        message=message,
-        needsClarification=needs,
-        clarificationField=field,
-        clarificationQuestion=question,
-    )
-
 
 @router.post("/analyze", response_model=VehicleAnalyzeResponse)
 def analyze(
@@ -94,7 +67,7 @@ def analyze(
     )
 
     message = conversation.build_analysis_message(analysis, price)
-    return _to_response(session, message)
+    return flow.vehicle_response(session, message)
 
 
 @router.post("/clarify", response_model=VehicleAnalyzeResponse)
@@ -111,6 +84,9 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
     analysis = session.analysis
     value = payload.value.strip()
 
+    if payload.field is ClarificationField.PRICE:
+        return flow.apply_vehicle_price(session, flow.parse_amount(value))
+
     if payload.field is ClarificationField.CONDITION:
         secim = value.lower()
         if secim not in {"new", "used", "sıfır", "sifir", "2. el", "ikinci el"}:
@@ -123,7 +99,7 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
         if session.price is None:
             raise HTTPException(409, "Bu oturum için fiyat aralığı yok.")
         message = conversation.build_condition_message(analysis, session.price, condition)
-        return _to_response(session, message)
+        return flow.vehicle_response(session, message)
 
     if payload.field is ClarificationField.BRAND:
         analysis.brand = value
@@ -150,7 +126,7 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
     message = conversation.build_brand_updated_message(analysis)
     if session.price is not None:
         message += "\n" + conversation.build_analysis_message(analysis, session.price).split("\n", 1)[1]
-    return _to_response(session, message)
+    return flow.vehicle_response(session, message)
 
 
 @router.post("/evaluate", response_model=VehicleEvaluateResponse)

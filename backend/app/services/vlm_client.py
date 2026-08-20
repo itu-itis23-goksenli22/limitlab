@@ -19,9 +19,10 @@ from typing import Protocol
 
 import httpx
 
-from app.config import Settings
+from app.config import CONTRACTS_DIR, Settings
 from app.models.product import ProductAnalysis, ProductClarificationField
 from app.models.restaurant import RestaurantAnalysis, RestaurantClarificationField
+from app.models.scene import Scene, SceneTriage
 from app.models.vehicle import ClarificationField, Confidence, VehicleAnalysis
 from app.services.image import prepare_image
 
@@ -34,17 +35,18 @@ class VLMError(RuntimeError):
     Bozuk JSON'dan farklıdır: o durumda fallback analiz döner, burada istek başarısızdır.
     """
 
-CONTRACTS_DIR = Path(__file__).resolve().parents[3] / "contracts"
 TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "vehicle_cases.json"
 PRODUCT_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "product_cases.json"
 RESTAURANT_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "restaurant_cases.json"
+SCENE_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "scene_cases.json"
 PROMPT_PATH = CONTRACTS_DIR / "prompts" / "vehicle_analysis_v1.md"
 PRODUCT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "product_analysis_v1.md"
 RESTAURANT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "restaurant_analysis_v1.md"
-SCENE_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "scene_classification_v1.md"
+SCENE_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "scene_triage_v1.md"
 SCHEMA_PATH = CONTRACTS_DIR / "vehicle-analysis.schema.json"
 PRODUCT_SCHEMA_PATH = CONTRACTS_DIR / "product-analysis.schema.json"
 RESTAURANT_SCHEMA_PATH = CONTRACTS_DIR / "restaurant-analysis.schema.json"
+SCENE_SCHEMA_PATH = CONTRACTS_DIR / "scene-triage.schema.json"
 
 #: Model hiç parse edilemeyen bir şey döndürürse kullanılacak güvenli çıktı.
 #: Uydurmak yerine kullanıcıya sormak tercih edilir.
@@ -65,6 +67,18 @@ FALLBACK_PRODUCT_ANALYSIS = ProductAnalysis(
     clarificationQuestion="Fotoğraftan ürünü net seçemedim, ne almak istediğini yazar mısın?",
 )
 
+#: Sahne seçilemezse: uydurup yanlış senaryoya gitmektense sor.
+FALLBACK_SCENE_TRIAGE = SceneTriage(
+    scene=Scene.UNKNOWN,
+    summary=None,
+    candidates=[],
+    confidence=Confidence.LOW,
+    needsClarification=True,
+    clarificationQuestion=(
+        "Fotoğrafta ne olduğunu tam seçemedim — bir ürün mü, araç mı, yoksa bir mekân mı?"
+    ),
+)
+
 #: Restoran tarafının güvenli fallback'i.
 FALLBACK_RESTAURANT_ANALYSIS = RestaurantAnalysis(
     confidence=Confidence.LOW,
@@ -83,9 +97,7 @@ class VLMClient(Protocol):
 
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis: ...
 
-    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
-        """Fotoğrafın senaryosunu döner: product | vehicle | restaurant | unknown."""
-        ...
+    def triage(self, image_bytes: bytes, filename: str) -> SceneTriage: ...
 
 
 def _extract_json(raw: str) -> dict:
@@ -112,6 +124,7 @@ def parse_product_output(raw: str) -> ProductAnalysis:
 
 
 SCENE_VALUES = ("product", "vehicle", "restaurant", "unknown")
+"""Geriye dönük: sahne değerleri artık models/scene.py'deki Scene enum'ında."""
 
 #: Sahne sınıflandırması için sadeleştirilmiş şema (guided_json / responseSchema).
 SCENE_SCHEMA: dict = {
@@ -121,19 +134,6 @@ SCENE_SCHEMA: dict = {
 }
 
 
-def parse_scene_output(raw: str) -> str:
-    """Sınıflandırma yanıtını çözer; her belirsizlik 'unknown' sayılır.
-
-    'unknown' güvenli sonuçtur: orchestrator kullanıcıya sorar. Yanlış kategori
-    kullanıcıyı yanlış akışa sokacağı için parse hatasında asla tahmin edilmez.
-    """
-    try:
-        scene = _extract_json(raw).get("scene")
-    except (ValueError, TypeError):
-        return "unknown"
-    return scene if scene in SCENE_VALUES else "unknown"
-
-
 def parse_restaurant_output(raw: str) -> RestaurantAnalysis:
     """Restoran analizinde modelin ham metnini çözer; bozuksa güvenli fallback."""
     try:
@@ -141,6 +141,15 @@ def parse_restaurant_output(raw: str) -> RestaurantAnalysis:
     except (ValueError, TypeError) as exc:
         logger.warning("VLM restoran çıktısı parse edilemedi (%s); fallback.", exc)
         return FALLBACK_RESTAURANT_ANALYSIS
+
+
+def parse_scene_output(raw: str) -> SceneTriage:
+    """Yönlendirme çıktısını çözer; bozuksa senaryo uydurmak yerine soran fallback."""
+    try:
+        return SceneTriage.model_validate(_extract_json(raw))
+    except (ValueError, TypeError) as exc:
+        logger.warning("VLM sahne çıktısı parse edilemedi (%s); fallback.", exc)
+        return FALLBACK_SCENE_TRIAGE
 
 
 def parse_vlm_output(raw: str) -> VehicleAnalysis:
@@ -168,18 +177,30 @@ class MockVLMClient:
     DEFAULT_CASE_ID = "clear_bmw_sedan"
     DEFAULT_PRODUCT_CASE_ID = "clear_nike_sneaker"
     DEFAULT_RESTAURANT_CASE_ID = "clear_kadikoy_restaurant"
+    DEFAULT_SCENE_CASE_ID = "clear_vehicle"
 
     def __init__(
         self,
         cases_path: Path = TEST_CASES_PATH,
         product_cases_path: Path = PRODUCT_TEST_CASES_PATH,
         restaurant_cases_path: Path = RESTAURANT_TEST_CASES_PATH,
+        scene_cases_path: Path = SCENE_TEST_CASES_PATH,
     ) -> None:
         self._cases = self._load_cases(cases_path, VehicleAnalysis)
         self._product_cases = self._load_cases(product_cases_path, ProductAnalysis)
         self._restaurant_cases = self._load_cases(
             restaurant_cases_path, RestaurantAnalysis
         )
+        # Sahne tablosunun eşleşme listesi kontratın içinde: aynı tabloyu frontend
+        # demo motoru da okuyor, iki tarafta ayrı liste tutulmuyor.
+        ham_sahne = json.loads(scene_cases_path.read_text(encoding="utf-8"))
+        self._scene_cases = {
+            c["id"]: SceneTriage.model_validate(c["expected"]) for c in ham_sahne["cases"]
+        }
+        self._scene_match: list[tuple[tuple[str, ...], str]] = [
+            (tuple(c.get("match", ())), c["id"]) for c in ham_sahne["cases"]
+        ]
+        self._scene_default: str = ham_sahne.get("defaultCase", self.DEFAULT_SCENE_CASE_ID)
 
     @staticmethod
     def _load_cases(path: Path, model: type) -> dict:
@@ -257,18 +278,23 @@ class MockVLMClient:
         logger.info("MockVLM restoran: '%s' -> senaryo '%s'", filename, case_id)
         return self._restaurant_cases[case_id].model_copy(deep=True)
 
-    _SCENE_KEYWORDS: list[tuple[tuple[str, ...], str]] = [
-        (("bmw", "toyota", "corolla", "araba", "arac", "car", "oto"), "vehicle"),
-        (("restoran", "restaurant", "kadikoy", "huqqa", "kahvalti", "cafe", "fine", "sokak"), "restaurant"),
-        (("nike", "adidas", "shoe", "sneaker", "ayakkabi", "bag", "canta", "watch", "saat", "laptop"), "product"),
-    ]
+    def _match_scene_case_id(self, filename: str) -> str:
+        """Dosya adından sahne senaryosu seçer.
 
-    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
+        Eşleşme tablosu ve sırası `scene_cases.json` içinde: önce "kadrajda iki konu
+        var" ve "hiçbiri", sonra tek tek senaryolar. 'blurry_car' bulanık ama yine de
+        araç — senaryo sorusu sorulmaz, marka sorusu araç uzmanının işidir.
+        """
         name = filename.lower()
-        for tokens, scene in self._SCENE_KEYWORDS:
-            if any(t in name for t in tokens):
-                return scene
-        return "unknown"
+        for tokens, case_id in self._scene_match:
+            if any(token in name for token in tokens):
+                return case_id
+        return self._scene_default
+
+    def triage(self, image_bytes: bytes, filename: str) -> SceneTriage:
+        case_id = self._match_scene_case_id(filename)
+        logger.info("MockVLM sahne: '%s' -> senaryo '%s'", filename, case_id)
+        return self._scene_cases[case_id].model_copy(deep=True)
 
 
 def _load_system_prompt(path: Path) -> str:
@@ -323,6 +349,8 @@ class RealVLMClient:
         self.product_schema = _guided_schema(PRODUCT_SCHEMA_PATH)
         self.restaurant_prompt = _load_system_prompt(RESTAURANT_PROMPT_PATH)
         self.restaurant_schema = _guided_schema(RESTAURANT_SCHEMA_PATH)
+        self.scene_prompt = _load_system_prompt(SCENE_PROMPT_PATH)
+        self.scene_schema = _guided_schema(SCENE_SCHEMA_PATH)
 
         headers = {"Content-Type": "application/json"}
         if settings.vlm_api_key:
@@ -409,8 +437,8 @@ class RealVLMClient:
         raw = self._chat(self.restaurant_prompt, image_bytes, self.restaurant_schema)
         return parse_restaurant_output(raw)
 
-    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
-        raw = self._chat(_load_system_prompt(SCENE_PROMPT_PATH), image_bytes, SCENE_SCHEMA)
+    def triage(self, image_bytes: bytes, filename: str) -> SceneTriage:
+        raw = self._chat(self.scene_prompt, image_bytes, self.scene_schema)
         return parse_scene_output(raw)
 
 

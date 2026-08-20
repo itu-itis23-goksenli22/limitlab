@@ -44,6 +44,9 @@ class VehicleSession:
     session_id: str
     analysis: VehicleAnalysis
     price: PriceRange | None = None
+    confirmed_price: float | None = None
+    """Kullanıcının doğruladığı araç fiyatı. Elimizde gerçek veri olmadığında
+    kredi hesabı tahmin üzerinden değil, bu tutar üzerinden yapılır."""
     condition: VehicleCondition | None = None
     profile_id: str = "orta"
     """Demo personası — karar motoru bu profille çalışır."""
