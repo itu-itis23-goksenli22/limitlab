@@ -80,7 +80,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 @lru_cache
-def _model_prices() -> dict[tuple[str, str], tuple[float, float, float, float]]:
+def _model_prices() -> dict[tuple[str, str], tuple[float | None, float | None, float, float]]:
     """Fiyat tablosu: koddaki çekirdek + varsa önceden üretilmiş JSON.
 
     JSON, script'le tek sefer üretilir (bkz. config.vehicle_price_table_path);
@@ -105,8 +105,10 @@ def _model_prices() -> dict[tuple[str, str], tuple[float, float, float, float]]:
         veri = json.loads(yol.read_text(encoding="utf-8"))
         for kayit in veri["entries"]:
             anahtar = (_norm(kayit["brand"]), _norm(kayit["model"]))
+            # Sıfır fiyatı null olabilir: üretimi durmuş modelde (Tofaş Doğan,
+            # Şahin...) sıfır fiyatı diye bir şey yoktur. 2. el zorunlu.
             tablo[anahtar] = (
-                float(kayit["newMin"]), float(kayit["newMax"]),
+                _opsiyonel(kayit.get("newMin")), _opsiyonel(kayit.get("newMax")),
                 float(kayit["usedMin"]), float(kayit["usedMax"]),
             )
         logger.info(
@@ -118,13 +120,46 @@ def _model_prices() -> dict[tuple[str, str], tuple[float, float, float, float]]:
     return tablo
 
 
+@lru_cache
+def _brand_ranges() -> dict[str, tuple[float, float]]:
+    """Marka düzeyi 2. el aralığı (gerçek ilan dağılımından, 25-75. persentil).
+
+    Model tabloda bulunamadığında kategori × elle ayarlanmış çarpandan ÖNCE
+    denenir: markanın kendi ilan dağılımı her zaman daha iyi bir tahmindir.
+    """
+    from app.config import get_settings
+
+    yol_ayari = get_settings().vehicle_price_table_path
+    if not yol_ayari:
+        return {}
+    yol = Path(yol_ayari)
+    if not yol.is_absolute():
+        yol = _REPO_ROOT / yol
+    if not yol.is_file():
+        return {}
+    try:
+        veri = json.loads(yol.read_text(encoding="utf-8"))
+        return {
+            _norm(k["brand"]): (float(k["usedMin"]), float(k["usedMax"]))
+            for k in veri.get("brands", [])
+        }
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.warning("Marka aralıkları okunamadı (%s).", exc)
+        return {}
+
+
 def reset_price_table() -> None:
     """Testler için."""
     _model_prices.cache_clear()
+    _brand_ranges.cache_clear()
 
 
 def _norm(value: str | None) -> str:
     return (value or "").strip().lower()
+
+
+def _opsiyonel(value: object) -> float | None:
+    return None if value is None else float(value)  # type: ignore[arg-type]
 
 
 def get_price_range(
@@ -144,6 +179,14 @@ def get_price_range(
         return PriceRange(
             newMin=new_min, newMax=new_max, usedMin=used_min, usedMax=used_max
         )
+
+    # Model bulunamadı. Markanın GERÇEK ilan dağılımı varsa onu kullan —
+    # kategori × elle ayarlanmış çarpandan her zaman daha iyi. (VLM "Murat 131"
+    # der, ilan seti "Doğan/Şahin/Kartal" tutar; marka aralığı ikisini de kurtarır.)
+    marka_araligi = _brand_ranges().get(_norm(brand))
+    if marka_araligi is not None:
+        used_min, used_max = marka_araligi
+        return PriceRange(newMin=None, newMax=None, usedMin=used_min, usedMax=used_max)
 
     base = _CATEGORY_PRICES.get(category)
     if base is None:

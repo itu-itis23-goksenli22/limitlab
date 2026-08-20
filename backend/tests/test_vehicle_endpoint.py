@@ -243,6 +243,82 @@ def test_old_domestic_classic_is_not_priced_like_a_modern_car():
     )
 
 
+def test_price_table_data_covers_discontinued_domestic_models():
+    """Üretimi durmuş yerli modeller gerçek ilan verisinden gelmeli.
+
+    Bunlar eskiden tabloya HİÇ girmiyordu: üretici script'i (a) 2000 yıl alt
+    sınırı uyguluyor (Tofaş 1980-2003), (b) 'sıfır' havuzunu zorunlu tutuyordu
+    — oysa kaynak İKİNCİ EL ilan seti; sıfırı olmayan model elenmiş oluyordu.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    yol = _Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
+    veri = json.loads(yol.read_text(encoding="utf-8"))
+    kayitlar = {(k["brand"], k["model"]): k for k in veri["entries"]}
+
+    dogan = kayitlar.get(("Tofaş", "Doğan"))
+    assert dogan is not None, "üretimi durmuş yerli model tabloda eksik"
+    assert dogan["source"] == "gercek_ilan"
+    assert dogan["newMin"] is None, "üretimi durmuş araçta sıfır fiyatı olmamalı"
+    assert dogan["usedMax"] < 1_000_000, "yerli klasik modern araç fiyatına çıkmamalı"
+
+
+def test_unknown_model_falls_back_to_real_brand_distribution():
+    """Model tabloda yoksa markanın gerçek ilan dağılımı kullanılır.
+
+    VLM 'Murat 131' der ama ilan seti 'Doğan/Şahin/Kartal' tutar. Eskiden bu
+    durumda kategori aralığı × elle ayarlanmış çarpana düşülüyordu; artık
+    markanın kendi verisi devrede.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    yol = _Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
+    veri = json.loads(yol.read_text(encoding="utf-8"))
+    markalar = {b["brand"]: b for b in veri.get("brands", [])}
+
+    assert "Tofaş" in markalar, "marka düzeyi yedek aralık üretilmemiş"
+    tofas = markalar["Tofaş"]
+    assert tofas["usedMin"] < tofas["usedMax"] < 1_000_000
+    assert tofas["sampleSize"] >= 100, "marka aralığı yeterli örnekleme dayanmalı"
+
+
+def test_brand_fallback_logic_runs_against_the_real_table(monkeypatch):
+    """Yukarıdaki iki test VERİYİ doğruluyor; bu test MANTIĞI çalıştırıyor.
+
+    Test paketi normalde üretilmiş JSON tabloyu kapatır (conftest), bu yüzden
+    yedek yol hiç koşulmuyordu. Burada bilinçli olarak açıp gerçek tabloyla
+    uçtan uca doğruluyoruz.
+    """
+    from app.config import get_settings
+    from app.models.vehicle import VehicleCategory
+    from app.services import price_service
+
+    monkeypatch.setenv("VEHICLE_PRICE_TABLE_PATH", "contracts/price-data/vehicle_prices.json")
+    get_settings.cache_clear()
+    price_service.reset_price_table()
+    try:
+        # Tabloda olmayan model -> markanın gerçek dağılımına düşer
+        murat = price_service.get_price_range("Tofaş", "Murat 131", VehicleCategory.SEDAN)
+        assert murat is not None
+        assert murat.usedMax < 1_000_000, "marka yedeği devreye girmemiş"
+
+        # Tabloda olan model -> daha dar, modele özel aralık
+        sahin = price_service.get_price_range("Tofaş", "Şahin", VehicleCategory.SEDAN)
+        assert sahin is not None
+        assert sahin.usedMax - sahin.usedMin < murat.usedMax - murat.usedMin, (
+            "modele özel aralık, marka geneli aralıktan dar olmalı"
+        )
+
+        # Marka da tanınmıyorsa kategori varsayılanı korunur
+        bilinmeyen = price_service.get_price_range("Zzz", "Yyy", VehicleCategory.SEDAN)
+        assert bilinmeyen is not None and bilinmeyen.newMin is not None
+    finally:
+        get_settings.cache_clear()
+        price_service.reset_price_table()
+
+
 def test_price_table_data_covers_the_luxury_segment():
     """Üretilmiş tablo (repoda commit'li veri) lüks segmenti içermeli."""
     import json

@@ -1,7 +1,249 @@
 {
   "generatedAt": "2026-08-20",
   "method": "Katmanlı tablo: Gemini+google_search (geniş kapsam, tüm markalar) tabanı üzerine gerçek ilan verisi (Kaggle: oguzarar/turkey-used-car-prices-april-2026, ~53.500 ilan, marka+model bazında 25-75. persentil) katmanı biner. 'source' alanı hangi katmandan geldiğini gösterir: 'gercek_ilan' veya Gemini tahminiyse yok/eski değer.",
-  "note": "Bu üretimde 18 marka+model gerçek veriyle güncellendi; geri kalanı Gemini tahmini olarak kaldı (özellikle düşük hacimli lüks/spor markalar — ilan setinde yeterli örneklem yok).",
+  "note": "Bu üretimde 180 marka+model gerçek veriyle güncellendi; geri kalanı Gemini tahmini olarak kaldı (özellikle düşük hacimli lüks/spor markalar — ilan setinde yeterli örneklem yok).",
+  "brands": [
+    {
+      "brand": "Alfa Romeo",
+      "usedMin": 335000.0,
+      "usedMax": 678000.0,
+      "sampleSize": 83
+    },
+    {
+      "brand": "Audi",
+      "usedMin": 899000.0,
+      "usedMax": 1700000.0,
+      "sampleSize": 1256
+    },
+    {
+      "brand": "BMW",
+      "usedMin": 865000.0,
+      "usedMax": 1652000.0,
+      "sampleSize": 1967
+    },
+    {
+      "brand": "Chery",
+      "usedMin": 264000.0,
+      "usedMax": 351000.0,
+      "sampleSize": 24
+    },
+    {
+      "brand": "Chevrolet",
+      "usedMin": 350000.0,
+      "usedMax": 525000.0,
+      "sampleSize": 750
+    },
+    {
+      "brand": "Chrysler",
+      "usedMin": 480000.0,
+      "usedMax": 1150000.0,
+      "sampleSize": 24
+    },
+    {
+      "brand": "Citroen",
+      "usedMin": 415000.0,
+      "usedMax": 780000.0,
+      "sampleSize": 1338
+    },
+    {
+      "brand": "Cupra",
+      "usedMin": 1930000.0,
+      "usedMax": 2230000.0,
+      "sampleSize": 13
+    },
+    {
+      "brand": "DS Automobiles",
+      "usedMin": 786000.0,
+      "usedMax": 1926000.0,
+      "sampleSize": 20
+    },
+    {
+      "brand": "Dacia",
+      "usedMin": 400000.0,
+      "usedMax": 780000.0,
+      "sampleSize": 703
+    },
+    {
+      "brand": "Daewoo",
+      "usedMin": 149000.0,
+      "usedMax": 201000.0,
+      "sampleSize": 16
+    },
+    {
+      "brand": "Daihatsu",
+      "usedMin": 281000.0,
+      "usedMax": 370000.0,
+      "sampleSize": 24
+    },
+    {
+      "brand": "Fiat",
+      "usedMin": 340000.0,
+      "usedMax": 790000.0,
+      "sampleSize": 5386
+    },
+    {
+      "brand": "Ford",
+      "usedMin": 425000.0,
+      "usedMax": 850000.0,
+      "sampleSize": 4135
+    },
+    {
+      "brand": "Geely",
+      "usedMin": 250000.0,
+      "usedMax": 360000.0,
+      "sampleSize": 41
+    },
+    {
+      "brand": "Honda",
+      "usedMin": 595000.0,
+      "usedMax": 1365000.0,
+      "sampleSize": 1850
+    },
+    {
+      "brand": "Hyundai",
+      "usedMin": 365000.0,
+      "usedMax": 810000.0,
+      "sampleSize": 3390
+    },
+    {
+      "brand": "Jaguar",
+      "usedMin": 509000.0,
+      "usedMax": 1118000.0,
+      "sampleSize": 18
+    },
+    {
+      "brand": "Kia",
+      "usedMin": 401000.0,
+      "usedMax": 798000.0,
+      "sampleSize": 354
+    },
+    {
+      "brand": "Lada",
+      "usedMin": 120000.0,
+      "usedMax": 185000.0,
+      "sampleSize": 203
+    },
+    {
+      "brand": "Lancia",
+      "usedMin": 526000.0,
+      "usedMax": 718000.0,
+      "sampleSize": 11
+    },
+    {
+      "brand": "Mazda",
+      "usedMin": 250000.0,
+      "usedMax": 588000.0,
+      "sampleSize": 147
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "usedMin": 936000.0,
+      "usedMax": 1897000.0,
+      "sampleSize": 1663
+    },
+    {
+      "brand": "Mini",
+      "usedMin": 596000.0,
+      "usedMax": 1161000.0,
+      "sampleSize": 78
+    },
+    {
+      "brand": "Mitsubishi",
+      "usedMin": 281000.0,
+      "usedMax": 524000.0,
+      "sampleSize": 106
+    },
+    {
+      "brand": "Nissan",
+      "usedMin": 335000.0,
+      "usedMax": 746000.0,
+      "sampleSize": 297
+    },
+    {
+      "brand": "Opel",
+      "usedMin": 365000.0,
+      "usedMax": 738000.0,
+      "sampleSize": 5885
+    },
+    {
+      "brand": "Peugeot",
+      "usedMin": 330000.0,
+      "usedMax": 620000.0,
+      "sampleSize": 2219
+    },
+    {
+      "brand": "Proton",
+      "usedMin": 163000.0,
+      "usedMax": 250000.0,
+      "sampleSize": 20
+    },
+    {
+      "brand": "Renault",
+      "usedMin": 400000.0,
+      "usedMax": 910000.0,
+      "sampleSize": 8083
+    },
+    {
+      "brand": "Rover",
+      "usedMin": 199000.0,
+      "usedMax": 250000.0,
+      "sampleSize": 25
+    },
+    {
+      "brand": "Seat",
+      "usedMin": 498000.0,
+      "usedMax": 1107000.0,
+      "sampleSize": 949
+    },
+    {
+      "brand": "Skoda",
+      "usedMin": 578000.0,
+      "usedMax": 1405000.0,
+      "sampleSize": 1328
+    },
+    {
+      "brand": "Subaru",
+      "usedMin": 466000.0,
+      "usedMax": 614000.0,
+      "sampleSize": 14
+    },
+    {
+      "brand": "Suzuki",
+      "usedMin": 252000.0,
+      "usedMax": 634000.0,
+      "sampleSize": 87
+    },
+    {
+      "brand": "Tata",
+      "usedMin": 186000.0,
+      "usedMax": 250000.0,
+      "sampleSize": 42
+    },
+    {
+      "brand": "Tofaş",
+      "usedMin": 140000.0,
+      "usedMax": 225000.0,
+      "sampleSize": 687
+    },
+    {
+      "brand": "Toyota",
+      "usedMin": 560000.0,
+      "usedMax": 1222000.0,
+      "sampleSize": 2823
+    },
+    {
+      "brand": "Volkswagen",
+      "usedMin": 560000.0,
+      "usedMax": 1230000.0,
+      "sampleSize": 7107
+    },
+    {
+      "brand": "Volvo",
+      "usedMin": 502000.0,
+      "usedMax": 1120000.0,
+      "sampleSize": 334
+    }
+  ],
   "entries": [
     {
       "brand": "Fiat",
@@ -61,16 +303,18 @@
       "model": "i10",
       "newMin": 900000,
       "newMax": 1250000,
-      "usedMin": 550000,
-      "usedMax": 850000
+      "usedMin": 538000.0,
+      "usedMax": 841000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "Dacia",
       "model": "Sandero",
       "newMin": 1000000,
       "newMax": 1400000,
-      "usedMin": 600000,
-      "usedMax": 950000
+      "usedMin": 715000.0,
+      "usedMax": 922000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "Dacia",
@@ -103,8 +347,9 @@
       "model": "Passat",
       "newMin": 2300000,
       "newMax": 4600000,
-      "usedMin": 1200000,
-      "usedMax": 2400000
+      "usedMin": 1590000.0,
+      "usedMax": 1979000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "Volkswagen",
@@ -145,16 +390,18 @@
       "model": "Astra",
       "newMin": 1550000,
       "newMax": 2150000,
-      "usedMin": 900000,
-      "usedMax": 1550000
+      "usedMin": 920000.0,
+      "usedMax": 1145000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "Peugeot",
       "model": "208",
       "newMin": 1200000,
       "newMax": 1650000,
-      "usedMin": 700000,
-      "usedMax": 1150000
+      "usedMin": 886000.0,
+      "usedMax": 1187000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "Peugeot",
@@ -200,11 +447,12 @@
     },
     {
       "brand": "Skoda",
-      "model": "Superb",
+      "model": "SuperB",
       "newMin": 2250000,
       "newMax": 4400000,
-      "usedMin": 1350000,
-      "usedMax": 2500000
+      "usedMin": 1578000.0,
+      "usedMax": 2079000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "BMW",
@@ -260,8 +508,9 @@
       "model": "A4",
       "newMin": 3300000,
       "newMax": 4900000,
-      "usedMin": 1800000,
-      "usedMax": 3200000
+      "usedMin": 2105000.0,
+      "usedMax": 2719000.0,
+      "source": "gercek_ilan"
     },
     {
       "brand": "Tesla",
@@ -483,6 +732,1401 @@
       "newMax": 1571000.0,
       "usedMin": 1434000.0,
       "usedMax": 1535000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Ford",
+      "model": "Fiesta",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 838000.0,
+      "usedMax": 1070000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Linea",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 395000.0,
+      "usedMax": 530000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Symbol",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 626000.0,
+      "usedMax": 715000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "Jetta",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 660000.0,
+      "usedMax": 985000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Fluence",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 550000.0,
+      "usedMax": 745000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "BMW",
+      "model": "3 Serisi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 2375000.0,
+      "usedMax": 2860000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Opel",
+      "model": "Vectra",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 250000.0,
+      "usedMax": 400000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "C",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 2085000.0,
+      "usedMax": 2786000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "BMW",
+      "model": "5 Serisi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 2450000.0,
+      "usedMax": 2965000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Accent",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 230000.0,
+      "usedMax": 326000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Palio",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 232000.0,
+      "usedMax": 315000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Albea",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 260000.0,
+      "usedMax": 360000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Accent Era",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 410000.0,
+      "usedMax": 545000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "E",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 2912000.0,
+      "usedMax": 3156000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "206",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 270000.0,
+      "usedMax": 350000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Getz",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 347000.0,
+      "usedMax": 460000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Punto",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 385000.0,
+      "usedMax": 511000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Tofaş",
+      "model": "Doğan",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 140000.0,
+      "usedMax": 240000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "301",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 630000.0,
+      "usedMax": 744000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C-Elysee",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 690000.0,
+      "usedMax": 830000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "307",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 320000.0,
+      "usedMax": 386000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Accent Blue",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 844000.0,
+      "usedMax": 1020000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Opel",
+      "model": "Insignia",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1209000.0,
+      "usedMax": 1419000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chevrolet",
+      "model": "Cruze",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 485000.0,
+      "usedMax": 590000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Auris",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 640000.0,
+      "usedMax": 859000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "BMW",
+      "model": "1 Serisi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1572000.0,
+      "usedMax": 2092000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "Bora",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 350000.0,
+      "usedMax": 445000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Tofaş",
+      "model": "Şahin",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 145000.0,
+      "usedMax": 205000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "207",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 405000.0,
+      "usedMax": 515000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Seat",
+      "model": "Ibiza",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 866000.0,
+      "usedMax": 1129000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Audi",
+      "model": "A6",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 860000.0,
+      "usedMax": 2113000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chevrolet",
+      "model": "Aveo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 365000.0,
+      "usedMax": 476000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Skoda",
+      "model": "Fabia",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1131000.0,
+      "usedMax": 1343000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Ford",
+      "model": "Mondeo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 325000.0,
+      "usedMax": 618000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Yaris",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1035000.0,
+      "usedMax": 1392000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Dacia",
+      "model": "Logan",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 292000.0,
+      "usedMax": 495000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Laguna",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 255000.0,
+      "usedMax": 420000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Marea",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 215000.0,
+      "usedMax": 285000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Elantra",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1050000.0,
+      "usedMax": 1399000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Ford",
+      "model": "C-Max",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 440000.0,
+      "usedMax": 810000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Micra",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 874000.0,
+      "usedMax": 1096000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "i30",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 631000.0,
+      "usedMax": 986000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "508",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1510000.0,
+      "usedMax": 1825000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Avensis",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 410000.0,
+      "usedMax": 712000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "A",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1910000.0,
+      "usedMax": 2185000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Kia",
+      "model": "Rio",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 899000.0,
+      "usedMax": 1065000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "VW CC",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 968000.0,
+      "usedMax": 1260000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volvo",
+      "model": "S60",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 772000.0,
+      "usedMax": 1150000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C5",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 415000.0,
+      "usedMax": 595000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volvo",
+      "model": "S40",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 360000.0,
+      "usedMax": 597000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Ford",
+      "model": "Fusion",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 364000.0,
+      "usedMax": 450000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Honda",
+      "model": "Jazz",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 454000.0,
+      "usedMax": 729000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "CLA",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1819000.0,
+      "usedMax": 2775000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Scenic",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 328000.0,
+      "usedMax": 467000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Lada",
+      "model": "Vega",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 150000.0,
+      "usedMax": 200000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "407",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 358000.0,
+      "usedMax": 440000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Lada",
+      "model": "Samara",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 109000.0,
+      "usedMax": 145000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chevrolet",
+      "model": "Kalos",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 270000.0,
+      "usedMax": 330000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Taliant",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 825000.0,
+      "usedMax": 940000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chevrolet",
+      "model": "Lacetti",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 309000.0,
+      "usedMax": 390000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Seat",
+      "model": "Cordoba",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 278000.0,
+      "usedMax": 360000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Brava",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 234000.0,
+      "usedMax": 285000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Opel",
+      "model": "Meriva",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 369000.0,
+      "usedMax": 451000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "BMW",
+      "model": "4 Serisi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1572000.0,
+      "usedMax": 1879000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "206+",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 332000.0,
+      "usedMax": 415000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Kia",
+      "model": "Ceed",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 588000.0,
+      "usedMax": 900000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Audi",
+      "model": "A5",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1250000.0,
+      "usedMax": 1625000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Seat",
+      "model": "Toledo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 380000.0,
+      "usedMax": 696000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Skoda",
+      "model": "Scala",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1150000.0,
+      "usedMax": 1376000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mazda",
+      "model": "3",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 470000.0,
+      "usedMax": 787000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "Scirocco",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 746000.0,
+      "usedMax": 1065000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Kia",
+      "model": "Cerato",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 420000.0,
+      "usedMax": 812000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Suzuki",
+      "model": "Swift",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 970000.0,
+      "usedMax": 1168000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Honda",
+      "model": "Accord",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 471000.0,
+      "usedMax": 866000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "200",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 319000.0,
+      "usedMax": 496000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C-Elysée",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 750000.0,
+      "usedMax": 847000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "306",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 231000.0,
+      "usedMax": 300000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mini",
+      "model": "Cooper",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 580000.0,
+      "usedMax": 1196000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Latitude",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 592000.0,
+      "usedMax": 722000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Primera",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 280000.0,
+      "usedMax": 360000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "i20 Troy",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 440000.0,
+      "usedMax": 575000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "500 Ailesi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 694000.0,
+      "usedMax": 896000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Kia",
+      "model": "Picanto",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 800000.0,
+      "usedMax": 965000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mazda",
+      "model": "323",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 212000.0,
+      "usedMax": 294000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Bravo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 329000.0,
+      "usedMax": 520000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Skoda",
+      "model": "Felicia",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 170000.0,
+      "usedMax": 224000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "106",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 202000.0,
+      "usedMax": 258000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Skoda",
+      "model": "Rapid",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 667000.0,
+      "usedMax": 875000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "B",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 720000.0,
+      "usedMax": 1051000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Almera",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 288000.0,
+      "usedMax": 380000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Talisman",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1350000.0,
+      "usedMax": 1599000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "BMW",
+      "model": "2 Serisi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1902000.0,
+      "usedMax": 2074000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "S",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 831000.0,
+      "usedMax": 2089000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Carisma",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 218000.0,
+      "usedMax": 299000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Dacia",
+      "model": "Lodgy",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 774000.0,
+      "usedMax": 998000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Matrix",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 364000.0,
+      "usedMax": 460000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "Passat Variant",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 800000.0,
+      "usedMax": 1840000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Tofaş",
+      "model": "Kartal",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 170000.0,
+      "usedMax": 230000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "Xsara",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 224000.0,
+      "usedMax": 302000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Panda",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 352000.0,
+      "usedMax": 483000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Lancer",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 380000.0,
+      "usedMax": 616000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Nissan",
+      "model": "Note",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 429000.0,
+      "usedMax": 649000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Opel",
+      "model": "Zafira",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 354000.0,
+      "usedMax": 462000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Alfa Romeo",
+      "model": "Giulietta",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 640000.0,
+      "usedMax": 880000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Dacia",
+      "model": "Solenza",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 192000.0,
+      "usedMax": 238000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volvo",
+      "model": "V40",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1042000.0,
+      "usedMax": 1310000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mazda",
+      "model": "626",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 200000.0,
+      "usedMax": 290000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Alfa Romeo",
+      "model": "156",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 271000.0,
+      "usedMax": 382000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Stilo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 222000.0,
+      "usedMax": 342000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Verso",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 648000.0,
+      "usedMax": 875000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "406",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 245000.0,
+      "usedMax": 332000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "New Beetle",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 875000.0,
+      "usedMax": 1154000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "Saxo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 149000.0,
+      "usedMax": 215000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mitsubishi",
+      "model": "Colt",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 332000.0,
+      "usedMax": 482000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Ford",
+      "model": "B-Max",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 649000.0,
+      "usedMax": 785000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Peugeot",
+      "model": "107",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 371000.0,
+      "usedMax": 469000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Modus",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 342000.0,
+      "usedMax": 423000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volvo",
+      "model": "S80",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 695000.0,
+      "usedMax": 999000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "DS Automobiles",
+      "model": "DS4",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1845000.0,
+      "usedMax": 1957000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C4 Grand Picasso",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 588000.0,
+      "usedMax": 950000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Sonata",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 355000.0,
+      "usedMax": 532000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chevrolet",
+      "model": "Spark",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 298000.0,
+      "usedMax": 415000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C4 Picasso",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 582000.0,
+      "usedMax": 817000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "BMW",
+      "model": "7 Serisi",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 890000.0,
+      "usedMax": 2450000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Seat",
+      "model": "Altea",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 480000.0,
+      "usedMax": 780000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "CLK",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 639000.0,
+      "usedMax": 970000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mini",
+      "model": "Cooper S",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 694000.0,
+      "usedMax": 891000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Geely",
+      "model": "Emgrand",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 342000.0,
+      "usedMax": 405000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Ford",
+      "model": "Ka",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 190000.0,
+      "usedMax": 252000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Mercedes - Benz",
+      "model": "CLS",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1630000.0,
+      "usedMax": 2436000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Skoda",
+      "model": "Roomster",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 385000.0,
+      "usedMax": 461000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Kia",
+      "model": "Sephia",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 179000.0,
+      "usedMax": 264000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "i20 Active",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 920000.0,
+      "usedMax": 1100000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Geely",
+      "model": "Familia",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 250000.0,
+      "usedMax": 295000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Daihatsu",
+      "model": "Sirion",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 290000.0,
+      "usedMax": 350000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Cupra",
+      "model": "Leon",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1930000.0,
+      "usedMax": 2230000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C1",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 330000.0,
+      "usedMax": 510000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chrysler",
+      "model": "300 C",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 840000.0,
+      "usedMax": 1200000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Tata",
+      "model": "Marina",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 200000.0,
+      "usedMax": 245000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chery",
+      "model": "Kimo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 239000.0,
+      "usedMax": 342000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Alfa Romeo",
+      "model": "147",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 288000.0,
+      "usedMax": 341000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Jaguar",
+      "model": "X-Type",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 498000.0,
+      "usedMax": 650000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volvo",
+      "model": "S90",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 2560000.0,
+      "usedMax": 2998000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Renault",
+      "model": "Grand Scenic",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 508000.0,
+      "usedMax": 648000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Fiat",
+      "model": "Tempra",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 155000.0,
+      "usedMax": 254000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Volkswagen",
+      "model": "Arteon",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 1972000.0,
+      "usedMax": 2320000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Subaru",
+      "model": "Impreza",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 410000.0,
+      "usedMax": 572000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Dacia",
+      "model": "Jogger",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 960000.0,
+      "usedMax": 1165000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Tata",
+      "model": "Indigo",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 175000.0,
+      "usedMax": 228000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Tata",
+      "model": "Vista",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 266000.0,
+      "usedMax": 310000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Toyota",
+      "model": "Starlet",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 271000.0,
+      "usedMax": 308000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Citroen",
+      "model": "C2",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 254000.0,
+      "usedMax": 356000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Chery",
+      "model": "Alia",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 299000.0,
+      "usedMax": 370000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Hyundai",
+      "model": "Atos",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 240000.0,
+      "usedMax": 307000.0,
+      "source": "gercek_ilan"
+    },
+    {
+      "brand": "Proton",
+      "model": "415",
+      "newMin": null,
+      "newMax": null,
+      "usedMin": 151000.0,
+      "usedMax": 216000.0,
       "source": "gercek_ilan"
     }
   ]

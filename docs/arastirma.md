@@ -152,20 +152,48 @@ Sıra kullanıcı kararıyla. ✅ = bitti.
     `?demo=1` arkasında, "üründe olmayacak" etiketiyle
 15. **Gemini grounding** — bilinçli kapalı
 
-### Yedek fiyat yolunun zayıflığı (bilinen sınır)
-
-Tabloda (ne gerçek ilan ne Gemini katmanında) bulunmayan bir model, en kaba yedek
-yola düşer: **kategori aralığı × marka çarpanı**. Burada persentil uygulanamaz,
-çünkü elde dağılım yok — tek elle ayarlanan bir çarpan var. Bu yüzden aralık hem
-geniş hem de marka çarpanı eksikse tamamen yanlış seviyede çıkabiliyor.
+### Fiyat aralığı çok geniş / çok yüksek sorunu — ÇÖZÜLDÜ
 
 Canlıda yakalandı: **Tofaş Murat 131** → 120.000-450.000 TL bekleniyordu, milyonlar
-gösteriliyordu. Sebep: Kaggle seti 2000-2026 yıl filtresi kullanıyor, Murat 131
-üretimi 1994'te bittiği için sete hiç girmiyor; `tofaş` da çarpan listesinde yoktu
-(çarpan = 1.0 → modern sıfır sedan fiyatı). Çarpan eklendi (0.3) + regresyon testi.
+gösteriliyordu.
 
-Kalıcı çözüm, aralığı daraltmak için **model bazlı gerçek dağılım** gerektirir —
-yani tabloyu genişletmek (madde 9). Çarpan sadece güvenlik ağı.
+İlk teşhisim yanlıştı ("veri sette yok, çarpan ekleyelim"). Ham CSV'yi açıp
+baktığımda Tofaş **687 ilanla sette mevcuttu** (Doğan 411, Şahin 239, Kartal 37).
+Veriyi atan bizim script'imizdi. İki ayrı hata:
+
+1. **Yıl alt sınırı 2000** — Tofaş üretimi 1980-2003 arası; ilanların çoğu eleniyordu.
+2. **"Sıfır havuzu" zorunluluğu** — script bir modeli tabloya almak için hem sıfır
+   hem 2. el havuzunda ≥10 örneklem arıyordu. Ama kaynak zaten bir **ikinci el ilan
+   seti**; sıfır fiyatı beklemek kavramsal olarak yanlış. Bu tek şart 2.718 ilanlı
+   Opel Astra dahil **36 modeli** çöpe atıyordu.
+
+Düzeltme: yıl alt sınırı kaldırıldı, havuzlar birbirinden bağımsız değerlendiriliyor,
+üretimi durmuş modelde `newMin/newMax` **null** kalıyor (sıfır fiyatı diye bir şey yok).
+
+**Sonuç: gerçek veriden gelen model sayısı 18 → 180.** 2. el aralık genişliği
+medyanı **1.31x** (p25-p75 zaten dar bir bant üretiyor; "en düşük-en yüksek" değil).
+
+Ayrıca **marka düzeyi yedek aralık** eklendi (`brands` alanı, 40 marka): model
+tabloda bulunamazsa artık kategori × elle ayarlanmış çarpan yerine **markanın kendi
+ilan dağılımı** kullanılıyor. VLM "Murat 131" der, set "Doğan/Şahin/Kartal" tutar —
+marka yedeği ikisini de kurtarıyor (Tofaş: 140.000-225.000 TL).
+
+Marka çarpanları sadece sette hiç olmayan markalar için güvenlik ağı olarak kaldı.
+
+> **Script sırası önemli:** `fiyat_tablosu_uret.py` (Gemini, taban) önce,
+> `fiyat_tablosu_gercek_veriden_uret.py` (gerçek veri, üst katman) sonra.
+> İkisi de artık birbirinin katmanını koruyor — eskiden hangisi son çalışırsa
+> diğerini komple siliyordu ve bu bir kez canlıda ısırdı.
+
+### Scraping neden gerekmiyor (ve neden yapmıyoruz)
+
+Ham veri ihtiyacı bu düzeltmeyle büyük ölçüde kapandı: 53.514 ilanın 180 model +
+40 marka karşılığı zaten elimizde. Scraping'i ayrıca **yapmıyoruz**: arabam.com ve
+sahibinden.com kullanım şartları otomatik veri çekmeyi yasaklıyor, ölçekli scraping
+IP engeli/hukuki risk demek. Kaggle setleri zaten toplanmış ve yeniden dağıtılabilir
+durumda. Eksik kalan tek şey **sıfır (0 km) fiyatları** — ikinci el setinden çıkmaz;
+onun doğru kaynağı üretici/distribütör fiyat listeleri (tek seferlik, grounded
+script) ya da gerçek üründe bankanın eksper/fiyat servisi.
 
 Küçük düzeltme adayı: marka sorusuna "Togg T10X" gibi iki kelimeli yanıt gelince
 tamamı marka sanılıyor; "marka model" ayrıştırması eklenebilir.

@@ -53,7 +53,10 @@ def main() -> None:
                 continue
             if not (30_000 <= fiyat <= 20_000_000):
                 continue
-            if not (2000 <= yil <= 2026):
+            # Yıl için ALT sınır YOK: burada bir alt sınır (eskiden 2000) üretimi
+            # durmuş klasikleri (Tofaş Doğan/Şahin/Kartal, 1980-2003) tamamen
+            # eliyordu — oysa 687 ilanla sette fazlasıyla veri var.
+            if not (1950 <= yil <= 2026):
                 continue
             gruplar[(row["marka"], row["seri"])].append(
                 {"fiyat": fiyat, "yil": yil, "km": km}
@@ -76,15 +79,34 @@ def main() -> None:
         ikinciel_havuz = [
             r["fiyat"] for r in ilanlar if 3 <= (en_yeni_yil - r["yil"]) <= 8
         ]
-        if len(sifir_havuz) < MIN_ORNEKLEM or len(ikinciel_havuz) < MIN_ORNEKLEM:
+        # Üretimi durmuş modellerde 3-8 yaş penceresi boş kalır; o zaman modelin
+        # TÜM ilanları zaten "2. el" demektir (sıfırı yok).
+        if len(ikinciel_havuz) < MIN_ORNEKLEM and len(sifir_havuz) < MIN_ORNEKLEM:
+            ikinciel_havuz = [r["fiyat"] for r in ilanlar]
+
+        if len(ikinciel_havuz) < MIN_ORNEKLEM:
             continue
 
         anahtar = (marka.strip().lower(), seri.strip().lower())
+        onceki_kayit = mevcut.get(anahtar, {})
+
+        # İki havuz BİRBİRİNDEN BAĞIMSIZ değerlendirilir. Eskiden ikisi birden
+        # şart koşuluyordu; bu, İKİNCİ EL ilan setinden sıfır fiyatı beklemek
+        # demekti ve 2.718 ilanlı Opel Astra dahil 36 modeli çöpe atıyordu.
+        if len(sifir_havuz) >= MIN_ORNEKLEM:
+            yeni_min = round(percentile(sifir_havuz, 0.25), -3)
+            yeni_max = round(percentile(sifir_havuz, 0.75), -3)
+        else:
+            # Sıfır verisi yok: varsa Gemini katmanındaki tahmin korunur,
+            # yoksa null kalır (üretimi durmuş araçta sıfır fiyatı zaten yoktur).
+            yeni_min = onceki_kayit.get("newMin")
+            yeni_max = onceki_kayit.get("newMax")
+
         mevcut[anahtar] = {
             "brand": marka,
             "model": seri,
-            "newMin": round(percentile(sifir_havuz, 0.25), -3),
-            "newMax": round(percentile(sifir_havuz, 0.75), -3),
+            "newMin": yeni_min,
+            "newMax": yeni_max,
             "usedMin": round(percentile(ikinciel_havuz, 0.25), -3),
             "usedMax": round(percentile(ikinciel_havuz, 0.75), -3),
             "source": "gercek_ilan",
@@ -92,6 +114,26 @@ def main() -> None:
         guncellenen_anahtarlar.add(anahtar)
 
     entries = list(mevcut.values())
+
+    # --- Marka düzeyi yedek aralık ---------------------------------------
+    # Model tabloda yoksa (VLM "Murat 131" der ama set "Doğan/Şahin/Kartal"
+    # tutar) eskiden kategori aralığı × ELLE ayarlanmış marka çarpanına
+    # düşülüyordu. Markanın kendi ilan dağılımı, o tahminden çok daha iyi:
+    # gerçek veri, elle ayar yok.
+    marka_havuz: dict[str, list[float]] = defaultdict(list)
+    for (marka, _seri), ilanlar in gruplar.items():
+        marka_havuz[marka.strip()].extend(r["fiyat"] for r in ilanlar)
+
+    brands = [
+        {
+            "brand": marka,
+            "usedMin": round(percentile(fiyatlar, 0.25), -3),
+            "usedMax": round(percentile(fiyatlar, 0.75), -3),
+            "sampleSize": len(fiyatlar),
+        }
+        for marka, fiyatlar in sorted(marka_havuz.items())
+        if len(fiyatlar) >= MIN_ORNEKLEM
+    ]
 
     cikti = {
         "generatedAt": date.today().isoformat(),
@@ -108,13 +150,19 @@ def main() -> None:
             "(özellikle düşük hacimli lüks/spor markalar — ilan setinde "
             "yeterli örneklem yok)."
         ),
+        "brands": brands,
         "entries": entries,
     }
     OUT_PATH.write_text(json.dumps(cikti, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{len(entries)} toplam model ({len(guncellenen_anahtarlar)} gerçek veriyle güncellendi) -> {OUT_PATH}")
     for anahtar in guncellenen_anahtarlar:
         e = mevcut[anahtar]
-        print(f"  [gerçek] {e['brand']:12s} {e['model']:14s} sıfır {e['newMin']:>10,.0f}-{e['newMax']:>10,.0f}  2.el {e['usedMin']:>10,.0f}-{e['usedMax']:>10,.0f}")
+        sifir = (
+            f"{e['newMin']:>10,.0f}-{e['newMax']:>10,.0f}"
+            if e["newMin"] is not None and e["newMax"] is not None
+            else f"{'(sıfırı yok)':>21s}"
+        )
+        print(f"  [gerçek] {e['brand']:16s} {e['model']:16s} sıfır {sifir}  2.el {e['usedMin']:>10,.0f}-{e['usedMax']:>10,.0f}")
 
 
 if __name__ == "__main__":

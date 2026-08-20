@@ -126,20 +126,48 @@ def main() -> None:
         if 0 < k["newMin"] < k["newMax"] and 0 < k["usedMin"] < k["usedMax"]
     ]
 
+    hedef = Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
+
+    # Gerçek ilan verisi katmanını KORU. Bu script taban (geniş marka kapsamı)
+    # üretir; fiyat_tablosu_gercek_veriden_uret.py üstüne gerçek veriyi bindirir.
+    # Eskiden burası dosyayı komple eziyordu ve sıralama ters olduğunda 180
+    # gerçek kayıt + marka aralıkları sessizce siliniyordu.
+    korunan_kayitlar: list[dict] = []
+    korunan_markalar: list[dict] = []
+    if hedef.is_file():
+        onceki = json.loads(hedef.read_text(encoding="utf-8"))
+        korunan_markalar = onceki.get("brands", [])
+        korunan_kayitlar = [
+            k for k in onceki.get("entries", []) if k.get("source") == "gercek_ilan"
+        ]
+        gercek_anahtarlar = {
+            (k["brand"].strip().lower(), k["model"].strip().lower())
+            for k in korunan_kayitlar
+        }
+        gecerli = [
+            k for k in gecerli
+            if (k["brand"].strip().lower(), k["model"].strip().lower())
+            not in gercek_anahtarlar
+        ]
+        print(
+            f"{len(korunan_kayitlar)} gerçek ilan kaydı ve "
+            f"{len(korunan_markalar)} marka aralığı korundu."
+        )
+
     cikti = {
         "generatedAt": date.today().isoformat(),
         "method": "gemini + google_search grounding (tek seferlik üretim)",
         "sources": kaynaklar,
+        "brands": korunan_markalar,
         "note": (
             "Demo verisi. Gerçek üründe bankanın fiyat/eksper servisi bağlanır."
             + ("" if kaynaklar else
                " UYARI: bu üretimde grounding kaynağı dönmedi; değerler modelin "
                "genel bilgisinden geliyor olabilir.")
         ),
-        "entries": gecerli,
+        "entries": korunan_kayitlar + gecerli,
     }
 
-    hedef = Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
     hedef.parent.mkdir(parents=True, exist_ok=True)
     hedef.write_text(json.dumps(cikti, ensure_ascii=False, indent=2), encoding="utf-8")
 
