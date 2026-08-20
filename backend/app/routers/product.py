@@ -181,6 +181,7 @@ def _apply_price(
         dti_limit=settings.dti_limit,
         installment_to_income_limit=settings.installment_to_income_limit,
         savings_rate=settings.savings_rate,
+        personal_loan_terms=settings.personal_loan_term_options,
     )
     session.decision = decision
     session_store.save(session)

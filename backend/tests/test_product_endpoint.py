@@ -144,11 +144,23 @@ def test_purchase_above_limit_offers_a_limit_increase(client: TestClient):
 
 
 def test_unaffordable_purchase_offers_savings_not_debt(client: TestClient):
-    _, body = _session_with_price(client, 350_000, filename="luxury_watch.png")
+    """500.000 TL: hazır limit, artırım VE ihtiyaç kredisinin hiçbiri yetmez —
+    orta profilde gerçekten karşılanamayan bir tutar."""
+    _, body = _session_with_price(client, 500_000, filename="luxury_watch.png")
     types = [o["type"] for o in body["decision"]["offers"]]
 
     assert body["decision"]["verdict"] == "not_affordable"
     assert types == ["savings_plan"]
+
+
+def test_high_value_purchase_beyond_limit_offers_a_personal_loan(client: TestClient):
+    """350.000 TL saat: limit + artırım (57.000) yetmez ama bütçe ihtiyaç
+    kredisini kaldırıyor — 'alamazsın' yerine 'ihtiyaç kredisiyle olur'."""
+    _, body = _session_with_price(client, 350_000, filename="luxury_watch.png")
+    types = [o["type"] for o in body["decision"]["offers"]]
+
+    assert body["decision"]["verdict"] == "affordable"
+    assert "personal_loan" in types
 
 
 def test_decision_uses_the_confirmed_price_not_the_model_estimate(client: TestClient):
@@ -187,6 +199,8 @@ def test_rejecting_an_offer_does_not_push_back(client: TestClient):
 
 
 def test_offer_not_present_in_the_session_is_rejected(client: TestClient):
+    """350.000 TL saat artık ihtiyaç kredisi/taksit teklifleri alıyor;
+    limit_increase bu tutarda hiç sunulmaz."""
     sid, _ = _session_with_price(client, 350_000, filename="luxury_watch.png")
 
     resp = client.post(

@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     %1,89–%2,49) üst ucu — muhafazakâr ama gerçekçi. Kaynak: docs/arastirma.md.
     Gerçek üründe fiyatlama servisinden gelir; buradan ezilebilir."""
     loan_term_options: list[int] = [12, 24, 36, 48]
+    personal_loan_term_options: list[int] = [12, 24, 36]
+    """İhtiyaç kredisi vadeleri. Perakende taksitten (3-12 ay) ayrı: limit
+    ürünlerinin yetmediği tutarlarda devreye girer."""
     retail_term_options: list[int] = [3, 6, 9, 12]
     """Perakende alışverişte (hazır limit / kart taksiti) sunulan vadeler."""
     currency: str = "TRY"

@@ -98,6 +98,7 @@ export type OfferType =
   | "limit_increase"
   | "installment"
   | "savings_plan"
+  | "personal_loan"
   | "vehicle_loan"
   | "higher_down_payment"
   | "lower_price_range";

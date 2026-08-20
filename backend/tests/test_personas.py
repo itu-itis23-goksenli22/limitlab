@@ -54,12 +54,36 @@ def test_unknown_profile_falls_back_to_default(client: TestClient):
 
 
 def test_same_price_three_verdicts(client: TestClient):
-    """40.000 TL'lik ürün: dar bütçe reddedilir, orta limit artırır, geniş rahat alır."""
-    assert _decide(client, "dar", 40_000)["verdict"] == "not_affordable"
+    """100.000 TL'lik ürün üç farklı yolu gösterir: dar bütçede dürüst ret,
+    orta bütçede ihtiyaç kredisi (limit + artırım kapasitesini aşıyor ama
+    bütçe ihtiyaç kredisini kaldırıyor), geniş bütçede doğrudan hazır limit.
+
+    Not: ihtiyaç kredisi basamağı eklenmeden önce bu senaryo 40.000 TL ile
+    çalışıyordu ve orta profil 'needs_limit_increase' veriyordu; artık o basamak
+    araya girdiği için aynı tutar orta profilde 'affordable' oluyor. Saf
+    'needs_limit_increase' senaryosu ayrı testte (bkz. aşağı) korunuyor.
+    """
+    assert _decide(client, "dar", 100_000)["verdict"] == "not_affordable"
     session_store.clear()
-    assert _decide(client, "orta", 40_000)["verdict"] == "needs_limit_increase"
+
+    orta = _decide(client, "orta", 100_000)
+    assert orta["verdict"] == "affordable"
+    assert any(o["type"] == "personal_loan" for o in orta["offers"])
     session_store.clear()
-    assert _decide(client, "genis", 40_000)["verdict"] == "affordable"
+
+    genis = _decide(client, "genis", 100_000)
+    assert genis["verdict"] == "affordable"
+    assert any(o["type"] == "ready_limit" for o in genis["offers"])
+
+
+def test_middle_persona_needs_limit_increase_below_the_personal_loan_rung(
+    client: TestClient,
+):
+    """40.000 TL: limit + artırım kapasitesini (57.000) aşmadığı için ihtiyaç
+    kredisi basamağına hiç düşmeden limit artırımı önerilir."""
+    body = _decide(client, "orta", 40_000)
+    assert body["verdict"] == "needs_limit_increase"
+    assert any(o["type"] == "limit_increase" for o in body["offers"])
 
 
 def test_watch_is_a_limit_increase_for_the_wealthy_persona(client: TestClient):

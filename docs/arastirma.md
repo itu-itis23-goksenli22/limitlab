@@ -52,6 +52,21 @@ semt doğrulatma) devam eder.
 araştırılmış (yukarıdakiler). İkisini **alabilirlik kararı + sorumlu bankacılık tonuyla**
 birleştiren açık bir proje bulamadık — sunumdaki farklılaşma cümlesi bu.
 
+### İhtiyaç kredisi basamağı — canlıda yakalanan gerçek eksik (kapsam içi)
+
+Kullanıcı sorusu üzerine test ederken bulundu: 180.000 TL gelirli bir kullanıcıya
+600.000 TL'lik bir alışveriş için "alamazsın" deniyordu — oysa bütçesi ihtiyaç
+kredisini rahatça kaldırıyordu. Brief zaten finansman merdivenini "hazır limit,
+limit artırımı, **ihtiyaç/taşıt kredisi**" olarak sayıyor; taşıt kredisi zaten
+vardı, ihtiyaç kredisi eksikti. Ürün merdiveni artık: hazır limit → limit
+artırımı → ihtiyaç kredisi → (hiçbiri yetmezse) dürüst ret + birikim planı.
+
+Önemli sınır: **restoran/kahve faturasında ihtiyaç kredisi teklif edilmez** —
+günlük harcamayı borçlandırmak sorumlu bankacılık ilkesine aykırı olurdu. Sadece
+ürün (yüksek tutarlı eşya) akışında var. Bu, kod incelemesi + test yeniden
+yazımıyla ortaya çıktı; demo senaryosu 40.000 TL → 100.000 TL'ye taşındı çünkü
+40.000 TL artık her üç personada da bir şekilde karşılanabiliyor.
+
 ### Yapı Kredi kamuya açık verileri
 
 - [Taşıt kredisi sayfası](https://www.yapikredi.com.tr/bireysel-bankacilik/krediler/tasit-kredisi/) ve [kredi hesaplama aracı](https://www.yapikredi.com.tr/bireysel-bankacilik/hesaplama-araclari/kredi-hesaplama) — Ocak 2026 bandı **aylık %1,89–2,49**, 48 aya varan vade. Config varsayılanımız bu bandın üst ucuna çekildi (0.0249).

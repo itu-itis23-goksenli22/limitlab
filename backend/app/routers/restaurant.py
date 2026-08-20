@@ -216,6 +216,11 @@ def _apply_total(
         dti_limit=settings.dti_limit,
         installment_to_income_limit=settings.installment_to_income_limit,
         savings_rate=settings.savings_rate,
+        # Restoran/kahve faturası için ihtiyaç kredisi ASLA teklif edilmez —
+        # günlük harcama borçlandırmayla değil ya savunulabilir taksitle ya da
+        # dürüst retle çözülür (sorumlu bankacılık ilkesi). Boş liste, karar
+        # motorunun ihtiyaç kredisi denemesini tamamen atlamasını sağlar.
+        personal_loan_terms=[],
     )
     session.decision = decision
     session_store.save(session)

@@ -42,6 +42,8 @@ class OfferType(str, Enum):
     LIMIT_INCREASE = "limit_increase"
     INSTALLMENT = "installment"
     SAVINGS_PLAN = "savings_plan"
+    PERSONAL_LOAN = "personal_loan"
+    """İhtiyaç kredisi — hazır limit ve artırım kapasitesinin yetmediği tutarlar."""
     VEHICLE_LOAN = "vehicle_loan"
     HIGHER_DOWN_PAYMENT = "higher_down_payment"
     LOWER_PRICE_RANGE = "lower_price_range"
@@ -134,14 +136,41 @@ def evaluate_affordability(
     dti_limit: float = DEFAULT_DTI_LIMIT,
     installment_to_income_limit: float = DEFAULT_INSTALLMENT_TO_INCOME_LIMIT,
     savings_rate: float = DEFAULT_SAVINGS_RATE,
+    personal_loan_terms: tuple[int, ...] | list[int] = (12, 24, 36),
 ) -> AffordabilityDecision:
     """Bir satın alma tutarı için alabilirlik kararı üretir.
 
     Vadeler artan sırada denenir; bütçeye uyan **en kısa** vade seçilir — kullanıcıyı
     gereksiz uzun vadeye ve fazla faize itmemek için.
+
+    Ürün merdiveni: hazır limit -> limit artırımı -> ihtiyaç kredisi -> birikim planı.
+    Limit ürünleri tutarı karşılamıyorsa akıl "alamazsın" değil, "bu ürünle olur";
+    yalnızca bütçe de yetmiyorsa dürüst ret verilir.
     """
     if amount <= 0:
         raise ValueError("Tutar sıfırdan büyük olmalı.")
+
+    budget_line = (
+        f"Aylık {_tl(profile.monthly_income)} gelirin var; gider ve mevcut "
+        f"taksitler sonrası {_tl(profile.disposable_income)} nefes payı kalıyor."
+    )
+
+    # --- Limit ürünleri (hazır limit + artırım) tutarı karşılamıyor -------
+    # ÖNEMLİ SIRA: bu kontrol perakende vade denemesinden ÖNCE yapılır. Aksi
+    # halde büyük bir tutar kısa perakende vadelerinde (3-12 ay) yüksek taksit
+    # ürettiği için "best is None" dalına düşer ve ihtiyaç kredisi hiç
+    # denenmeden dürüst ret dönerdi — bu tam olarak canlıda yakalanan hataydı:
+    # 180.000 TL gelirli kullanıcıya 600.000 TL'lik bir alışveriş için "alamazsın"
+    # deniyordu, oysa ihtiyaç kredisiyle rahatça karşılanabiliyordu.
+    if amount > profile.funding_capacity:
+        return _evaluate_personal_loan(
+            profile, amount, budget_line,
+            monthly_rate=monthly_rate,
+            dti_limit=dti_limit,
+            installment_to_income_limit=installment_to_income_limit,
+            savings_rate=savings_rate,
+            personal_loan_terms=personal_loan_terms,
+        )
 
     terms = sorted(term_options)
     fits = [
@@ -174,12 +203,7 @@ def evaluate_affordability(
         debt_to_income=best.debt_to_income if best else None,
     )
 
-    budget_line = (
-        f"Aylık {_tl(profile.monthly_income)} gelirin var; gider ve mevcut "
-        f"taksitler sonrası {_tl(profile.disposable_income)} nefes payı kalıyor."
-    )
-
-    # --- Bütçe uymuyor: zorlamak yok, alternatif var ----------------------
+    # --- Bütçe uymuyor (limit yeterli ama taksit ağır): zorlamak yok ------
     if best is None:
         return AffordabilityDecision(
             verdict=Verdict.NOT_AFFORDABLE,
@@ -189,21 +213,6 @@ def evaluate_affordability(
                 f"En uzun vadede bile taksit/gelir oranı {_pct(installment_to_income_limit)} "
                 "eşiğini veya kalan bütçe payını aşıyor.",
                 "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
-            ],
-            metrics=metrics,
-            offers=[_savings_offer(profile, amount, savings_rate)],
-        )
-
-    # --- Limit kapasitesi yetmiyor ---------------------------------------
-    if amount > profile.funding_capacity:
-        return AffordabilityDecision(
-            verdict=Verdict.NOT_AFFORDABLE,
-            headline="Bütçen uygun ama limitin bu tutara yetmiyor.",
-            reasons=[
-                budget_line,
-                f"Kullanılabilir limitin {_tl(profile.available_limit)}, ön onaylı "
-                f"artırımla birlikte {_tl(profile.funding_capacity)}'ye çıkıyor.",
-                f"Talep edilen tutar {_tl(amount)}.",
             ],
             metrics=metrics,
             offers=[_savings_offer(profile, amount, savings_rate)],
@@ -281,6 +290,100 @@ def evaluate_affordability(
         ],
     )
 
+
+def _evaluate_personal_loan(
+    profile: UserProfile,
+    amount: float,
+    budget_line: str,
+    *,
+    monthly_rate: float,
+    dti_limit: float,
+    installment_to_income_limit: float,
+    savings_rate: float,
+    personal_loan_terms: tuple[int, ...] | list[int],
+) -> AffordabilityDecision:
+    """Hazır limit + artırım kapasitesi yetmeyen tutarlar için ihtiyaç kredisi dener.
+
+    Bulunursa: onaylı (affordable) + ihtiyaç kredisi teklifi.
+    Bulunamazsa: dürüst ret + birikim planı (borç büyütülmez).
+    """
+    kredi_vadeleri = sorted(personal_loan_terms)
+    kredi_uygun = [
+        fit
+        for term in kredi_vadeleri
+        if (
+            fit := _fits(
+                profile, amount, term,
+                monthly_rate=monthly_rate,
+                term_options=kredi_vadeleri,
+                dti_limit=dti_limit,
+                installment_to_income_limit=installment_to_income_limit,
+            )
+        )
+        is not None
+    ]
+
+    metrics = AffordabilityMetrics(
+        requested_amount=amount,
+        monthly_income=profile.monthly_income,
+        disposable_income=profile.disposable_income,
+        available_limit=profile.available_limit,
+        selected_term_months=kredi_uygun[0].term_months if kredi_uygun else None,
+        monthly_payment=kredi_uygun[0].monthly_payment if kredi_uygun else None,
+        installment_to_income=kredi_uygun[0].installment_to_income if kredi_uygun else None,
+        debt_to_income=kredi_uygun[0].debt_to_income if kredi_uygun else None,
+    )
+
+    if not kredi_uygun:
+        return AffordabilityDecision(
+            verdict=Verdict.NOT_AFFORDABLE,
+            headline="Bu alışverişi şu an rahat ödeyebileceğini söyleyemem.",
+            reasons=[
+                budget_line,
+                f"Kullanılabilir limitin {_tl(profile.available_limit)}, ön onaylı "
+                f"artırımla birlikte {_tl(profile.funding_capacity)}'ye çıkıyor.",
+                "İhtiyaç kredisiyle de en uzun vadede taksit bütçeni aşıyor.",
+                "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
+            ],
+            metrics=metrics,
+            offers=[_savings_offer(profile, amount, savings_rate)],
+        )
+
+    kredi = kredi_uygun[0]
+    return AffordabilityDecision(
+        verdict=Verdict.AFFORDABLE,
+        headline="Hazır limitin yetmiyor ama ihtiyaç kredisiyle alabilirsin.",
+        reasons=[
+            budget_line,
+            f"Limit ürünlerin en fazla {_tl(profile.funding_capacity)}'ye kadar "
+            f"çıkıyor; talep edilen tutar {_tl(amount)}.",
+            f"İhtiyaç kredisiyle {kredi.term_months} ay vadede aylık "
+            f"{_tl(kredi.monthly_payment)} taksit; taksit/gelir oranı "
+            f"{_pct(kredi.installment_to_income)} (eşiğimiz {_pct(installment_to_income_limit)}).",
+        ],
+        metrics=metrics,
+        offers=[
+            Offer(
+                type=OfferType.PERSONAL_LOAN,
+                title=f"İhtiyaç kredisi · {kredi.term_months} ay",
+                description=f"{_tl(amount)} kredi, aylık {_tl(kredi.monthly_payment)}",
+                amount=amount,
+                term_months=kredi.term_months,
+                monthly_payment=kredi.monthly_payment,
+            ),
+            *[
+                Offer(
+                    type=OfferType.INSTALLMENT,
+                    title=f"{f.term_months} ay vade",
+                    description=f"Aylık {_tl(f.monthly_payment)}",
+                    amount=amount,
+                    term_months=f.term_months,
+                    monthly_payment=f.monthly_payment,
+                )
+                for f in kredi_uygun
+            ],
+        ],
+    )
 
 def _savings_offer(profile: UserProfile, amount: float, savings_rate: float) -> Offer:
     """Alabilirlik olumsuzsa sunulan alternatif: birikim planı."""

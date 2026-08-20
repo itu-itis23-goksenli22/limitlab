@@ -65,23 +65,36 @@ def test_amount_above_funding_capacity_is_not_affordable():
     d = evaluate(56_000)  # kapasite 32.000 + 25.000 = 57.000 ... altında
     assert d.verdict is Verdict.NEEDS_LIMIT_INCREASE
 
-    d2 = evaluate(58_000)
-    assert d2.verdict is Verdict.NOT_AFFORDABLE
+
+def test_capacity_slightly_exceeded_offers_a_personal_loan():
+    """Limit ürünleri yetmiyor ama bütçe ihtiyaç kredisini kaldırıyorsa
+    'alamazsın' denmez — merdivenin bir sonraki basamağı denenir."""
+    d = evaluate(58_000)  # kapasite 57.000'i az aşıyor
+    assert d.verdict is Verdict.AFFORDABLE
+    assert any(o.type is OfferType.PERSONAL_LOAN for o in d.offers)
+
+
+def test_amount_beyond_personal_loan_capacity_is_not_affordable():
+    """İhtiyaç kredisiyle de karşılanamayan tutarda dürüst ret hâlâ geçerli."""
+    d = evaluate(500_000)
+    assert d.verdict is Verdict.NOT_AFFORDABLE
+    assert all(o.type is not OfferType.PERSONAL_LOAN for o in d.offers)
 
 
 # --- Sorumlu bankacılık ------------------------------------------------
 
 
 def test_unaffordable_purchase_offers_savings_plan_not_debt():
-    d = evaluate(300_000)
+    """500.000 TL: hazır limit, artırım VE ihtiyaç kredisinin hiçbiri yetmez."""
+    d = evaluate(500_000)
 
     assert d.verdict is Verdict.NOT_AFFORDABLE
     assert [o.type for o in d.offers] == [OfferType.SAVINGS_PLAN]
-    assert all(o.type is not OfferType.LIMIT_INCREASE for o in d.offers)
+    assert all(o.type not in (OfferType.LIMIT_INCREASE, OfferType.PERSONAL_LOAN) for o in d.offers)
 
 
 def test_savings_plan_estimates_a_duration():
-    offer = evaluate(300_000).offers[0]
+    offer = evaluate(500_000).offers[0]
     assert offer.term_months and offer.term_months > 0
     assert "faiz ödemeden" in offer.description
 
