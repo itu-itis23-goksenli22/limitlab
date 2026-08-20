@@ -1,5 +1,5 @@
 import type { PriceRange, VehicleAnalysis } from "../types/contract";
-import { formatRange } from "../format";
+import { RangeBar } from "./RangeBar";
 
 const CONFIDENCE_LABEL: Record<string, string> = {
   high: "Yüksek güven",
@@ -27,17 +27,11 @@ export function VehicleResultCard({ analysis, price }: Props) {
         </span>
       </div>
 
-      {price && (
-        <dl className="pricelist">
-          <div className="pricelist__row">
-            <dt>Sıfır</dt>
-            <dd>{formatRange(price.newMin, price.newMax)}</dd>
-          </div>
-          <div className="pricelist__row">
-            <dt>2. el</dt>
-            <dd>{formatRange(price.usedMin, price.usedMax)}</dd>
-          </div>
-        </dl>
+      {price && price.newMin != null && price.newMax != null && (
+        <RangeBar label="Sıfır" min={price.newMin} max={price.newMax} />
+      )}
+      {price && price.usedMin != null && price.usedMax != null && (
+        <RangeBar label="2. el" min={price.usedMin} max={price.usedMax} />
       )}
 
       {price && (

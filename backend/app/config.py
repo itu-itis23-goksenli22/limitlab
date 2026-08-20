@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     """Boşsa oturumlar bellekte tutulur (tek süreç). Serverless dağıtımda
     (Vercel) zorunlu: her istek farklı instance'a düşebilir."""
 
+    # --- Fiyat verisi ------------------------------------------------------
+    vehicle_price_table_path: str = "contracts/price-data/vehicle_prices.json"
+    """Önceden üretilmiş araç fiyat tablosu (repo köküne göre). Boş/yok ise
+    koddaki küçük tablo kullanılır. Üretim: backend/scripts/fiyat_tablosu_uret.py
+    — web-search'lü Gemini'yle TEK SEFER çalışır, çalışma anında dış çağrı yok."""
+
     # --- Upload / API ----------------------------------------------------
     max_upload_mb: int = 10
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]

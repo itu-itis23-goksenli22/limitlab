@@ -1,13 +1,12 @@
 import type { Decision } from "../types/contract";
 import { formatTL, formatTLKurus } from "../format";
+import { Gauge } from "./Gauge";
 
 const VERDICT: Record<Decision["verdict"], { label: string; tone: string }> = {
   affordable: { label: "Uygun", tone: "high" },
   needs_limit_increase: { label: "Limit artırımı gerekli", tone: "medium" },
   not_affordable: { label: "Şimdilik uygun değil", tone: "low" },
 };
-
-const pct = (value: number | null) => (value == null ? "-" : `%${(value * 100).toFixed(0)}`);
 
 /** Alabilirlik değerlendirmesi — kararın gerekçeleri her zaman gösterilir. */
 export function DecisionCard({ decision }: { decision: Decision }) {
@@ -42,19 +41,18 @@ export function DecisionCard({ decision }: { decision: Decision }) {
             <dd>{formatTLKurus(m.monthlyPayment)}</dd>
           </div>
         )}
-        <div className="pricelist__row">
-          <dt>Taksit / gelir</dt>
-          <dd>
-            {pct(m.installmentToIncome)} <span className="muted">· eşik %30</span>
-          </dd>
-        </div>
-        <div className="pricelist__row">
-          <dt>Toplam borç / gelir</dt>
-          <dd>
-            {pct(m.debtToIncome)} <span className="muted">· eşik %50</span>
-          </dd>
-        </div>
       </dl>
+
+      {(m.installmentToIncome != null || m.debtToIncome != null) && (
+        <div className="gauges">
+          {m.installmentToIncome != null && (
+            <Gauge label="Taksit / gelir" ratio={m.installmentToIncome} threshold={0.3} />
+          )}
+          {m.debtToIncome != null && (
+            <Gauge label="Toplam borç / gelir" ratio={m.debtToIncome} threshold={0.5} />
+          )}
+        </div>
+      )}
     </div>
   );
 }

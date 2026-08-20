@@ -8,7 +8,10 @@ Gerçek fiyat kaynağı bağlandığında sadece bu dosya değişir.
 
 from __future__ import annotations
 
+import json
 import logging
+from functools import lru_cache
+from pathlib import Path
 
 from app.models.vehicle import PriceRange, VehicleCategory
 
@@ -56,6 +59,53 @@ _BRAND_MULTIPLIERS: dict[str, float] = {
 }
 
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+@lru_cache
+def _model_prices() -> dict[tuple[str, str], tuple[float, float, float, float]]:
+    """Fiyat tablosu: koddaki çekirdek + varsa önceden üretilmiş JSON.
+
+    JSON, script'le tek sefer üretilir (bkz. config.vehicle_price_table_path);
+    çalışma anında hiçbir web/LLM çağrısı yapılmaz. JSON'daki kayıtlar koddaki
+    aynı anahtarı ezer — güncel veri kazanır.
+    """
+    from app.config import get_settings
+
+    tablo = dict(_MODEL_PRICES)
+    yol_ayari = get_settings().vehicle_price_table_path
+    if not yol_ayari:
+        return tablo
+
+    yol = Path(yol_ayari)
+    if not yol.is_absolute():
+        yol = _REPO_ROOT / yol
+    if not yol.is_file():
+        logger.info("Üretilmiş fiyat tablosu yok (%s); koddaki çekirdek kullanılıyor.", yol)
+        return tablo
+
+    try:
+        veri = json.loads(yol.read_text(encoding="utf-8"))
+        for kayit in veri["entries"]:
+            anahtar = (_norm(kayit["brand"]), _norm(kayit["model"]))
+            tablo[anahtar] = (
+                float(kayit["newMin"]), float(kayit["newMax"]),
+                float(kayit["usedMin"]), float(kayit["usedMax"]),
+            )
+        logger.info(
+            "Fiyat tablosu yüklendi: %d kayıt (%s, üretim: %s)",
+            len(veri["entries"]), yol.name, veri.get("generatedAt", "?"),
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.warning("Fiyat tablosu okunamadı (%s); koddaki çekirdek kullanılıyor.", exc)
+    return tablo
+
+
+def reset_price_table() -> None:
+    """Testler için."""
+    _model_prices.cache_clear()
+
+
 def _norm(value: str | None) -> str:
     return (value or "").strip().lower()
 
@@ -70,9 +120,10 @@ def get_price_range(
     Hiçbir bilgi yoksa None döner — orchestrator bu durumda fiyat göstermez,
     önce kullanıcıya soru sorar.
     """
+    tablo = _model_prices()
     key = (_norm(brand), _norm(model))
-    if key in _MODEL_PRICES:
-        new_min, new_max, used_min, used_max = _MODEL_PRICES[key]
+    if key in tablo:
+        new_min, new_max, used_min, used_max = tablo[key]
         return PriceRange(
             newMin=new_min, newMax=new_max, usedMin=used_min, usedMax=used_max
         )

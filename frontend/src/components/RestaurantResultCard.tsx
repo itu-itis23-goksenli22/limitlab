@@ -1,5 +1,6 @@
 import type { RestaurantAnalysis } from "../types/contract";
-import { formatRange, formatTL } from "../format";
+import { formatTL } from "../format";
+import { RangeBar } from "./RangeBar";
 
 const VENUE_LABEL: Record<string, string> = {
   restaurant: "Restoran",
@@ -39,13 +40,14 @@ export function RestaurantResultCard({ analysis, estimatedTotal }: Props) {
         </div>
       )}
 
+      {aralikVar && (
+        <RangeBar
+          label="Kişi başı"
+          min={analysis.perPersonMin!}
+          max={analysis.perPersonMax!}
+        />
+      )}
       <dl className="pricelist">
-        {aralikVar && (
-          <div className="pricelist__row">
-            <dt>Kişi başı</dt>
-            <dd>{formatRange(analysis.perPersonMin, analysis.perPersonMax)}</dd>
-          </div>
-        )}
         {analysis.peopleCount != null && (
           <div className="pricelist__row">
             <dt>Kişi sayısı</dt>

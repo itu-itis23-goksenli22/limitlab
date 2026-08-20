@@ -11,6 +11,8 @@ import os
 os.environ["VLM_PROVIDER"] = "mock"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["VLM_BASE_URL"] = ""
+# Testler koddaki çekirdek tabloyla koşar; üretilmiş JSON sayıları değiştirebilir.
+os.environ["VEHICLE_PRICE_TABLE_PATH"] = ""
 
 import pytest  # noqa: E402
 

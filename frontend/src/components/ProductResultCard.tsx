@@ -1,5 +1,5 @@
 import type { ProductAnalysis } from "../types/contract";
-import { formatRange } from "../format";
+import { RangeBar } from "./RangeBar";
 
 const CONFIDENCE_LABEL: Record<string, string> = {
   high: "Yüksek güven",
@@ -29,12 +29,11 @@ export function ProductResultCard({ analysis }: { analysis: ProductAnalysis }) {
       )}
 
       {fiyatVar && (
-        <dl className="pricelist">
-          <div className="pricelist__row">
-            <dt>Tahmini fiyat</dt>
-            <dd>{formatRange(analysis.estimatedPriceMin, analysis.estimatedPriceMax)}</dd>
-          </div>
-        </dl>
+        <RangeBar
+          label="Tahmini fiyat aralığı"
+          min={analysis.estimatedPriceMin!}
+          max={analysis.estimatedPriceMax!}
+        />
       )}
 
       <p className="card__note">

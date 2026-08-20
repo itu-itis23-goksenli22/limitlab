@@ -473,3 +473,74 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   cursor: pointer;
 }
 .persona:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* --- Aralık çubuğu --------------------------------------------------- */
+.rangebar { margin: 10px 0 4px; }
+.rangebar__head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.rangebar__label { font-size: 12px; color: var(--muted); }
+.rangebar__marker-value { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.rangebar__track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.rangebar__band {
+  position: absolute;
+  inset: 2px 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent));
+  opacity: 0.75;
+}
+.rangebar__tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--text);
+  transform: translateX(-50%);
+}
+.rangebar__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Eşik göstergesi -------------------------------------------------- */
+.gauges { display: grid; gap: 12px; margin-top: 14px; }
+.gauge__head { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.gauge__label { font-size: 12px; color: var(--muted); }
+.gauge__value { font-size: 12px; font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
+.gauge__value--over { color: var(--danger); }
+
+.gauge__track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.gauge__fill {
+  position: absolute;
+  inset: 1px auto 1px 1px;
+  min-width: 4px;
+  border-radius: 999px;
+  background: var(--ok);
+  transition: width 0.3s ease;
+}
+.gauge__fill--over { background: var(--danger); }
+.gauge__threshold {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--warn);
+  transform: translateX(-50%);
+}
