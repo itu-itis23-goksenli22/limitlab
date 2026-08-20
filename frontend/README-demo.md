@@ -12,8 +12,11 @@ Ardından `dist/` içindeki JS ve CSS tek bir HTML'e gömülür (bkz. sohbet ge�
 paketleme adımı). Demo motoru:
 
 - `src/api/demoEngine.ts` — karar motoru ve niyet tespitinin TypeScript karşılığı.
-  Eşikler backend ile birebir aynı (%30 taksit/gelir, %50 DTI, nefes payı > 0).
 - `src/api/demoChat.ts` — sohbet durum makinesi, `routers/chat.py`nin tarayıcı hali.
 
-Backend'deki kurallar değişirse bu iki dosya da güncellenmeli — kasıtlı bir kopya,
-tek kaynak değil.
+Eşikler ve demo profili artık kopyalanmıyor: her ikisi de
+[`contracts/decision-rules.json`](../contracts/decision-rules.json) dosyasından okunur,
+backend de aynı dosyayı kullanır. Eşik değişince demo kendiliğinden aynı sonucu verir.
+
+Kopya olan tek şey **formüller ve metinler** (anüite, gerekçe cümleleri). Karar
+mantığında yapısal bir değişiklik olursa bu iki dosya da güncellenmeli.

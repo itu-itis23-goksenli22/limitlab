@@ -1,11 +1,6 @@
 import type { PriceRange, VehicleAnalysis } from "../types/contract";
 import { formatRange } from "../format";
-
-const CONFIDENCE_LABEL: Record<string, string> = {
-  high: "Yüksek güven",
-  medium: "Orta güven",
-  low: "Düşük güven",
-};
+import { ConfidenceChip } from "./ConfidenceChip";
 
 interface Props {
   analysis: VehicleAnalysis;
@@ -22,27 +17,45 @@ export function VehicleResultCard({ analysis, price }: Props) {
         <span className="card__title">
           {arac ? `${arac} olarak tahmin edildi` : "Araç tanınamadı"}
         </span>
-        <span className={`badge badge--${analysis.confidence}`}>
-          {CONFIDENCE_LABEL[analysis.confidence]}
-        </span>
+        <ConfidenceChip level={analysis.confidence} />
       </div>
 
-      {price && (
-        <dl className="pricelist">
-          <div className="pricelist__row">
-            <dt>Sıfır</dt>
-            <dd>{formatRange(price.newMin, price.newMax)}</dd>
-          </div>
-          <div className="pricelist__row">
-            <dt>2. el</dt>
-            <dd>{formatRange(price.usedMin, price.usedMax)}</dd>
-          </div>
-        </dl>
+      {/*
+        Fiyat tablosu YALNIZCA bu model için gerçek verimiz varsa çizilir.
+        basis="category" gövde tipinden kaba bir tahmindir; onu bu aracın fiyatı
+        gibi göstermek Murat 131'e "sıfır 1.800.000 TL" dedirtiyordu. O durumda
+        asistan zaten kullanıcıya fiyatı soruyor.
+      */}
+      {price?.basis === "model" && (
+        <>
+          <dl className="pricelist">
+            {price.newMin != null ? (
+              <div className="pricelist__row">
+                <dt>Sıfır</dt>
+                <dd>{formatRange(price.newMin, price.newMax)}</dd>
+              </div>
+            ) : (
+              price.productionEndedYear != null && (
+                <div className="pricelist__row">
+                  <dt>Sıfır</dt>
+                  <dd className="muted">{price.productionEndedYear}'de üretimden kalktı</dd>
+                </div>
+              )
+            )}
+            {price.usedMin != null && (
+              <div className="pricelist__row">
+                <dt>2. el</dt>
+                <dd>{formatRange(price.usedMin, price.usedMax)}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="card__note">Fiyatlar tahmini aralıktır, kesin teklif değildir.</p>
+        </>
       )}
 
-      {price && (
+      {price?.basis === "category" && (
         <p className="card__note">
-          Fiyatlar tahmini aralıktır, kesin teklif değildir.
+          Bu model için fiyat verim yok — tahmin uydurmak yerine sana soruyorum.
         </p>
       )}
     </div>

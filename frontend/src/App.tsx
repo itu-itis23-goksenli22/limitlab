@@ -16,6 +16,7 @@ import { OfferList } from "./components/OfferList";
 import { ProductResultCard } from "./components/ProductResultCard";
 import { RestaurantResultCard } from "./components/RestaurantResultCard";
 import { VehicleResultCard } from "./components/VehicleResultCard";
+import { YapiKrediMark } from "./components/YapiKrediMark";
 import { formatTL } from "./format";
 import type {
   ChatResponse,
@@ -63,6 +64,7 @@ type Message =
       kind: "loan";
       price: PriceRange;
       condition: VehicleCondition;
+      confirmedPrice: number | null;
     };
 
 const GREETING =
@@ -88,6 +90,13 @@ export default function App() {
 
   const chatRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
+  /** Yüklenen fotoğrafların blob adresleri — sohbet kapanınca serbest bırakılır. */
+  const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    const urls = objectUrls.current;
+    return () => urls.forEach(URL.revokeObjectURL);
+  }, []);
 
   useEffect(() => {
     fetchUserProfile().then(setProfile).catch(() => setProfile(null));
@@ -185,10 +194,13 @@ export default function App() {
     }
 
     // Araç akışında sıfır/2. el seçildiyse kredi kartını aç.
+    // Tercih backend'den geliyor; sabit "used" yazmak sıfır araçta yanlış
+    // fiyattan taksit hesaplatıyordu.
     if (res.scenario === "vehicle" && !res.needsClarification && res.price) {
       yeni.push({
         id: id(), role: "assistant", kind: "loan",
-        price: res.price, condition: "used",
+        price: res.price, condition: res.condition ?? "used",
+        confirmedPrice: res.confirmedPrice,
       });
     }
 
@@ -209,10 +221,9 @@ export default function App() {
   };
 
   const handlePhoto = (file: File) => {
-    push({
-      id: id(), role: "user", kind: "image",
-      imageUrl: URL.createObjectURL(file), fileName: file.name,
-    });
+    const imageUrl = URL.createObjectURL(file);
+    objectUrls.current.push(imageUrl);
+    push({ id: id(), role: "user", kind: "image", imageUrl, fileName: file.name });
     return run(async () => render(await sendChat({ image: file, sessionId })));
   };
 
@@ -234,16 +245,44 @@ export default function App() {
   /** Sadece son hızlı yanıt grubu tıklanabilir. */
   const lastQuickId = [...messages].reverse().find((m) => m.kind === "quickReplies")?.id;
 
+  // Toplam limitin ne kadarı hâlâ kullanılabilir. Profil yokken çubuk boş.
+  const availablePct =
+    profile && profile.totalLimit > 0
+      ? Math.round(Math.min(100, Math.max(0, (profile.availableLimit / profile.totalLimit) * 100)))
+      : 0;
+
   return (
     <div className="app">
       <header className="header">
-        <div>
-          <h1 className="header__title">Limitini Konuştur</h1>
-          <p className="header__subtitle">
-            {profile ? `Kullanılabilir limit ${formatTL(profile.availableLimit)}` : "Prototip"}
-          </p>
+        <div className="header__bar">
+          <YapiKrediMark className="header__mark" />
+          <div className="header__id">
+            <h1 className="header__title">Limitini Konuştur</h1>
+            <p className="header__subtitle">{profile?.displayName ?? "Prototip"}</p>
+          </div>
+          {USE_MOCK && <span className="header__flag">mock veri</span>}
         </div>
-        {USE_MOCK && <span className="header__flag">mock veri</span>}
+
+        {/* Profil gelmeden de yüksekliği koruyor; yüklenince başlık zıplamıyor. */}
+        <div className="header__limit">
+          <div className="header__limit-head">
+            <span className="header__limit-label">Kullanılabilir limit</span>
+            <span className="header__limit-value">
+              {formatTL(profile?.availableLimit)}
+              <span className="header__limit-total"> / {formatTL(profile?.totalLimit)}</span>
+            </span>
+          </div>
+          <div
+            className="header__meter"
+            role="progressbar"
+            aria-label="Toplam limitin kullanılabilir oranı"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={availablePct}
+          >
+            <span className="header__meter-fill" style={{ width: `${availablePct}%` }} />
+          </div>
+        </div>
       </header>
 
       <main className="chat" ref={chatRef}>
@@ -306,7 +345,7 @@ export default function App() {
               case "quickReplies":
                 return (
                   <MessageBubble key={m.id} role="assistant">
-                    <div className="chips">
+                    <div className="chips chips--replies">
                       {m.replies.map((r) => (
                         <button
                           key={r.value}
@@ -325,7 +364,11 @@ export default function App() {
               case "loan":
                 return (
                   <MessageBubble key={m.id} role="assistant">
-                    <LoanSimulatorCard price={m.price} condition={m.condition} />
+                    <LoanSimulatorCard
+                      price={m.price}
+                      condition={m.condition}
+                      confirmedPrice={m.confirmedPrice}
+                    />
                   </MessageBubble>
                 );
             }

@@ -1,5 +1,5 @@
 import type { Decision } from "../types/contract";
-import { formatTL, formatTLKurus } from "../format";
+import { formatPct, formatTL, formatTLKurus } from "../format";
 
 const VERDICT: Record<Decision["verdict"], { label: string; tone: string }> = {
   affordable: { label: "Uygun", tone: "high" },
@@ -7,7 +7,6 @@ const VERDICT: Record<Decision["verdict"], { label: string; tone: string }> = {
   not_affordable: { label: "Şimdilik uygun değil", tone: "low" },
 };
 
-const pct = (value: number | null) => (value == null ? "-" : `%${(value * 100).toFixed(0)}`);
 
 /** Alabilirlik değerlendirmesi — kararın gerekçeleri her zaman gösterilir. */
 export function DecisionCard({ decision }: { decision: Decision }) {
@@ -45,13 +44,14 @@ export function DecisionCard({ decision }: { decision: Decision }) {
         <div className="pricelist__row">
           <dt>Taksit / gelir</dt>
           <dd>
-            {pct(m.installmentToIncome)} <span className="muted">· eşik %30</span>
+            {formatPct(m.installmentToIncome)}{" "}
+            <span className="muted">· eşik {formatPct(m.installmentToIncomeLimit)}</span>
           </dd>
         </div>
         <div className="pricelist__row">
           <dt>Toplam borç / gelir</dt>
           <dd>
-            {pct(m.debtToIncome)} <span className="muted">· eşik %50</span>
+            {formatPct(m.debtToIncome)} <span className="muted">· eşik {formatPct(m.dtiLimit)}</span>
           </dd>
         </div>
       </dl>

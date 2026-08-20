@@ -8,16 +8,6 @@ interface Props {
   onDecide: (offer: Offer, action: OfferAction) => void;
 }
 
-const OFFER_LABEL: Record<OfferType, string> = {
-  ready_limit: "Hazır limit",
-  limit_increase: "Limit artırımı",
-  installment: "Taksit",
-  savings_plan: "Birikim",
-  vehicle_loan: "Taşıt kredisi",
-  higher_down_payment: "Peşinat",
-  lower_price_range: "Alternatif",
-};
-
 /**
  * Teklif kartları. Taksit seçenekleri ayrı teklif değil, seçilen teklifin vade
  * varyantlarıdır; bu yüzden kabul/ret düğmeleri yalnızca asıl teklifte olur.
@@ -31,29 +21,32 @@ export function OfferList({ offers, outcome, disabled, onDecide }: Props) {
 
   return (
     <div className="offers">
-      {primary.map((offer) => {
+      {primary.map((offer, index) => {
         const secildi = outcome?.type === offer.type;
+        // Yalnızca ilk teklif öne çıkar: hepsi vurgulanınca hiçbiri vurgulanmıyor.
+        const onerilen = index === 0;
 
         return (
           <div
             key={offer.type}
-            className={`offer offer--primary ${secildi ? "offer--chosen" : ""}`}
+            className={`offer ${onerilen ? "offer--primary" : ""} ${secildi ? "offer--chosen" : ""}`}
           >
+            {/* Tür etiketi kaldırıldı: başlık zaten aynı şeyi söylüyordu
+                ("Hazır limit" rozeti + "Hazır limitini kullan" başlığı). */}
             <div className="offer__head">
-              <span className="tag">{OFFER_LABEL[offer.type]}</span>
+              <p className="offer__title">{offer.title}</p>
               {offer.amount != null && (
                 <span className="offer__amount">{formatTL(offer.amount)}</span>
               )}
             </div>
 
-            <p className="offer__title">{offer.title}</p>
             <p className="offer__desc">{offer.description}</p>
 
             {!outcome && (
               <div className="offer__actions">
                 <button
                   type="button"
-                  className="btn btn--primary"
+                  className={`btn ${onerilen ? "btn--primary" : "btn--outline"}`}
                   disabled={disabled}
                   onClick={() => onDecide(offer, "accept")}
                 >
@@ -80,7 +73,9 @@ export function OfferList({ offers, outcome, disabled, onDecide }: Props) {
       })}
 
       {installments.length > 0 && (
-        <div className="offer">
+        /* Bir teklif değil, seçilen teklifin vade varyantları — bu yüzden
+           kart yüzeyi değil, sessiz bir bilgi bloğu. */
+        <div className="offer offer--info">
           <p className="offer__title">Vade seçenekleri</p>
           <dl className="pricelist">
             {installments.map((o) => (

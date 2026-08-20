@@ -158,3 +158,55 @@ def test_unanswered_restaurant_offer_stays_pending(client: TestClient):
     client.post("/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500})
 
     assert [s.session_id for s in session_store.pending_offers()] == [sid]
+
+
+# --- Teklif kabul/ret (ürün akışıyla ortak uç) -------------------------
+
+
+def _decided_session(client: TestClient) -> tuple[str, list[str]]:
+    """Karar verilmiş bir restoran oturumu + sunulan teklif tipleri."""
+    sid = _upload(client).json()["sessionId"]
+    _clarify(client, sid, "district", "Kadıköy")
+    body = client.post(
+        "/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500}
+    ).json()
+    return sid, [o["type"] for o in body["decision"]["offers"]]
+
+
+def test_restaurant_offer_can_be_accepted(client: TestClient):
+    """Senaryo B teklifi /product/offer ile yanıtlanır; oturum tipi engel olmamalı.
+
+    Regresyon: uç yalnızca ProductSession kabul ettiği için restoran akışında
+    "Kabul et" 404 dönüyordu ve senaryo teklif ekranında tıkanıyordu.
+    """
+    sid, teklifler = _decided_session(client)
+
+    resp = client.post(
+        "/api/v1/product/offer",
+        json={"sessionId": sid, "offerType": teklifler[0], "action": "accept"},
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["action"] == "accept"
+
+
+def test_answered_restaurant_offer_leaves_the_pending_list(client: TestClient):
+    sid, teklifler = _decided_session(client)
+
+    client.post(
+        "/api/v1/product/offer",
+        json={"sessionId": sid, "offerType": teklifler[0], "action": "reject"},
+    )
+
+    assert session_store.pending_offers() == []
+
+
+def test_restaurant_offer_must_exist_in_the_session(client: TestClient):
+    sid, _ = _decided_session(client)
+
+    resp = client.post(
+        "/api/v1/product/offer",
+        json={"sessionId": sid, "offerType": "vehicle_loan", "action": "accept"},
+    )
+
+    assert resp.status_code == 422

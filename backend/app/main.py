@@ -46,5 +46,7 @@ def health() -> dict:
     return {
         "status": "ok",
         "vlmProvider": settings.vlm_provider,
+        "textProvider": settings.text_provider,
+        "sendsDataOutsideBank": "gemini" in (settings.vlm_provider, settings.text_provider),
         "loanMonthlyRate": settings.loan_monthly_rate,
     }

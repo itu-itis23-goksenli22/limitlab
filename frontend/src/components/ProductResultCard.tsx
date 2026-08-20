@@ -1,11 +1,6 @@
 import type { ProductAnalysis } from "../types/contract";
 import { formatRange } from "../format";
-
-const CONFIDENCE_LABEL: Record<string, string> = {
-  high: "Yüksek güven",
-  medium: "Orta güven",
-  low: "Düşük güven",
-};
+import { ConfidenceChip } from "./ConfidenceChip";
 
 export function ProductResultCard({ analysis }: { analysis: ProductAnalysis }) {
   const urun = [analysis.brand, analysis.productName].filter(Boolean).join(" ");
@@ -15,9 +10,7 @@ export function ProductResultCard({ analysis }: { analysis: ProductAnalysis }) {
     <div className="card">
       <div className="card__head">
         <span className="card__title">{urun || "Ürün tanınamadı"}</span>
-        <span className={`badge badge--${analysis.confidence}`}>
-          {CONFIDENCE_LABEL[analysis.confidence]}
-        </span>
+        <ConfidenceChip level={analysis.confidence} />
       </div>
 
       {analysis.attributes.length > 0 && (

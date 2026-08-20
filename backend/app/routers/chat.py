@@ -4,26 +4,41 @@ Kullanıcı serbest metin yazabilir, fotoğraf yükleyebilir ya da ikisini birde
 gönderebilir. Orchestrator niyeti tespit edip doğru senaryoya yönlendirir; niyet
 çıkaramazsa uydurmak yerine sorar.
 
-    metin              -> niyet tespiti / bekleyen soruya yanıt
-    fotoğraf + niyet   -> ilgili senaryo analizi
-    fotoğraf, niyetsiz -> "ürün mü, araç mı, mekân mı?" diye sorar
+    metin                 -> niyet tespiti / bekleyen soruya yanıt
+    fotoğraf + niyet      -> ilgili senaryo analizi
+    fotoğraf, niyetsiz    -> önce sahne ön elemesi; fotoğraftaki konu netse
+                             doğrudan o senaryoya gider, SORMAZ
+    kadrajda iki konu     -> gördüklerini isimlendirerek sorar
+
+Akış adımları `services/flow.py` içinden gelir — REST uçlarıyla birebir aynı
+mantık, kopyası değil. Kullanıcıya giden cümleler `services/composer.py`
+üzerinden geçer: gerçekler kural motorundan, ifade oradan.
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import Settings, get_settings
 from app.models.chat import ChatResponse, QuickReply, Scenario
-from app.models.decision import DecisionModel
+from app.models.scene import Scene, SceneTriage
 from app.routers import product as product_router
 from app.routers import restaurant as restaurant_router
 from app.routers import vehicle as vehicle_router
-from app.services import conversation, intent_service, session_store, user_profile
+from app.services import (
+    composer,
+    conversation,
+    flow,
+    intent_service,
+    price_service,
+    session_store,
+    user_profile,
+)
 from app.services.intent_service import Intent
-from app.services.session_store import ProductSession, RestaurantSession, VehicleSession
+from app.services.session_store import ProductSession, RestaurantSession, Session, VehicleSession
 from app.services.upload import read_image
 from app.services.vlm_client import VLMError, build_vlm_client
 
@@ -42,6 +57,52 @@ _INTENT_TO_SCENARIO = {
     Intent.VEHICLE: Scenario.VEHICLE,
     Intent.RESTAURANT: Scenario.RESTAURANT,
 }
+
+_SCENE_TO_SCENARIO = {
+    Scene.PRODUCT: Scenario.PRODUCT,
+    Scene.VEHICLE: Scenario.VEHICLE,
+    Scene.RESTAURANT: Scenario.RESTAURANT,
+}
+
+#: Hızlı yanıt düğmesinin değeri — niyet tespitinden geri geçebilmeli.
+_SCENE_TO_WORD = {
+    Scene.PRODUCT: "ürün",
+    Scene.VEHICLE: "araç",
+    Scene.RESTAURANT: "restoran",
+}
+
+
+@dataclass(frozen=True)
+class _Turn:
+    """O turun bağlamı — yanıtın kullanıcıya ve fotoğrafa değmesi için."""
+
+    settings: Settings
+    user_message: str | None = None
+    observation: str | None = None
+    """Sahne ön elemesinin "fotoğrafta ne var" özeti."""
+    intent: Intent | None = None
+    """Tespit edilen niyet — composer tonunu buna göre ayarlıyor."""
+
+
+def _voice(
+    facts: str, question: str | None, turn: _Turn, scenario: Scenario | None = None
+) -> composer.Composed:
+    """Kural motorunun metnini asistanın cümlesine çevirir.
+
+    `template` sağlayıcısında birebir aynı metin döner; testler ve demo bundan
+    etkilenmez.
+    """
+    return composer.compose(
+        composer.Brief(
+            facts=facts,
+            question=question,
+            user_message=turn.user_message,
+            observation=turn.observation,
+            scenario=scenario.value if scenario else None,
+            intent=turn.intent.value if turn.intent else None,
+        ),
+        turn.settings,
+    )
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -76,24 +137,85 @@ def _handle_image(
 ) -> ChatResponse:
     data = read_image(image, settings)
     filename = image.filename or ""
+    turn = _Turn(settings=settings, user_message=message, intent=intent)
 
-    secilen = scenario or _INTENT_TO_SCENARIO.get(intent) if intent else scenario
+    # Açık senaryo her zaman önce gelir; yoksa kullanıcının yazdığı metinden türetilir.
+    secilen = scenario or (_INTENT_TO_SCENARIO.get(intent) if intent else None)
+    if secilen is not None:
+        return _analyze(secilen, data, filename, session_id, turn)
 
-    if secilen is None:
-        # Uydurma yok: hangi senaryoda olduğumuzu bilmiyorsak soruyoruz.
-        # Fotoğraf saklanır, kullanıcı yanıtlayınca yeniden yüklemesi gerekmez.
-        sid = session_id or session_store.new_session_id()
-        session_store.save_pending_image(sid, data, filename)
-        return ChatResponse(
-            sessionId=sid,
-            message="Fotoğrafı aldım.",
-            needsClarification=True,
-            clarificationField="scenario",
-            clarificationQuestion=intent_service.SCENARIO_QUESTION,
-            quickReplies=_SCENARIO_REPLIES,
+    # Kullanıcı ne olduğunu söylemedi. SORMADAN ÖNCE FOTOĞRAFA BAK: apaçık bir araba
+    # fotoğrafına "bu bir ürün mü, araç mı?" diye sormak asistanı kör gösteriyordu.
+    try:
+        triage = build_vlm_client(settings).triage(data, filename)
+    except VLMError as exc:
+        logger.error("Sahne ön elemesi başarısız: %s", exc)
+        raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
+
+    hedef = triage.routable_scene
+    logger.info(
+        "sahne: '%s' -> %s (aday=%d, soru=%s)",
+        filename,
+        triage.scene.value,
+        len(triage.candidates),
+        triage.needsClarification,
+    )
+
+    if hedef is not None:
+        return _analyze(
+            _SCENE_TO_SCENARIO[hedef],
+            data,
+            filename,
+            session_id,
+            _Turn(
+                settings=settings,
+                user_message=message,
+                observation=triage.summary,
+                intent=intent,
+            ),
         )
 
-    return _analyze(secilen, data, filename, session_id, settings)
+    # Gerçekten belirsiz: kadrajda birden fazla konu var ya da hiçbiri seçilemedi.
+    return _ask_which_subject(triage, data, filename, session_id, turn)
+
+
+def _ask_which_subject(
+    triage: SceneTriage,
+    data: bytes,
+    filename: str,
+    session_id: str | None,
+    turn: _Turn,
+) -> ChatResponse:
+    """Kadrajda birden fazla konu varsa gördüklerini isimlendirerek sorar.
+
+    Fotoğraf saklanır; kullanıcı yanıtlayınca yeniden yüklemesi gerekmez.
+    """
+    sid = session_id or session_store.new_session_id()
+    session_store.save_pending_image(sid, data, filename)
+
+    # Düğmeler modelin gerçekten gördüğü konular olsun: "ayakkabı" / "araba".
+    replies = [
+        QuickReply(label=aday.label, value=_SCENE_TO_WORD[aday.scene])
+        for aday in triage.candidates
+        if aday.scene in _SCENE_TO_WORD
+    ] or _SCENARIO_REPLIES
+
+    facts = (
+        f"Fotoğrafta {triage.summary} görüyorum."
+        if triage.summary
+        else "Fotoğrafı aldım ama içindekini net seçemedim."
+    )
+    soru = triage.clarificationQuestion or intent_service.SCENARIO_QUESTION
+    soylenen = _voice(facts, soru, turn)
+
+    return ChatResponse(
+        sessionId=sid,
+        message=soylenen.message,
+        needsClarification=True,
+        clarificationField="scenario",
+        clarificationQuestion=soylenen.question,
+        quickReplies=replies,
+    )
 
 
 def _analyze(
@@ -101,44 +223,49 @@ def _analyze(
     data: bytes,
     filename: str,
     session_id: str | None,
-    settings: Settings,
+    turn: _Turn,
 ) -> ChatResponse:
-    client = build_vlm_client(settings)
+    settings = turn.settings
     sid = session_id or session_store.new_session_id()
 
     try:
+        # İstemci kurulumu da VLMError atabilir (eksik VLM_BASE_URL / API anahtarı);
+        # try'ın dışında kalırsa kullanıcı 502 yerine 500 görüyordu.
+        client = build_vlm_client(settings)
+
         if scenario is Scenario.PRODUCT:
             analysis = client.analyze_product(data, filename)
             session = session_store.save(ProductSession(session_id=sid, analysis=analysis))
-            inner = product_router._to_response(
-                session, conversation.build_product_message(analysis)
+            return _from_product(
+                flow.product_response(session, conversation.build_product_message(analysis)), turn
             )
-            return _from_product(inner)
 
         if scenario is Scenario.VEHICLE:
             analysis = client.analyze_vehicle(data, filename)
-            from app.services import price_service
-
             price = price_service.get_price_range(
                 analysis.brand, analysis.model, analysis.vehicleCategory
             )
             session = session_store.save(
                 VehicleSession(session_id=sid, analysis=analysis, price=price)
             )
-            inner = vehicle_router._to_response(
-                session, conversation.build_analysis_message(analysis, price)
+            return _from_vehicle(
+                flow.vehicle_response(
+                    session, conversation.build_analysis_message(analysis, price)
+                ),
+                turn,
             )
-            return _from_vehicle(inner)
 
         analysis = client.analyze_restaurant(data, filename)
         session = session_store.save(RestaurantSession(session_id=sid, analysis=analysis))
-        inner = restaurant_router._to_response(
-            session,
-            conversation.build_restaurant_message(
-                analysis, restaurant_router._estimated_total(session)
+        return _from_restaurant(
+            flow.restaurant_response(
+                session,
+                conversation.build_restaurant_message(
+                    analysis, flow.restaurant_estimated_total(session)
+                ),
             ),
+            turn,
         )
-        return _from_restaurant(inner)
 
     except VLMError as exc:
         logger.error("VLM çağrısı başarısız: %s", exc)
@@ -154,45 +281,48 @@ def _handle_text(
     intent: Intent | None,
     settings: Settings | None = None,
 ) -> ChatResponse:
+    turn = _Turn(settings=settings or get_settings(), user_message=message, intent=intent)
+
     # Senaryosu sorulmuş bir fotoğraf bekliyorsa, bu yanıt onu çözer.
     if intent in _INTENT_TO_SCENARIO:
         bekleyen = session_store.take_pending_image(session_id)
         if bekleyen is not None:
             data, filename = bekleyen
-            return _analyze(
-                _INTENT_TO_SCENARIO[intent], data, filename, session_id, settings or get_settings()
-            )
+            return _analyze(_INTENT_TO_SCENARIO[intent], data, filename, session_id, turn)
+
+    # Alışverişten uzaklaşan mesajlar bekleyen soruyu da geçer: "borçlarıma zor
+    # yetişiyorum" diyen kullanıcıya "Tutarı sayı olarak yazar mısın?" denmemeli.
+    if intent in intent_service.DISENGAGING:
+        return _disengage(intent, turn, session_id)
 
     session = session_store.get(session_id) if session_id else None
 
     # Bekleyen bir soru varsa metin onun yanıtıdır.
     if session is not None:
-        yanit = _answer_pending(session, message)
+        yanit = _answer_pending(session, message, turn)
         if yanit is not None:
             return yanit
 
     if intent is Intent.LIMIT_QUESTION:
-        return ChatResponse(sessionId=session_id, message=_limit_summary())
+        return _plain(_limit_summary(), turn, session_id)
 
     if intent is Intent.GREETING:
-        return ChatResponse(
-            sessionId=session_id,
-            message=(
-                "Merhaba! Gözüne kestirdiğin bir ürünün, aracın ya da oturduğun mekânın "
-                "fotoğrafını yükle; ne olduğunu tahmin edip bütçene uyup uymadığına bakalım."
-            ),
+        return _plain(
+            "Merhaba! Gözüne kestirdiğin bir ürünün, aracın ya da oturduğun mekânın "
+            "fotoğrafını yükle; ne olduğunu tahmin edip bütçene uyup uymadığına bakalım.",
+            turn,
+            session_id,
         )
 
     if intent is Intent.HELP:
-        return ChatResponse(
-            sessionId=session_id,
-            message=(
-                "Üç şey yapabilirim:\n"
-                "• Ürün fotoğrafı → tanır, fiyatını doğrular, alabilirliğini hesaplar\n"
-                "• Araç fotoğrafı → sıfır/2. el aralığı ve taşıt kredisi taksiti\n"
-                "• Mekân fotoğrafı → kişi başı hesap tahmini ve ödeme çözümleri\n"
-                "Limitini de sorabilirsin."
-            ),
+        return _plain(
+            "Üç şey yapabilirim:\n"
+            "• Ürün fotoğrafı → tanır, fiyatını doğrular, alabilirliğini hesaplar\n"
+            "• Araç fotoğrafı → sıfır/2. el aralığı ve taşıt kredisi taksiti\n"
+            "• Mekân fotoğrafı → kişi başı hesap tahmini ve ödeme çözümleri\n"
+            "Limitini de sorabilirsin.",
+            turn,
+            session_id,
         )
 
     if intent in _INTENT_TO_SCENARIO:
@@ -201,54 +331,72 @@ def _handle_text(
             Intent.VEHICLE: "aracın",
             Intent.RESTAURANT: "mekânın",
         }[intent]
-        return ChatResponse(
-            sessionId=session_id,
-            message=f"Tamam — {etiket} fotoğrafını yükleyebilirsin.",
+        return _plain(
+            f"Tamam — {etiket} fotoğrafını yükleyebilirsin.",
+            turn,
+            session_id,
             scenario=_INTENT_TO_SCENARIO[intent],
         )
 
+    return _plain(conversation.build_fallback_message(), turn, session_id)
+
+
+def _disengage(intent: Intent, turn: _Turn, session_id: str | None) -> ChatResponse:
+    """Kullanıcı alışverişten uzaklaşıyor: zorlamıyoruz, fotoğraf istemiyoruz.
+
+    Parasal zorluk en önemlisi — o mesaja ürün önerisiyle karşılık vermek
+    sorumlu bankacılık kuralının ihlali olurdu.
+    """
+    if intent is Intent.FINANCIAL_STRESS:
+        logger.info("Kullanıcı parasal zorluk bildirdi; alışveriş önerilmiyor.")
+        facts = conversation.build_financial_stress_message(user_profile.get_profile())
+    elif intent is Intent.PUSHBACK:
+        facts = conversation.build_pushback_message()
+    else:
+        facts = conversation.build_decline_message()
+        # Ret geldiyse bekleyen fotoğrafı da bırakıyoruz.
+        session_store.take_pending_image(session_id)
+
+    return _plain(facts, turn, session_id)
+
+
+def _plain(
+    facts: str, turn: _Turn, session_id: str | None, scenario: Scenario | None = None
+) -> ChatResponse:
+    """Kart içermeyen düz sohbet yanıtı — o da kullanıcıya göre yazılır."""
     return ChatResponse(
         sessionId=session_id,
-        message=(
-            "Tam anlayamadım. Bir ürünün, aracın ya da mekânın fotoğrafını yükleyebilir "
-            "ya da ne almak istediğini yazabilirsin."
-        ),
+        message=_voice(facts, None, turn, scenario).message,
+        scenario=scenario,
     )
 
 
-def _answer_pending(session, message: str) -> ChatResponse | None:
+def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse | None:
     """Oturumda bekleyen clarification sorusunu bu metinle yanıtlar."""
     if isinstance(session, ProductSession):
-        _, field, _ = product_router._next_step(session)
+        _, field, _ = flow.product_next_step(session)
         if field is None:
             return None
         if field.value == "price":
-            return _from_product(product_router._apply_price(session, _to_amount(message)))
-        return _from_product(_product_clarify(session, field.value, message))
+            return _from_product(flow.apply_price(session, flow.parse_amount(message)), turn)
+        return _from_product(_product_clarify(session, field.value, message), turn)
 
     if isinstance(session, RestaurantSession):
-        _, field, _ = restaurant_router._next_step(session)
+        _, field, _ = flow.restaurant_next_step(session)
         if field is None:
             return None
-        return _from_restaurant(_restaurant_clarify(session, field.value, message))
+        return _from_restaurant(_restaurant_clarify(session, field.value, message), turn)
 
     if isinstance(session, VehicleSession):
-        _, field, _ = vehicle_router._next_step(session)
+        _, field, _ = flow.vehicle_next_step(session)
         if field is None:
             return None
-        return _from_vehicle(_vehicle_clarify(session, field.value, message))
+        return _from_vehicle(_vehicle_clarify(session, field.value, message), turn)
 
     return None
 
 
-def _to_amount(text: str) -> float:
-    try:
-        return float(text.replace(".", "").replace(",", ".").strip())
-    except ValueError as exc:
-        raise HTTPException(422, "Tutarı sayı olarak yazar mısın?") from exc
-
-
-def _product_clarify(session, field: str, value: str):
+def _product_clarify(session: ProductSession, field: str, value: str):
     from app.models.product import ProductClarifyRequest
 
     return product_router.clarify(
@@ -256,7 +404,7 @@ def _product_clarify(session, field: str, value: str):
     )
 
 
-def _restaurant_clarify(session, field: str, value: str):
+def _restaurant_clarify(session: RestaurantSession, field: str, value: str):
     from app.models.restaurant import RestaurantClarifyRequest
 
     return restaurant_router.clarify(
@@ -264,7 +412,7 @@ def _restaurant_clarify(session, field: str, value: str):
     )
 
 
-def _vehicle_clarify(session, field: str, value: str):
+def _vehicle_clarify(session: VehicleSession, field: str, value: str):
     from app.models.vehicle import VehicleClarifyRequest
 
     normalized = {"sıfır": "new", "sifir": "new", "2. el": "used", "ikinci el": "used"}.get(
@@ -289,30 +437,34 @@ def _limit_summary() -> str:
 # --- Senaryo yanıtlarını ortak zarfa çevirme ---------------------------
 
 
-def _from_product(inner) -> ChatResponse:
+def _from_product(inner, turn: _Turn) -> ChatResponse:
+    soylenen = _voice(inner.message, inner.clarificationQuestion, turn, Scenario.PRODUCT)
     return ChatResponse(
         sessionId=inner.sessionId,
-        message=inner.message,
+        message=soylenen.message,
         scenario=Scenario.PRODUCT,
         productAnalysis=inner.analysis,
         decision=inner.decision,
         needsClarification=inner.needsClarification,
         clarificationField=inner.clarificationField.value if inner.clarificationField else None,
-        clarificationQuestion=inner.clarificationQuestion,
+        clarificationQuestion=soylenen.question,
         estimatedTotal=inner.suggestedPrice,
     )
 
 
-def _from_vehicle(inner) -> ChatResponse:
+def _from_vehicle(inner, turn: _Turn) -> ChatResponse:
+    soylenen = _voice(inner.message, inner.clarificationQuestion, turn, Scenario.VEHICLE)
     return ChatResponse(
         sessionId=inner.sessionId,
-        message=inner.message,
+        message=soylenen.message,
         scenario=Scenario.VEHICLE,
         vehicleAnalysis=inner.analysis,
         price=inner.price,
+        confirmedPrice=inner.confirmedPrice,
+        condition=inner.condition,
         needsClarification=inner.needsClarification,
         clarificationField=inner.clarificationField.value if inner.clarificationField else None,
-        clarificationQuestion=inner.clarificationQuestion,
+        clarificationQuestion=soylenen.question,
         quickReplies=(
             [QuickReply(label="Sıfır", value="new"), QuickReply(label="2. el", value="used")]
             if inner.clarificationField and inner.clarificationField.value == "condition"
@@ -321,15 +473,16 @@ def _from_vehicle(inner) -> ChatResponse:
     )
 
 
-def _from_restaurant(inner) -> ChatResponse:
+def _from_restaurant(inner, turn: _Turn) -> ChatResponse:
+    soylenen = _voice(inner.message, inner.clarificationQuestion, turn, Scenario.RESTAURANT)
     return ChatResponse(
         sessionId=inner.sessionId,
-        message=inner.message,
+        message=soylenen.message,
         scenario=Scenario.RESTAURANT,
         restaurantAnalysis=inner.analysis,
         estimatedTotal=inner.estimatedTotal,
         decision=inner.decision,
         needsClarification=inner.needsClarification,
         clarificationField=inner.clarificationField.value if inner.clarificationField else None,
-        clarificationQuestion=inner.clarificationQuestion,
+        clarificationQuestion=soylenen.question,
     )

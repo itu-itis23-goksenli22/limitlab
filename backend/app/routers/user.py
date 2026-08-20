@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.models.product import UserProfileResponse
+from app.models.user import UserProfileResponse
 from app.services import user_profile
 
 router = APIRouter(prefix="/api/v1/user", tags=["user"])

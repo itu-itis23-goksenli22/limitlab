@@ -34,6 +34,19 @@ class ClarificationField(str, Enum):
     BRAND = "brand"
     MODEL = "model"
     CONDITION = "condition"
+    PRICE = "price"
+    """Orchestrator'ın kendi sorusu (CONDITION gibi): elimizde bu modelin fiyatı
+    yoksa uydurmak yerine kullanıcıdan istenir. VLM bu alanı kullanmaz."""
+
+
+class PriceBasis(str, Enum):
+    """Fiyat aralığının nereden geldiği — kullanıcıya nasıl sunulacağını belirler."""
+
+    MODEL = "model"
+    """Bu marka+model için gerçek veri var; gösterilebilir."""
+    CATEGORY = "category"
+    """Yalnızca gövde tipinden kaba tahmin. Bu aracın fiyatı DEĞİLDİR; bilgi gibi
+    sunulmaz, olsa olsa kullanıcıya sorarken ipucu olur."""
 
 
 class VehicleCondition(str, Enum):
@@ -78,6 +91,28 @@ class PriceRange(BaseModel):
     usedMax: float | None = None
     currency: str = "TRY"
     source: str = "mock"
+    basis: PriceBasis = PriceBasis.CATEGORY
+    """Aralığın dayanağı. CATEGORY ise bu aracın fiyatı değil, gövde tipi ipucudur."""
+    productionEndedYear: int | None = None
+    """Üretimin bittiği yıl. Doluysa sıfır fiyatı yoktur; sıfır/2. el sorusu sorulmaz."""
+
+    @property
+    def has_new(self) -> bool:
+        return self.newMin is not None and self.newMax is not None
+
+    @property
+    def has_used(self) -> bool:
+        return self.usedMin is not None and self.usedMax is not None
+
+    @property
+    def is_trustworthy(self) -> bool:
+        """Kullanıcıya "bu aracın fiyatı" diye gösterilebilir mi?"""
+        return self.basis is PriceBasis.MODEL
+
+    @property
+    def offers_both_conditions(self) -> bool:
+        """Sıfır/2. el sorusunun anlamı var mı?"""
+        return self.has_new and self.has_used
 
 
 class VehicleAnalyzeResponse(BaseModel):
@@ -86,6 +121,12 @@ class VehicleAnalyzeResponse(BaseModel):
     sessionId: str
     analysis: VehicleAnalysis
     price: PriceRange | None = None
+    confirmedPrice: float | None = None
+    """Kullanıcının doğruladığı araç fiyatı. Elimizde gerçek veri olmadığında
+    kredi hesabı tahmin üzerinden değil, bu tutar üzerinden yapılır."""
+    condition: VehicleCondition | None = None
+    """Kullanıcının seçtiği sıfır/2. el tercihi. Arayüz kredi simülasyonunu
+    bu tercihe göre fiyatlar; taşınmazsa 2. el varsayılıp yanlış tutar çıkıyordu."""
     message: str
     needsClarification: bool
     clarificationField: ClarificationField | None = None

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.models.decision import DecisionModel
 from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
-from app.models.vehicle import PriceRange, VehicleAnalysis
+from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
 
 
 class Scenario(str, Enum):
@@ -40,6 +40,9 @@ class ChatResponse(BaseModel):
     vehicleAnalysis: VehicleAnalysis | None = None
     restaurantAnalysis: RestaurantAnalysis | None = None
     price: PriceRange | None = None
+    confirmedPrice: float | None = None
+    condition: VehicleCondition | None = None
+    """Araç akışında kullanıcının seçtiği sıfır/2. el tercihi."""
     estimatedTotal: float | None = None
     decision: DecisionModel | None = None
 

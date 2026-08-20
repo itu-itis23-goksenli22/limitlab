@@ -15,14 +15,24 @@ vade ile taşıt kredisi taksiti.
 Üçü de tek bir **sohbet** üzerinden: yazabilir, fotoğraf yükleyebilir ya da ikisini birden
 gönderebilirsiniz; orchestrator niyeti kendisi tespit eder.
 
+Fotoğrafın hangi senaryoya ait olduğu **kullanıcıya sorulmaz**: asistan önce fotoğrafa bakar.
+Soru yalnızca kadrajda gerçekten birden fazla konu varsa sorulur — "arabanın kaputundaki
+ayakkabı" gibi — ve o zaman da gördüğünü isimlendirerek sorar.
+
 ```
-Fotoğraf ──▶ Orchestrator ──▶ VLM ──▶ ProductAnalysis / VehicleAnalysis JSON
+Fotoğraf ──▶ Orchestrator ──▶ Sahne ön elemesi ──▶ ürün? araç? mekân?
+                  │                 (VLM)          └─ belirsizse SORAR
+                  │                                   (yalnızca kadrajda
+                  ▼                                    iki konu varsa)
+             Uzman analiz (VLM) ──▶ ProductAnalysis / VehicleAnalysis / … JSON
                   │
                   ├──▶ Fiyat servisi (mock)  ──▶ fiyat aralığı ──▶ kullanıcı doğrular
                   │
                   ├──▶ Karar motoru          ──▶ alabilirlik + gerekçeler + teklifler
                   │
-                  └──▶ Kredi servisi         ──▶ kredi tutarı + aylık taksit
+                  ├──▶ Kredi servisi         ──▶ kredi tutarı + aylık taksit
+                  │
+                  └──▶ Composer              ──▶ gerçekleri doğal cümleye çevirir
 ```
 
 > **Model sağlayıcısı `VLM_PROVIDER` ile seçilir:** `mock` (varsayılan, dış çağrı yok),
@@ -53,7 +63,7 @@ Ardından http://localhost:5173 adresini açın, bir araç fotoğrafı yükleyin
 Swagger dokümantasyonu: http://localhost:8000/docs
 
 > **Backend olmadan çalışmak isterseniz:** `frontend/.env` içinde `VITE_USE_MOCK=true` yapın.
-> Frontend o zaman hiç HTTP isteği atmaz, `src/api/mock.ts` içindeki veriyle çalışır.
+> Frontend o zaman hiç HTTP isteği atmaz, `src/api/demoChat.ts` içindeki veriyle çalışır.
 
 ## İş bölümü
 
@@ -84,6 +94,20 @@ model çıktısının formatı en baştan sabitlendi — serbest metin yok, sade
 - [`contracts/prompts/vehicle_analysis_v1.md`](contracts/prompts/vehicle_analysis_v1.md)
 - [`contracts/test-cases/vehicle_cases.json`](contracts/test-cases/vehicle_cases.json) — 8 senaryo
 
+**Sahne ön elemesi — hangi uzmana gidilecek**
+- [`contracts/scene-triage.schema.json`](contracts/scene-triage.schema.json)
+- [`contracts/prompts/scene_triage_v1.md`](contracts/prompts/scene_triage_v1.md)
+- [`contracts/test-cases/scene_cases.json`](contracts/test-cases/scene_cases.json) — 6 senaryo
+  (mock istemcilerin dosya adı eşleşme tablosu da burada; backend ve frontend demo
+  motoru aynı tabloyu okur)
+
+**Karar kuralları — her iki taraf da buradan okur**
+- [`contracts/decision-rules.json`](contracts/decision-rules.json) — faiz oranı, vadeler,
+  eşikler ve demo profili. Backend ([`config.py`](backend/app/config.py),
+  [`user_profile.py`](backend/app/services/user_profile.py)) varsayılanlarını buradan alır;
+  frontend demo motoru ([`demoEngine.ts`](frontend/src/api/demoEngine.ts)) aynı dosyayı
+  import eder. Eşik değiştirmek isteyen tek bir yeri değiştirir.
+
 ```json
 {
   "brand": "BMW",
@@ -99,6 +123,47 @@ model çıktısının formatı en baştan sabitlendi — serbest metin yok, sade
 Şema değişirse şu iki dosya **birlikte** güncellenir:
 `backend/app/models/{vehicle,product}.py` ve `frontend/src/types/contract.ts`.
 
+### Fiyat: bilmediğini uydurmaz
+
+`price_service` mock bir tablodur ve her aracı bilemez. Önemli olan **bilmediğini
+söylemesi**: dönen her aralık nereden geldiğini `basis` ile taşır.
+
+| `basis` | Anlamı | Asistan ne yapar |
+|---|---|---|
+| `model` | Bu marka+model için tabloda satır var | Aralığı gösterir |
+| `category` | Yalnızca gövde tipinden kaba tahmin | **Göstermez** — fiyatı kullanıcıya sorar |
+
+Önceden ikisi ayırt edilmiyordu: tabloda olmayan bir araç gövde tipinin rakamlarını
+kendi fiyatıymış gibi alıyordu. Tofaş Murat 131 fotoğrafına "sıfır 1.800.000 –
+3.200.000 TL" denmesinin sebebi buydu — o rakamlar "bir sedan"ın rakamlarıydı.
+
+Üretimi biten modellerde sıfır fiyatı **yoktur**: `newMin`/`newMax` null kalır,
+kart "2002'de üretimden kalktı" yazar ve "sıfır mı, 2. el mi?" sorusu hiç sorulmaz.
+Kullanıcı fiyatı kendisi verdiğinde kredi hesabı tahmin üzerinden değil o tutar
+üzerinden yürür (`confirmedPrice`) — ürün akışındaki kuralın aynısı.
+
+### Asistanın dili
+
+Kullanıcıya giden her cümle [`composer.py`](backend/app/services/composer.py) üzerinden geçer.
+`TEXT_PROVIDER` ile seçilir:
+
+| Sağlayıcı | Ne yapar |
+|---|---|
+| `template` (varsayılan) | Kural motorunun metni olduğu gibi gider. Dış çağrı yok, demo tekrarlanabilir. |
+| `vllm` | On-prem sohbet modeli (GPT-OSS) cümleyi yeniden yazar. |
+| `gemini` | Geçici gerçek model. Metin banka **dışına** gider. |
+
+> **Gemini kullanacaksanız `GEMINI_THINKING_BUDGET=0` bırakın.** `gemini-flash-latest`
+> bir "thinking" modeli ve düşünme token'ları `maxOutputTokens` bütçesinden düşüyor;
+> açık kalırsa yanıt JSON'u yarıda kesilir ve her çağrı sessizce kalıp metne düşer.
+> Belirtisi: log'da `finishReason=MAX_TOKENS` uyarısı ve hiç değişmeyen cümleler.
+
+**Model yalnızca ifadeyi yazar, gerçekleri değil.** Tutarlar, oranlar, vadeler ve kararın
+kendisi kural motorundan gelir; modele "bunları değiştirme, yenisini uydurma" denir ve
+çıktıda gerçeklerde geçmeyen bir sayı belirirse metin **reddedilip** kalıp metne dönülür.
+Ağ hatası, bozuk JSON, boş yanıt — hepsi aynı yere düşer. Sohbet hiçbir koşulda modelin
+ayakta olmasına bağlı değildir.
+
 ### Karar motoru
 
 Alabilirlik kural tabanlı ve açıklanabilirdir — kara kutu skor yok, üç eşik var
@@ -111,7 +176,11 @@ Alabilirlik kural tabanlı ve açıklanabilirdir — kara kutu skor yok, üç e�
 | Taksit sonrası kalan nefes payı | > 0 |
 
 Uyan **en kısa** vade seçilir (gereksiz faizden kaçınmak için). Her karar gerekçe listesiyle döner
-ve arayüzde olduğu gibi gösterilir.
+ve arayüzde olduğu gibi gösterilir. Kullanılan eşikler karar çıktısının `metrics` alanında
+taşınır; arayüz "eşik %30" yazısını oradan yazar, sabit metinden değil.
+
+Akış adımları (sıradaki soru, zarf üretimi, tutar doğrulama) `backend/app/services/flow.py`
+içinde tek yerde durur: hem REST uçları hem `/chat` aynı mantığı çağırır, kopyası yoktur.
 
 ## API
 
@@ -120,7 +189,7 @@ ve arayüzde olduğu gibi gösterilir.
 | `GET` | `/health` | Servis durumu, mock modu, faiz oranı |
 | `GET` | `/api/v1/user/profile` | Mock gelir/gider/limit profili |
 | `POST` | `/api/v1/chat` | **Sohbetin tek giriş noktası** — metin, fotoğraf ya da ikisi |
-| `GET` | `/api/v1/notifications` | Yarım kalan sohbet bildirimi (tek seferlik) |
+| `GET` | `/api/v1/notifications?sessionId=…` | Yarım kalan sohbet bildirimi (tek seferlik, oturuma özel) |
 | `POST` | `/api/v1/notifications/dismiss` | Bildirimi kapat |
 | `POST` | `/api/v1/restaurant/analyze` | Mekân tanıma + kişi başı tahmini |
 | `POST` | `/api/v1/restaurant/clarify` | Mekân / semt / kişi sayısı / fiyat yanıtı |
@@ -129,7 +198,7 @@ ve arayüzde olduğu gibi gösterilir.
 | `POST` | `/api/v1/product/analyze` | `multipart/form-data` → ürün tanıma + tahmini fiyat aralığı |
 | `POST` | `/api/v1/product/clarify` | Marka / ürün adı / fiyat yanıtı |
 | `POST` | `/api/v1/product/confirm-price` | Doğrulanmış fiyatla karar motorunu çalıştırır |
-| `POST` | `/api/v1/product/offer` | Teklif kabul / ret |
+| `POST` | `/api/v1/product/offer` | Teklif kabul / ret (ürün **ve** restoran oturumları) |
 | `POST` | `/api/v1/vehicle/analyze` | `multipart/form-data` → araç analizi + fiyat aralığı |
 | `POST` | `/api/v1/vehicle/clarify` | Marka / model / sıfır-2.el yanıtı |
 | `POST` | `/api/v1/loan/simulate` | Tek vade için taksit |
@@ -212,15 +281,30 @@ Mock istemci dosya adına göre deterministik senaryo döndürür — demo ve te
 
 ## Ayarlar
 
-Backend `backend/.env` (bkz. `.env.example`): `LOAN_MONTHLY_RATE`, `LOAN_TERM_OPTIONS`,
-`RETAIL_TERM_OPTIONS`, `DTI_LIMIT`, `INSTALLMENT_TO_INCOME_LIMIT`, `SAVINGS_RATE`,
-`USE_MOCK_VLM`, `VLM_BASE_URL`, `MAX_UPLOAD_MB`, `CORS_ORIGINS`.
+Varsayılan kredi/eşik değerleri [`contracts/decision-rules.json`](contracts/decision-rules.json)
+dosyasından gelir; `backend/.env` bunları ezebilir (bkz. `.env.example`):
+`LOAN_MONTHLY_RATE`, `LOAN_TERM_OPTIONS`, `RETAIL_TERM_OPTIONS`, `DTI_LIMIT`,
+`INSTALLMENT_TO_INCOME_LIMIT`, `SAVINGS_RATE`, `VLM_PROVIDER`, `VLM_BASE_URL`,
+`MAX_UPLOAD_MB`, `CORS_ORIGINS`, `CONTRACTS_DIR`.
 Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
+
+> **`.env` depoya girmez** — kök dizindeki `.gitignore` bunu güvenceye alıyor. Gemini
+> anahtarı yalnızca kendi `.env` dosyanızda dursun; paylaşıldıysa Google konsolundan
+> yenileyin. Rutin geliştirmede `VLM_PROVIDER=mock` kullanın: bedava ve deterministik.
 
 ## Sorumlu bankacılık notu
 
 - Asistan kullanıcıyı borçlanmaya **yönlendirmez**; alabilirlik olumsuzsa dürüstçe söyler ve
   alternatif sunar (birikim planı, daha uygun ürün).
+- **Alışverişten uzaklaşan mesajlar ayrı birer niyettir** (`intent_service.py`):
+  `decline` ("almak istemiyorum"), `pushback` ("beni zorluyorsun") ve `financial_stress`
+  ("borçlarıma zor yetişiyorum"). Üçü de alışveriş niyetlerinin **önünde** gelir ve
+  bekleyen soruyu bile geçer. Parasal zorluk bildiren bir mesaja ürün/araç/mekân
+  önerisiyle ya da fotoğraf isteğiyle karşılık verilmez.
+- Olumsuzlama alışveriş niyetini iptal eder: "ürün almak istemiyorum" cümlesindeki
+  "ürün" kelimesi senaryo başlatmaz.
+- Anlaşılmayan mesajda bile alışverişe davet edilmez; asistan hem bütçe hem fotoğraf
+  yolunu açık bırakır.
 - Fiyat tahminleri her zaman **aralık** olarak sunulur ve kullanıcı doğrulaması istenir.
 - Model emin değilse tahmin uydurmaz, **soru sorar** (bkz. clarification kuralları).
 - Buradaki fiyatlar ve faiz oranları **mock** verilerdir; vergiler (KKDF/BSMV) hesaba katılmamıştır
@@ -236,7 +320,11 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 - [x] Araç akışında taşıt kredisi alabilirliği
 - [x] Sohbet katmanı: serbest metin + niyet tespiti
 - [x] Yarım kalan sohbet bildirimi (tek seferlik, kapatılabilir)
-- [ ] Niyet tespitini ve clarification metinlerini GPT-OSS 120B'ye taşımak
-      (şu an kural tabanlı — `intent_service.py`, `conversation.py`)
+- [x] Fotoğrafın senaryosunu kullanıcıya sormak yerine modele sormak (sahne ön elemesi)
+- [x] Cümleleri kural motorundan ayırmak — `composer.py` sağlayıcı arayüzü hazır
+- [ ] `TEXT_PROVIDER=vllm` ile GPT-OSS 120B'yi bağlamak (endpoint bekleniyor)
+- [ ] Niyet tespitini de modele taşımak — kelime sınırı eşleşmesi bugünkü tabanı
+      (`intent_service.py`); kural yolu yedek olarak kalmalı
 - [ ] Kapanış sunumu ve test raporu
-- [ ] Oturumların Redis'e taşınması (şu an in-memory, process yeniden başlarsa kaybolur)
+- [ ] Oturumların Redis'e taşınması (şu an in-memory: TTL ve kapasite sınırı var,
+      ama process yeniden başlarsa kaybolur)

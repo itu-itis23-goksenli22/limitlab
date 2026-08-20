@@ -50,8 +50,8 @@
     },
     "clarificationField": {
       "type": ["string", "null"],
-      "description": "Hangi bilginin netleştirilmesi gerektiği. needsClarification=false ise null.",
-      "enum": ["brand", "model", "condition", null]
+      "description": "Hangi bilginin netleştirilmesi gerektiği. needsClarification=false ise null. 'condition' ve 'price' orchestrator'ın kendi soruları; VLM yalnızca 'brand' ve 'model' kullanır.",
+      "enum": ["brand", "model", "condition", "price", null]
     },
     "clarificationQuestion": {
       "type": ["string", "null"],

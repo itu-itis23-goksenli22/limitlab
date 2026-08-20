@@ -200,3 +200,123 @@ def test_vehicle_affordability_ignores_the_card_limit(client: TestClient):
 
 def test_down_payment_above_price_is_rejected(client: TestClient):
     assert _evaluate(client, 500_000, 500_000).status_code == 422
+
+
+def test_response_carries_the_chosen_condition(client: TestClient):
+    """Arayüz kredi simülasyonunu bu alana göre fiyatlıyor.
+
+    Regresyon: tercih zarfta taşınmadığı için "sıfır" seçilse bile 2. el fiyatı
+    üzerinden taksit hesaplanıyordu.
+    """
+    sid = _upload(client).json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": sid, "field": "condition", "value": "new"},
+    ).json()
+
+    assert body["condition"] == "new"
+    assert body["needsClarification"] is False
+
+
+# --- Fiyat kaynağı: bilinmeyeni uydurma --------------------------------
+
+
+def _analysed(client: TestClient, brand: str, model: str, fixture: str = "bmw_3series.jpg") -> str:
+    """Aracı clarify ile oturuma yazdırıp sessionId döner.
+
+    Varsayılan fixture sedan kategorisinde, böylece 'model bilinmiyor ama gövde tipi
+    biliniyor' durumu test edilebiliyor.
+    """
+    sid = _upload(client, fixture).json()["sessionId"]
+    client.post("/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "brand", "value": brand})
+    client.post("/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": model})
+    return sid
+
+
+def test_discontinued_model_has_no_new_price(client: TestClient):
+    """Murat 131'in sıfırı yok; 'bir sedan' rakamları bu araca yazılmamalı."""
+    sid = _analysed(client, "Tofaş", "Murat 131")
+
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Murat 131"}
+    ).json()
+
+    assert body["price"]["basis"] == "model"
+    assert body["price"]["newMin"] is None
+    assert body["price"]["newMax"] is None
+    assert body["price"]["productionEndedYear"] == 2002
+    assert body["price"]["usedMax"] < 1_000_000
+
+
+def test_discontinued_model_is_not_asked_new_or_used(client: TestClient):
+    """Tek seçenek varsa 'sıfır mı, 2. el mi?' sorusu anlamsız."""
+    sid = _analysed(client, "Tofaş", "Murat 131")
+
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Murat 131"}
+    ).json()
+
+    assert body["clarificationField"] != "condition"
+    assert body["condition"] == "used"
+
+
+def test_brand_mislabel_still_finds_the_model(client: TestClient):
+    """Murat 131 bir Fiat 131 lisans üretimi; model 'Fiat' de diyebilir."""
+    sid = _analysed(client, "Fiat", "Murat 131")
+
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Murat 131"}
+    ).json()
+
+    assert body["price"]["productionEndedYear"] == 2002
+
+
+def test_unknown_model_asks_for_the_price_instead_of_inventing_one(client: TestClient):
+    """Regresyon: tabloda olmayan araç gövde tipi rakamlarını kendi fiyatı gibi gösteriyordu."""
+    sid = _analysed(client, "Chery", "Tiggo 8")
+
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Tiggo 8"}
+    ).json()
+
+    # Aralık hâlâ üretiliyor ama "gövde tipi tahmini" olarak işaretli: arayüz onu
+    # bu aracın fiyatı gibi çizmiyor, orchestrator da kullanıcıya soruyor.
+    assert body["price"]["basis"] == "category"
+    assert body["clarificationField"] == "price"
+    assert "fiyat verisi yok" in body["message"]
+    # Uydurulmuş rakamlar mesaja sızmamalı.
+    assert "1.800.000" not in body["message"]
+
+
+def test_unknown_category_produces_no_price_at_all(client: TestClient):
+    """Gövde tipi de bilinmiyorsa hiçbir sayı üretilmez."""
+    sid = _analysed(client, "Chery", "Tiggo 8", fixture="blurry_car.png")
+
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Tiggo 8"}
+    ).json()
+
+    assert body["price"] is None
+    assert body["clarificationField"] == "price"
+
+
+def test_user_supplied_price_drives_the_loan(client: TestClient):
+    sid = _analysed(client, "Chery", "Tiggo 8")
+
+    body = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": sid, "field": "price", "value": "1.250.000 TL"},
+    ).json()
+
+    assert body["confirmedPrice"] == 1_250_000
+    assert body["needsClarification"] is False
+
+
+def test_known_model_still_shows_both_ranges(client: TestClient):
+    """BMW akışı değişmemeli."""
+    body = _upload(client).json()
+
+    assert body["price"]["basis"] == "model"
+    assert body["price"]["newMin"] is not None
+    assert body["clarificationField"] == "condition"

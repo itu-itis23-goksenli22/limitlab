@@ -1,0 +1,24 @@
+{
+  "$comment": "Karar motorunun ve kredi simülasyonunun TEK kaynağı. Backend (app/config.py, app/services/user_profile.py) ve frontend demo motoru (frontend/src/api/demoEngine.ts) bu dosyayı okur — eşikler iki yerde ayrı ayrı yazılıp sessizce birbirinden ayrılmasın. Backend'de her değer ortam değişkeniyle ezilebilir (bkz. backend/.env.example).",
+  "loan": {
+    "monthlyRate": 0.0329,
+    "termOptions": [12, 24, 36, 48],
+    "retailTermOptions": [3, 6, 9, 12],
+    "currency": "TRY"
+  },
+  "thresholds": {
+    "dtiLimit": 0.5,
+    "installmentToIncomeLimit": 0.3,
+    "savingsRate": 0.3
+  },
+  "demoProfile": {
+    "userId": "demo",
+    "displayName": "Demo Kullanıcı",
+    "monthlyIncome": 65000,
+    "monthlyExpenses": 38000,
+    "existingMonthlyDebt": 6500,
+    "totalLimit": 50000,
+    "availableLimit": 32000,
+    "maxLimitIncrease": 25000
+  }
+}

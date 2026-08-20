@@ -1,5 +1,6 @@
 import type { RestaurantAnalysis } from "../types/contract";
 import { formatRange, formatTL } from "../format";
+import { ConfidenceChip } from "./ConfidenceChip";
 
 const VENUE_LABEL: Record<string, string> = {
   restaurant: "Restoran",
@@ -24,11 +25,13 @@ export function RestaurantResultCard({ analysis, estimatedTotal }: Props) {
       <div className="card__head">
         <span className="card__title">
           {baslik}
-          {analysis.district && <span className="muted"> · {analysis.district}</span>}
+          <span className="muted">
+            {" · "}
+            {VENUE_LABEL[analysis.venueType]}
+            {analysis.district && ` · ${analysis.district}`}
+          </span>
         </span>
-        <span className={`badge badge--${analysis.confidence}`}>
-          {VENUE_LABEL[analysis.venueType]}
-        </span>
+        <ConfidenceChip level={analysis.confidence} />
       </div>
 
       {analysis.clues.length > 0 && (

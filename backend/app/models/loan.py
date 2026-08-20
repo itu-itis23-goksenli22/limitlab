@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel, Field
 
-from app.services.loan_service import LoanSimulation
+if TYPE_CHECKING:  # Katman sırası: modeller servislere çalışma anında bağlı olmamalı.
+    from app.services.loan_service import LoanSimulation
 
 
 class LoanSimulationRequest(BaseModel):
@@ -31,7 +34,7 @@ class LoanSimulationResponse(BaseModel):
     currency: str
 
     @classmethod
-    def from_simulation(cls, sim: LoanSimulation) -> "LoanSimulationResponse":
+    def from_simulation(cls, sim: "LoanSimulation") -> "LoanSimulationResponse":
         return cls(
             vehiclePrice=sim.vehicle_price,
             downPayment=sim.down_payment,

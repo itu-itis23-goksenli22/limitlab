@@ -21,6 +21,12 @@ def client() -> TestClient:
     return TestClient(app)
 
 
+def _pending(client: TestClient, session_id: str | None = None):
+    """Bildirimi sorgular. Uç yalnızca kendi oturumuna cevap verir (sızıntı olmasın)."""
+    params = {"sessionId": session_id} if session_id else None
+    return client.get("/api/v1/notifications", params=params).json()["notification"]
+
+
 def _session_with_unanswered_offer(client: TestClient) -> str:
     sid = client.post(
         "/api/v1/product/analyze",
@@ -31,13 +37,20 @@ def _session_with_unanswered_offer(client: TestClient) -> str:
 
 
 def test_no_notification_without_a_pending_offer(client: TestClient):
-    assert client.get("/api/v1/notifications").json()["notification"] is None
+    assert _pending(client, "bilinmeyen") is None
+
+
+def test_notification_needs_a_session_id(client: TestClient):
+    """Oturum belirtilmeden bildirim dönmez — başkasının sohbeti sızmasın."""
+    _session_with_unanswered_offer(client)
+
+    assert _pending(client) is None
 
 
 def test_unanswered_offer_produces_a_notification(client: TestClient):
     sid = _session_with_unanswered_offer(client)
 
-    bildirim = client.get("/api/v1/notifications").json()["notification"]
+    bildirim = _pending(client, sid)
 
     assert bildirim["sessionId"] == sid
     assert "4.500 TL" in bildirim["body"]
@@ -45,10 +58,10 @@ def test_unanswered_offer_produces_a_notification(client: TestClient):
 
 def test_notification_is_sent_only_once(client: TestClient):
     """Bildirim etiği: tek seferlik."""
-    _session_with_unanswered_offer(client)
+    sid = _session_with_unanswered_offer(client)
 
-    assert client.get("/api/v1/notifications").json()["notification"] is not None
-    assert client.get("/api/v1/notifications").json()["notification"] is None
+    assert _pending(client, sid) is not None
+    assert _pending(client, sid) is None
 
 
 def test_answering_the_offer_removes_it_from_pending(client: TestClient):
@@ -58,7 +71,7 @@ def test_answering_the_offer_removes_it_from_pending(client: TestClient):
         json={"sessionId": sid, "offerType": "ready_limit", "action": "reject"},
     )
 
-    assert client.get("/api/v1/notifications").json()["notification"] is None
+    assert _pending(client, sid) is None
 
 
 def test_dismissing_silences_the_session(client: TestClient):
@@ -66,14 +79,14 @@ def test_dismissing_silences_the_session(client: TestClient):
     sid = _session_with_unanswered_offer(client)
     client.post("/api/v1/notifications/dismiss", json={"sessionId": sid})
 
-    assert client.get("/api/v1/notifications").json()["notification"] is None
+    assert _pending(client, sid) is None
 
 
 def test_notification_can_be_scoped_to_one_session(client: TestClient):
     sid = _session_with_unanswered_offer(client)
 
-    assert client.get("/api/v1/notifications", params={"sessionId": "baska"}).json()["notification"] is None
-    assert client.get("/api/v1/notifications", params={"sessionId": sid}).json()["notification"] is not None
+    assert _pending(client, "baska") is None
+    assert _pending(client, sid) is not None
 
 
 def test_restaurant_offers_also_notify(client: TestClient):
@@ -87,4 +100,4 @@ def test_restaurant_offers_also_notify(client: TestClient):
     )
     client.post("/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 3_500})
 
-    assert client.get("/api/v1/notifications").json()["notification"]["sessionId"] == sid
+    assert _pending(client, sid)["sessionId"] == sid

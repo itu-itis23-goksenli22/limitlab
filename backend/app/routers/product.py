@@ -4,7 +4,10 @@ Akış:
     1. /analyze       fotoğraf  -> ürün tanıma + tahmini fiyat aralığı
     2. /clarify       marka / model / fiyat sorusuna yanıt
     3. /confirm-price kullanıcı fiyatı doğrular -> karar motoru çalışır
-    4. /offer         teklif kabul / ret (yanıtsız bırakmak da geçerli bir sonuç)
+    4. /offer         teklif kabul / ret (yanıtsız bırakmak da geçerli bir sonuçtur)
+
+Adım mantığı `services/flow.py` içinde; burası HTTP kabuğu. Sohbet katmanı da
+aynı akışı oradan çağırıyor.
 """
 
 from __future__ import annotations
@@ -15,18 +18,15 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import Settings, get_settings
 from app.models.product import (
-    DecisionModel,
     OfferDecisionRequest,
     OfferDecisionResponse,
     PriceConfirmRequest,
     ProductAnalyzeResponse,
     ProductClarificationField,
     ProductClarifyRequest,
-    UserProfileResponse,
 )
 from app.models.vehicle import Confidence
-from app.services import conversation, session_store, user_profile
-from app.services.decision_service import evaluate_affordability
+from app.services import conversation, flow, session_store
 from app.services.session_store import ProductSession
 from app.services.upload import read_image
 from app.services.vlm_client import VLMError, build_vlm_client
@@ -34,51 +34,6 @@ from app.services.vlm_client import VLMError, build_vlm_client
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/product", tags=["product"])
-
-
-def _next_step(
-    session: ProductSession,
-) -> tuple[bool, ProductClarificationField | None, str | None]:
-    """Sohbette sıradaki adım.
-
-    VLM'in sorusu önceliklidir. Model emin olsa bile fiyat **her zaman** kullanıcıya
-    doğrulatılır — alabilirlik hesabı model tahmini üzerinden değil, doğrulanmış
-    fiyat üzerinden yapılır (bkz. contracts/prompts/product_analysis_v1.md § 2).
-    """
-    a = session.analysis
-    if a.needsClarification:
-        return True, a.clarificationField, a.clarificationQuestion
-    if session.confirmed_price is None:
-        return True, ProductClarificationField.PRICE, conversation.build_price_question(a)
-    return False, None, None
-
-
-def _suggested_price(session: ProductSession, field: ProductClarificationField | None) -> float | None:
-    """Arayüze "şu fiyat doğru mu?" diye onaylatılacak tutarı verir.
-
-    Model fiyatı kendisi soruyorsa (aralığı çok geniş, emin değil) hiçbir tutar
-    önerilmez — kullanıcıya "evet, doğru" dedirtmek yanıltıcı olurdu; fiyatı
-    serbest yazması istenir.
-    """
-    if session.confirmed_price is not None:
-        return session.confirmed_price
-    if field is ProductClarificationField.PRICE and not session.analysis.needsClarification:
-        return session.analysis.price_midpoint
-    return None
-
-
-def _to_response(session: ProductSession, message: str) -> ProductAnalyzeResponse:
-    needs, field, question = _next_step(session)
-    return ProductAnalyzeResponse(
-        sessionId=session.session_id,
-        analysis=session.analysis,
-        message=message,
-        needsClarification=needs,
-        clarificationField=field,
-        clarificationQuestion=question,
-        suggestedPrice=_suggested_price(session, field),
-        decision=DecisionModel.from_decision(session.decision) if session.decision else None,
-    )
 
 
 @router.post("/analyze", response_model=ProductAnalyzeResponse)
@@ -111,7 +66,7 @@ def analyze(
         analysis.needsClarification,
     )
 
-    return _to_response(session, conversation.build_product_message(analysis))
+    return flow.product_response(session, conversation.build_product_message(analysis))
 
 
 @router.post("/clarify", response_model=ProductAnalyzeResponse)
@@ -125,11 +80,7 @@ def clarify(payload: ProductClarifyRequest) -> ProductAnalyzeResponse:
     value = payload.value.strip()
 
     if payload.field is ProductClarificationField.PRICE:
-        try:
-            price = float(value.replace(".", "").replace(",", "."))
-        except ValueError as exc:
-            raise HTTPException(422, "Fiyatı sayı olarak yazar mısın?") from exc
-        return _apply_price(session, price)
+        return flow.apply_price(session, flow.parse_amount(value))
 
     if payload.field is ProductClarificationField.BRAND:
         analysis.brand = value
@@ -144,7 +95,7 @@ def clarify(payload: ProductClarifyRequest) -> ProductAnalyzeResponse:
     session_store.save(session)
 
     message = f"Teşekkürler — {analysis.display_name} olarak güncelledim."
-    return _to_response(session, message)
+    return flow.product_response(session, message)
 
 
 @router.post("/confirm-price", response_model=ProductAnalyzeResponse)
@@ -156,55 +107,20 @@ def confirm_price(
     session = session_store.get_typed(payload.sessionId, ProductSession)
     if session is None:
         raise HTTPException(404, "Oturum bulunamadı, fotoğrafı tekrar yükler misin?")
-    return _apply_price(session, payload.price, settings)
-
-
-def _apply_price(
-    session: ProductSession,
-    price: float,
-    settings: Settings | None = None,
-) -> ProductAnalyzeResponse:
-    settings = settings or get_settings()
-    if price <= 0:
-        raise HTTPException(422, "Fiyat sıfırdan büyük olmalı.")
-
-    session.confirmed_price = price
-    session.analysis.needsClarification = False
-    session.analysis.clarificationField = None
-    session.analysis.clarificationQuestion = None
-
-    decision = evaluate_affordability(
-        user_profile.get_profile(),
-        price,
-        term_options=settings.retail_term_options,
-        monthly_rate=settings.loan_monthly_rate,
-        dti_limit=settings.dti_limit,
-        installment_to_income_limit=settings.installment_to_income_limit,
-        savings_rate=settings.savings_rate,
-    )
-    session.decision = decision
-    session_store.save(session)
-
-    logger.info(
-        "product/decision: session=%s price=%.2f verdict=%s offers=%d",
-        session.session_id,
-        price,
-        decision.verdict.value,
-        len(decision.offers),
-    )
-
-    message = conversation.build_decision_message(session.analysis, decision)
-    return _to_response(session, message)
+    return flow.apply_price(session, payload.price, settings)
 
 
 @router.post("/offer", response_model=OfferDecisionResponse)
 def decide_offer(payload: OfferDecisionRequest) -> OfferDecisionResponse:
     """Teklifin kabul veya reddini kaydeder.
 
+    Ürün **ve** restoran akışları bu ucu paylaşır (bkz. routers/restaurant.py):
+    ikisi de aynı karar motorunu çalıştırıp aynı teklif listesini üretiyor.
+
     Yanıtsız bırakmak da geçerli bir sonuçtur; o durumda bu endpoint hiç çağrılmaz ve
     oturum `pending_offers()` listesinde kalır (yarım kalan sohbet bildirimi için).
     """
-    session = session_store.get_typed(payload.sessionId, ProductSession)
+    session = session_store.get_offer_session(payload.sessionId)
     if session is None:
         raise HTTPException(404, "Oturum bulunamadı.")
     if session.decision is None:

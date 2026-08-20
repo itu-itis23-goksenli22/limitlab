@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.config import DEMO_PROFILE_RULES
+
 
 @dataclass(frozen=True)
 class UserProfile:
@@ -38,15 +40,17 @@ class UserProfile:
         return self.available_limit + self.max_limit_increase
 
 
+#: contracts/decision-rules.json'tan gelir — frontend demo motoru da aynı
+#: rakamları oradan okuyor.
 DEMO_PROFILE = UserProfile(
-    user_id="demo",
-    display_name="Demo Kullanıcı",
-    monthly_income=65_000,
-    monthly_expenses=38_000,
-    existing_monthly_debt=6_500,
-    total_limit=50_000,
-    available_limit=32_000,
-    max_limit_increase=25_000,
+    user_id=DEMO_PROFILE_RULES["userId"],
+    display_name=DEMO_PROFILE_RULES["displayName"],
+    monthly_income=DEMO_PROFILE_RULES["monthlyIncome"],
+    monthly_expenses=DEMO_PROFILE_RULES["monthlyExpenses"],
+    existing_monthly_debt=DEMO_PROFILE_RULES["existingMonthlyDebt"],
+    total_limit=DEMO_PROFILE_RULES["totalLimit"],
+    available_limit=DEMO_PROFILE_RULES["availableLimit"],
+    max_limit_increase=DEMO_PROFILE_RULES["maxLimitIncrease"],
 )
 
 
