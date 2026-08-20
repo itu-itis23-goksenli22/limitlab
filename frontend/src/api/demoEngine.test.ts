@@ -92,11 +92,39 @@ describe("alabilirlik", () => {
     expect(karar.offers[0].type).toBe("limit_increase");
   });
 
-  it("bütçeyi zorlayan tutarda teklif yerine birikim planı sunar", () => {
+  it("limit ürünleri yetmediğinde ihtiyaç kredisi dener", () => {
+    // 350.000 TL hazır limit + artırım kapasitesini (57.000) aşıyor ama bütçe
+    // 24 ay vadede kaldırıyor. Bu test eskiden "not_affordable" bekliyordu ve
+    // backend'in aynı tutar için ürettiği cevapla çelişiyordu: iki test paketi
+    // de yeşildi ama zıt şeyi doğruluyordu.
     const karar = evaluateAffordability(350_000);
+
+    expect(karar.verdict).toBe("affordable");
+    expect(karar.offers[0].type).toBe("personal_loan");
+  });
+
+  it("ihtiyaç kredisi de yetmediğinde dürüst ret + birikim planı", () => {
+    const karar = evaluateAffordability(5_000_000);
 
     expect(karar.verdict).toBe("not_affordable");
     expect(karar.offers.map((o) => o.type)).toEqual(["savings_plan"]);
+  });
+
+  it("kapasitenin az üstündeki tutar reddedilmez — basamağın yaşadığı bant", () => {
+    // 57.000-130.000 bandı: eski testler 4.500 / 40.000 / 350.000 deniyordu,
+    // bu aralığa hiç girmiyordu ve basamağın yokluğu görülmüyordu.
+    const karar = evaluateAffordability(60_000);
+
+    expect(karar.verdict).toBe("affordable");
+    expect(karar.offers[0].type).toBe("personal_loan");
+  });
+
+  it("ihtiyaç kredisi basamağı kapatılabilir — restoran akışı böyle çağırır", () => {
+    const karar = evaluateAffordability(60_000, []);
+
+    expect(karar.verdict).toBe("not_affordable");
+    expect(karar.offers.map((o) => o.type)).toEqual(["savings_plan"]);
+    expect(karar.reasons.join(" ")).not.toContain("İhtiyaç kredisi");
   });
 
   it("en kısa uyan vadeyi seçer — gereksiz faiz yok", () => {

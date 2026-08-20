@@ -3,6 +3,7 @@
  * Kişi 1'in Kişi 2'yi beklemeden ilerleyebilmesi için var; kontrat birebir aynı.
  */
 
+import rules from "@contracts/decision-rules.json";
 import type {
   LoanOptionsResponse,
   LoanSimulation,
@@ -11,17 +12,17 @@ import type {
   UserProfile,
   VehicleEvaluateResponse,
 } from "../types/contract";
+import { annuity } from "../finance";
 
-const MOCK_RATE = 0.0329;
-const TERMS = [12, 24, 36, 48];
+// Eşikler ve oran tek kaynaktan: contracts/decision-rules.json. Burası uzun süre
+// kendi kopyasını taşıdı (MOCK_RATE = 0.0329) ve araç simülatörü, aynı oturumdaki
+// diğer her yüzeyden %32 daha yüksek faizle çalışıyordu.
+const MOCK_RATE = rules.loan.monthlyRate;
+const TERMS = rules.loan.termOptions;
+const DTI_LIMIT = rules.thresholds.dtiLimit;
+const INSTALLMENT_TO_INCOME_LIMIT = rules.thresholds.installmentToIncomeLimit;
 
 const delay = (ms = 600) => new Promise((r) => setTimeout(r, ms));
-
-function annuity(principal: number, rate: number, n: number): number {
-  if (rate === 0) return principal / n;
-  const growth = (1 + rate) ** n;
-  return (principal * rate * growth) / (growth - 1);
-}
 
 function buildSimulation(
   vehiclePrice: number,
@@ -55,17 +56,24 @@ export async function mockLoanOptions(
 
 // --- Senaryo A: ürün ---------------------------------------------------
 
-const MOCK_PROFILE: UserProfile = {
-  profileId: "orta",
-  displayName: "Orta Gelir",
-  monthlyIncome: 65_000,
-  monthlyExpenses: 38_000,
-  existingMonthlyDebt: 6_500,
-  totalLimit: 50_000,
-  availableLimit: 32_000,
-  maxLimitIncrease: 25_000,
-  disposableIncome: 20_500,
-};
+/** Sözleşmedeki persona kaydını arayüzün beklediği şekle çevirir. */
+function toProfile(p: (typeof rules.personas)[number]): UserProfile {
+  return {
+    profileId: p.profileId,
+    displayName: p.displayName,
+    monthlyIncome: p.monthlyIncome,
+    monthlyExpenses: p.monthlyExpenses,
+    existingMonthlyDebt: p.existingMonthlyDebt,
+    totalLimit: p.totalLimit,
+    availableLimit: p.availableLimit,
+    maxLimitIncrease: p.maxLimitIncrease,
+    disposableIncome: p.monthlyIncome - p.monthlyExpenses - p.existingMonthlyDebt,
+  };
+}
+
+const MOCK_PROFILES: UserProfile[] = rules.personas.map(toProfile);
+const MOCK_PROFILE: UserProfile =
+  MOCK_PROFILES.find((p) => p.profileId === rules.defaultPersonaId) ?? MOCK_PROFILES[0];
 
 export async function mockProfile(): Promise<UserProfile> {
   await delay(200);
@@ -74,7 +82,9 @@ export async function mockProfile(): Promise<UserProfile> {
 
 export async function mockProfiles(): Promise<UserProfile[]> {
   await delay(150);
-  return [MOCK_PROFILE];
+  // Tek elemanlı liste dönüyordu; App.tsx persona seçicisini `profiles.length > 1`
+  // şartına bağladığı için personaların tamamı demo yapısında görünmüyordu.
+  return MOCK_PROFILES;
 }
 
 
@@ -97,7 +107,7 @@ export async function mockEvaluateVehicle(
   await delay(300);
   const kredi = vehiclePrice - downPayment;
   const taksit = Math.round(annuity(kredi, MOCK_RATE, 48) * 100) / 100;
-  const uygun = taksit <= MOCK_PROFILE.monthlyIncome * 0.3;
+  const uygun = taksit <= MOCK_PROFILE.monthlyIncome * INSTALLMENT_TO_INCOME_LIMIT;
 
   return {
     decision: {
@@ -117,9 +127,9 @@ export async function mockEvaluateVehicle(
         selectedTermMonths: uygun ? 48 : null,
         monthlyPayment: uygun ? taksit : null,
         installmentToIncome: uygun ? taksit / MOCK_PROFILE.monthlyIncome : null,
-        dtiLimit: 0.5,
-      installmentToIncomeLimit: 0.3,
-      debtToIncome: uygun
+        dtiLimit: DTI_LIMIT,
+        installmentToIncomeLimit: INSTALLMENT_TO_INCOME_LIMIT,
+        debtToIncome: uygun
           ? (MOCK_PROFILE.existingMonthlyDebt + taksit) / MOCK_PROFILE.monthlyIncome
           : null,
       },

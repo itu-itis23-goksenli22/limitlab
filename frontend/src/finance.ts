@@ -4,8 +4,8 @@ import type { LoanSimulation } from "./types/contract";
  * Eşit taksitli (anüite) ödeme — backend'deki formülün birebir karşılığı.
  *
  * Daha önce yalnızca demoEngine içinde tanımlıydı; arayüzün de aynı hesabı
- * yapması gerekince ortak yere alındı. Üçüncü bir kopya çıkmasın diye
- * demoEngine ve mock artık buradan alıyor.
+ * yapması gerekince ortak yere alındı. demoEngine, mock ve arayüz üçü de
+ * buradan alır — ayrı kopyalar sessizce birbirinden ayrılmasın diye.
  */
 export function annuity(principal: number, rate: number, months: number): number {
   if (months <= 0) return 0;

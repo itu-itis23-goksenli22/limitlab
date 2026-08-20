@@ -90,6 +90,34 @@ def test_limit_question_reports_the_real_numbers(client: TestClient):
     assert "20.500 TL" in mesaj
 
 
+def test_limit_question_uses_the_selected_persona(client: TestClient):
+    """Metin yanıtları da seçili personayla konuşmalı.
+
+    Fotoğraflı akışlar personayı doğru kullanıyordu ama metin yolları
+    `get_profile()` argümansız çağırdığı için hep varsayılana düşüyordu:
+    "Dar Bütçe" seçili kullanıcıya "Orta Gelir"in 65.000 TL geliri okunuyordu.
+    """
+    mesaj = client.post(
+        "/api/v1/chat", data={"message": "limitim ne kadar", "profileId": "dar"}
+    ).json()["message"]
+
+    assert "8.000 TL" in mesaj, "seçili personanın limiti gösterilmeli"
+    assert "28.000 TL" in mesaj, "seçili personanın geliri gösterilmeli"
+    assert "65.000 TL" not in mesaj, "varsayılan personanın geliri sızmamalı"
+
+
+def test_financial_stress_quotes_the_selected_persona(client: TestClient):
+    """Parasal zorluk yanıtı kullanıcının gelir/giderini okuyor — yanlış
+    personanın rakamlarıyla okumak bu mesajı büsbütün yanlış yapardı."""
+    mesaj = client.post(
+        "/api/v1/chat",
+        data={"message": "borçlarıma zor yetişiyorum", "profileId": "dar"},
+    ).json()["message"]
+
+    assert "28.000 TL" in mesaj
+    assert "65.000 TL" not in mesaj
+
+
 def test_help_lists_the_three_scenarios(client: TestClient):
     mesaj = say(client, "neler yapabilirsin")["message"]
     for kelime in ("Ürün", "Araç", "Mekân"):

@@ -125,7 +125,7 @@ yazımıyla ortaya çıktı; demo senaryosu 40.000 TL → 100.000 TL'ye taşınd
 Sıra kullanıcı kararıyla. ✅ = bitti.
 
 1. ✅ Persona seçici — "aynı 40.000 TL: dar=ret, orta=limit artışı, geniş=hazır limit"
-2. ✅ Fotoğraftan otomatik senaryo tespiti (scene_classification_v1)
+2. ✅ Fotoğraftan otomatik senaryo tespiti (scene_triage_v1)
 3. ✅ UX-1: Fiyat aralığı çubuğu
 4. ✅ UX-2: Eşik göstergeleri (taksit/gelir, DTI)
 5. ✅ UX-4: Vade eğrisi — taksit ↓ / toplam faiz ↑, seçili vade işaretli, "X ay seçseydin faiz Y daha az" notu

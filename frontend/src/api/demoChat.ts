@@ -266,7 +266,14 @@ function vehicleStep(): ChatResponse {
 }
 
 function decisionResponse(amount: number, scenario: Scenario): ChatResponse {
-  const decision = evaluateAffordability(amount);
+  // Restoran/kahve faturası için ihtiyaç kredisi ASLA teklif edilmez — günlük
+  // harcama borçlandırmayla değil, ya savunulabilir taksitle ya da dürüst retle
+  // çözülür (sorumlu bankacılık ilkesi). Backend'deki `personal_loan_terms=[]`
+  // ile aynı kural (bkz. services/flow.py).
+  const decision =
+    scenario === "restaurant"
+      ? evaluateAffordability(amount, [])
+      : evaluateAffordability(amount);
   session.confirmedAmount = amount;
   return { ...base(decision.headline), scenario, decision, estimatedTotal: amount };
 }
@@ -448,10 +455,14 @@ export async function demoChat(input: {
 
   // Genel sohbet
   if (intent === "limit_question") {
+    // Rakamlar personadan türetilir; elle yazıldığında persona değişince
+    // sessizce eskiyordu.
+    const p = DEMO_PROFILE;
     return base(
-      "Kullanılabilir hazır limitin 32.000 TL (toplam 50.000 TL).\n" +
-      "Aylık 65.000 TL gelirin var; gider ve mevcut taksitler sonrası 20.500 TL nefes payı kalıyor.\n" +
-      "Ön onaylı limit artırım kapasiten 25.000 TL.",
+      `Kullanılabilir hazır limitin ${tl(p.availableLimit)} (toplam ${tl(p.totalLimit)}).\n` +
+      `Aylık ${tl(p.monthlyIncome)} gelirin var; gider ve mevcut taksitler sonrası ` +
+      `${tl(p.disposableIncome)} nefes payı kalıyor.\n` +
+      `Ön onaylı limit artırım kapasiten ${tl(p.maxLimitIncrease)}.`,
     );
   }
   if (intent === "greeting") {
