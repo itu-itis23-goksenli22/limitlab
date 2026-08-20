@@ -77,7 +77,21 @@ def _handle_image(
     data = read_image(image, settings)
     filename = image.filename or ""
 
-    secilen = scenario or _INTENT_TO_SCENARIO.get(intent) if intent else scenario
+    secilen = scenario
+    if secilen is None and intent is not None:
+        secilen = _INTENT_TO_SCENARIO.get(intent)
+
+    # Metinden niyet çıkmadıysa fotoğrafın kendisine soralım: ucuz bir
+    # sınıflandırma çağrısı. Model emin değilse 'unknown' döner ve kullanıcıya
+    # sorarız; sınıflandırma hatası da akışı düşürmez, soruya düşer.
+    if secilen is None:
+        try:
+            sahne = build_vlm_client(settings).classify_scene(data, filename)
+            if sahne in ("product", "vehicle", "restaurant"):
+                secilen = Scenario(sahne)
+                logger.info("Sahne sınıflandırması: '%s' -> %s", filename, sahne)
+        except VLMError as exc:
+            logger.warning("Sahne sınıflandırması başarısız (%s); kullanıcıya sorulacak.", exc)
 
     if secilen is None:
         # Uydurma yok: hangi senaryoda olduğumuzu bilmiyorsak soruyoruz.

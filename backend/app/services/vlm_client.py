@@ -41,6 +41,7 @@ RESTAURANT_TEST_CASES_PATH = CONTRACTS_DIR / "test-cases" / "restaurant_cases.js
 PROMPT_PATH = CONTRACTS_DIR / "prompts" / "vehicle_analysis_v1.md"
 PRODUCT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "product_analysis_v1.md"
 RESTAURANT_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "restaurant_analysis_v1.md"
+SCENE_PROMPT_PATH = CONTRACTS_DIR / "prompts" / "scene_classification_v1.md"
 SCHEMA_PATH = CONTRACTS_DIR / "vehicle-analysis.schema.json"
 PRODUCT_SCHEMA_PATH = CONTRACTS_DIR / "product-analysis.schema.json"
 RESTAURANT_SCHEMA_PATH = CONTRACTS_DIR / "restaurant-analysis.schema.json"
@@ -82,6 +83,10 @@ class VLMClient(Protocol):
 
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis: ...
 
+    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
+        """Fotoğrafın senaryosunu döner: product | vehicle | restaurant | unknown."""
+        ...
+
 
 def _extract_json(raw: str) -> dict:
     """Modelin ham metninden JSON nesnesini çıkarır.
@@ -104,6 +109,29 @@ def parse_product_output(raw: str) -> ProductAnalysis:
     except (ValueError, TypeError) as exc:
         logger.warning("VLM ürün çıktısı parse edilemedi (%s); fallback.", exc)
         return FALLBACK_PRODUCT_ANALYSIS
+
+
+SCENE_VALUES = ("product", "vehicle", "restaurant", "unknown")
+
+#: Sahne sınıflandırması için sadeleştirilmiş şema (guided_json / responseSchema).
+SCENE_SCHEMA: dict = {
+    "type": "object",
+    "properties": {"scene": {"type": "string", "enum": list(SCENE_VALUES)}},
+    "required": ["scene"],
+}
+
+
+def parse_scene_output(raw: str) -> str:
+    """Sınıflandırma yanıtını çözer; her belirsizlik 'unknown' sayılır.
+
+    'unknown' güvenli sonuçtur: orchestrator kullanıcıya sorar. Yanlış kategori
+    kullanıcıyı yanlış akışa sokacağı için parse hatasında asla tahmin edilmez.
+    """
+    try:
+        scene = _extract_json(raw).get("scene")
+    except (ValueError, TypeError):
+        return "unknown"
+    return scene if scene in SCENE_VALUES else "unknown"
 
 
 def parse_restaurant_output(raw: str) -> RestaurantAnalysis:
@@ -228,6 +256,19 @@ class MockVLMClient:
         case_id = self._match_restaurant_case_id(filename)
         logger.info("MockVLM restoran: '%s' -> senaryo '%s'", filename, case_id)
         return self._restaurant_cases[case_id].model_copy(deep=True)
+
+    _SCENE_KEYWORDS: list[tuple[tuple[str, ...], str]] = [
+        (("bmw", "toyota", "corolla", "araba", "arac", "car", "oto"), "vehicle"),
+        (("restoran", "restaurant", "kadikoy", "huqqa", "kahvalti", "cafe", "fine", "sokak"), "restaurant"),
+        (("nike", "adidas", "shoe", "sneaker", "ayakkabi", "bag", "canta", "watch", "saat", "laptop"), "product"),
+    ]
+
+    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
+        name = filename.lower()
+        for tokens, scene in self._SCENE_KEYWORDS:
+            if any(t in name for t in tokens):
+                return scene
+        return "unknown"
 
 
 def _load_system_prompt(path: Path) -> str:
@@ -367,6 +408,10 @@ class RealVLMClient:
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
         raw = self._chat(self.restaurant_prompt, image_bytes, self.restaurant_schema)
         return parse_restaurant_output(raw)
+
+    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
+        raw = self._chat(_load_system_prompt(SCENE_PROMPT_PATH), image_bytes, SCENE_SCHEMA)
+        return parse_scene_output(raw)
 
 
 _client: VLMClient | None = None

@@ -261,7 +261,14 @@ export async function demoChat(input: {
 
   // Fotoğraf geldi
   if (input.image) {
-    const scenario = asScenario(intent);
+    let scenario = asScenario(intent);
+    // Metinden niyet çıkmadıysa "sahne sınıflandırması" — demoda dosya adından.
+    if (!scenario) {
+      const n = normalize(input.image.name);
+      if (/bmw|toyota|araba|arac|car|oto/.test(n)) scenario = "vehicle";
+      else if (/restoran|kadikoy|huqqa|kahvalti|cafe|fine|sokak/.test(n)) scenario = "restaurant";
+      else if (/nike|adidas|shoe|sneaker|ayakkabi|bag|canta|watch|saat|laptop/.test(n)) scenario = "product";
+    }
     if (!scenario) {
       session.pendingPhoto = input.image.name;
       return {

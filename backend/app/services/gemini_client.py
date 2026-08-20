@@ -25,6 +25,9 @@ from app.models.vehicle import VehicleAnalysis
 from app.services.image import prepare_image
 from app.services.vlm_client import (
     PRODUCT_PROMPT_PATH,
+    SCENE_PROMPT_PATH,
+    SCENE_SCHEMA,
+    parse_scene_output,
     PRODUCT_SCHEMA_PATH,
     PROMPT_PATH,
     RESTAURANT_PROMPT_PATH,
@@ -109,6 +112,8 @@ class GeminiVLMClient:
         self.product_schema = to_gemini_schema(_guided_schema(PRODUCT_SCHEMA_PATH))
         self.restaurant_prompt = _load_system_prompt(RESTAURANT_PROMPT_PATH)
         self.restaurant_schema = to_gemini_schema(_guided_schema(RESTAURANT_SCHEMA_PATH))
+        self.scene_prompt = _load_system_prompt(SCENE_PROMPT_PATH)
+        self.scene_schema = to_gemini_schema(SCENE_SCHEMA)
 
         self._client = client or httpx.Client(
             base_url=settings.gemini_base_url.rstrip("/"),
@@ -201,6 +206,11 @@ class GeminiVLMClient:
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
         return parse_restaurant_output(
             self._generate(self.restaurant_prompt, image_bytes, self.restaurant_schema)
+        )
+
+    def classify_scene(self, image_bytes: bytes, filename: str) -> str:
+        return parse_scene_output(
+            self._generate(self.scene_prompt, image_bytes, self.scene_schema)
         )
 
 

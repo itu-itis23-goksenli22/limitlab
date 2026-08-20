@@ -117,7 +117,21 @@ def test_photo_with_intent_in_the_same_message_is_routed(client: TestClient):
     assert body["productAnalysis"]["brand"] == "Nike"
 
 
-def test_photo_without_intent_asks_which_scenario(client: TestClient):
+def test_recognisable_photo_without_text_is_auto_routed(client: TestClient):
+    """Kullanıcının istediği davranış: fotoğraftan senaryoyu kendisi anlar."""
+    body = send_photo(client, "nike_air_force.png")
+
+    assert body["scenario"] == "product"
+    assert body["productAnalysis"]["brand"] == "Nike"
+
+
+def test_vehicle_photo_without_text_is_auto_routed(client: TestClient):
+    body = send_photo(client, "bmw.png")
+    assert body["scenario"] == "vehicle"
+
+
+def test_unrecognisable_photo_still_asks_instead_of_guessing(client: TestClient):
+    """Sınıflandırıcı emin değilse ('unknown') uydurmak yerine sorar."""
     body = send_photo(client, "IMG_1234.png")
 
     assert body["needsClarification"] is True
@@ -131,7 +145,7 @@ def test_answering_the_scenario_with_the_photo_resent_analyses_it(client: TestCl
     Sunucu fotoğrafı saklamaz — durumsuz kalması serverless dağıtımı için gerekli;
     kullanıcı açısından fark yok, dosyayı arayüz elinde tutuyor.
     """
-    sid = send_photo(client, "kadikoy_restoran.png")["sessionId"]
+    sid = send_photo(client, "IMG_9999.png")["sessionId"]
 
     body = send_photo(client, "kadikoy_restoran.png", message="restoran", session_id=sid)
 
@@ -142,7 +156,7 @@ def test_answering_the_scenario_with_the_photo_resent_analyses_it(client: TestCl
 
 def test_server_keeps_no_image_state(client: TestClient):
     """Durumsuzluk sözleşmesi: fotoğraf baytları sunucuda tutulmaz."""
-    send_photo(client, "kadikoy_restoran.png")
+    send_photo(client, "IMG_9999.png")
 
     assert not hasattr(session_store, "take_pending_image")
 
