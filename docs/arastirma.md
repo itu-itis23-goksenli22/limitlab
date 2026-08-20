@@ -67,22 +67,20 @@ Sıra kullanıcı kararıyla. ✅ = bitti.
 4. ✅ UX-2: Eşik göstergeleri (taksit/gelir, DTI)
 5. ✅ UX-4: Vade eğrisi — taksit ↓ / toplam faiz ↑, seçili vade işaretli, "X ay seçseydin faiz Y daha az" notu
 6. ✅ Emsal adım 1 — önceden üretilmiş tablo mimarisi (13 → 33 model, çalışma anında dış çağrı yok)
-7. **Emsal adım 2: gerçek ilan verisi** — melez plan:
+7. ✅ UX-5: Limit halkası — başlıkta kullanılabilir/toplam oranı
+8. ✅ Konum yardımı (Senaryo B) — "Konumumu kullan" butonu → OSM/Nominatim ters
+   geokodlama → semt otomatik dolar. Ücretsiz; Google Places `price_level`
+   opsiyonel ikinci adım. Semt çıkmazsa uydurulmaz.
+9. **Emsal adım 2: gerçek ilan verisi** — melez plan:
    Kaggle seti = ŞEKİL (alt model/yıl/km kırılımı, göreli fiyatlar) +
    güncel çapa = SEVİYE (üretici listeleri / tek seferlik grounded script ile kalibrasyon).
    Kartta 2-3 gerçek emsal gösterimi. Scraping'i kendimiz YAPMAYIZ (ToS);
    Kaggle zaten toplanmış: [arabam.com seti](https://www.kaggle.com/datasets/mehmettanriverdi/used-car-prices-dataset-turkey-arabam-com),
    [Ağustos 2025 seti](https://www.kaggle.com/datasets/oguzarar/turkey-used-car-prices-august-2025)
-8. **Konum yardımı (Senaryo B)** — hafif sürüm: tarayıcı konum izni → ücretsiz ters
-   geokodlama (Nominatim/OSM) → semt otomatik dolar, soru atlanır. Google Places
-   `price_level` faturalama gerektirdiği için opsiyonel ikinci adım. Brief zaten
-   "kullanıcıya mekân/KONUM sorar" diyor — kapsam içi; KVKK notu: konum izni açık
-   rızayla, sunumda söylenecek.
-9. **UX-5: Limit halkası** — başlıkta kullanılabilir/toplam limit oranı (küçük halka;
-   kredi kartı uygulamalarındaki yaygın desen). Düşük öncelik.
 10. **Kart avantajları metinleri** — brief Senaryo B/3
 11. **Sohbeti gerçek LLM'e taşıma** — niyet + yanıt metinleri
-12. **Redis** — kod hazır, Vercel'e REDIS_URL
+12. **Redis** — kod hazır, Vercel'e REDIS_URL. ÖNCELİK ARTTI: serverless'ta
+    oturum kaybı canlıda görülmeye başladı.
 13. **Değerlendirme koşusu** — 22 senaryo × gerçek foto → test raporu
 14. **UX-3: Gizli demo ayar paneli** — SONA ALINDI (kullanıcı kararı); yapılırsa
     `?demo=1` arkasında, "üründe olmayacak" etiketiyle
