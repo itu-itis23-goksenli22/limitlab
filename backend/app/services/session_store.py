@@ -45,6 +45,8 @@ class VehicleSession:
     analysis: VehicleAnalysis
     price: PriceRange | None = None
     condition: VehicleCondition | None = None
+    profile_id: str = "orta"
+    """Demo personası — karar motoru bu profille çalışır."""
     history: list[str] = field(default_factory=list)
 
 
@@ -58,6 +60,7 @@ class ProductSession:
     """'accept' / 'reject' / None (yanıtsız bırakıldı)."""
     notified: bool = False
     """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
+    profile_id: str = "orta"
     history: list[str] = field(default_factory=list)
 
 
@@ -71,6 +74,7 @@ class RestaurantSession:
     offer_outcome: str | None = None
     notified: bool = False
     """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
+    profile_id: str = "orta"
     history: list[str] = field(default_factory=list)
 
 

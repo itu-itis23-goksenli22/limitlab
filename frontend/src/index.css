@@ -458,3 +458,18 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 .gate__input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .gate__error { margin: 0; font-size: 13px; color: var(--danger); }
+
+/* --- Persona seçici ------------------------------------------------- */
+.header__right { display: flex; align-items: center; gap: 8px; }
+
+.persona {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.persona:focus { outline: 2px solid var(--accent); outline-offset: -1px; }

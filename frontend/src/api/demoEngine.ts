@@ -13,14 +13,15 @@ import type { Decision, Offer, UserProfile } from "../types/contract";
 
 // --- Sabitler (backend config.py ile aynı) ------------------------------
 
-const MONTHLY_RATE = 0.0329;
+const MONTHLY_RATE = 0.0249; // Yapı Kredi taşıt bandının üst ucu (bkz. docs/arastirma.md)
 const RETAIL_TERMS = [3, 6, 9, 12];
 const DTI_LIMIT = 0.5;
 const INSTALLMENT_TO_INCOME_LIMIT = 0.3;
 const SAVINGS_RATE = 0.3;
 
 export const DEMO_PROFILE: UserProfile = {
-  displayName: "Demo Kullanıcı",
+  profileId: "orta",
+  displayName: "Orta Gelir",
   monthlyIncome: 65_000,
   monthlyExpenses: 38_000,
   existingMonthlyDebt: 6_500,

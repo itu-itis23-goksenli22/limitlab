@@ -139,7 +139,8 @@ export async function mockLoanOptions(
 // --- Senaryo A: ürün ---------------------------------------------------
 
 const MOCK_PROFILE: UserProfile = {
-  displayName: "Demo Kullanıcı",
+  profileId: "orta",
+  displayName: "Orta Gelir",
   monthlyIncome: 65_000,
   monthlyExpenses: 38_000,
   existingMonthlyDebt: 6_500,
@@ -152,6 +153,11 @@ const MOCK_PROFILE: UserProfile = {
 export async function mockProfile(): Promise<UserProfile> {
   await delay(200);
   return MOCK_PROFILE;
+}
+
+export async function mockProfiles(): Promise<UserProfile[]> {
+  await delay(150);
+  return [MOCK_PROFILE];
 }
 
 const MOCK_PRODUCT: ProductAnalyzeResponse = {

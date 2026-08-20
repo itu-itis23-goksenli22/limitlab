@@ -165,7 +165,7 @@ def evaluate(
     """
     try:
         decision = evaluate_vehicle_affordability(
-            user_profile.get_profile(),
+            user_profile.get_profile(payload.profileId),
             payload.vehiclePrice,
             payload.downPayment,
             term_options=settings.loan_term_options,

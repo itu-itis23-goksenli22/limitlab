@@ -30,6 +30,7 @@ import {
   mockEvaluateVehicle,
   mockLoanOptions,
   mockProfile,
+  mockProfiles,
 } from "./mock";
 
 /**
@@ -46,6 +47,14 @@ export class ApiError extends Error {}
 export class UnauthorizedError extends ApiError {}
 
 const TOKEN_KEY = "limitini.accessToken";
+const PROFILE_KEY = "limitini.profileId";
+
+/** Demo personası. Gerçek üründe profil bankadan gelir, seçilmez. */
+export const getActiveProfileId = (): string =>
+  localStorage.getItem(PROFILE_KEY) ?? "orta";
+
+export const setActiveProfileId = (id: string): void =>
+  localStorage.setItem(PROFILE_KEY, id);
 
 export const getAccessToken = (): string =>
   localStorage.getItem(TOKEN_KEY) ?? "";
@@ -193,7 +202,16 @@ export async function decideOffer(
 export async function fetchUserProfile(): Promise<UserProfile> {
   if (USE_MOCK) return mockProfile();
 
-  return parse<UserProfile>(await fetch(`${API_BASE}/api/v1/user/profile`, { headers: authHeaders() }));
+  const url = `${API_BASE}/api/v1/user/profile?profileId=${getActiveProfileId()}`;
+  return parse<UserProfile>(await fetch(url, { headers: authHeaders() }));
+}
+
+export async function fetchProfiles(): Promise<UserProfile[]> {
+  if (USE_MOCK) return mockProfiles();
+
+  return parse<UserProfile[]>(
+    await fetch(`${API_BASE}/api/v1/user/profiles`, { headers: authHeaders() }),
+  );
 }
 
 export async function evaluateVehicle(
@@ -207,7 +225,10 @@ export async function evaluateVehicle(
     await fetch(`${API_BASE}/api/v1/vehicle/evaluate`, {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ sessionId, vehiclePrice, downPayment }),
+      body: JSON.stringify({
+        sessionId, vehiclePrice, downPayment,
+        profileId: getActiveProfileId(),
+      }),
     }),
   );
 }
@@ -224,6 +245,7 @@ export async function sendChat(input: {
   if (input.message) form.append("message", input.message);
   if (input.image) form.append("image", input.image);
   if (input.sessionId) form.append("sessionId", input.sessionId);
+  form.append("profileId", getActiveProfileId());
 
   return parse<ChatResponse>(
     await fetch(`${API_BASE}/api/v1/chat`, {

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   UnauthorizedError,
   decideOffer,
+  fetchProfiles,
+  getActiveProfileId,
+  setActiveProfileId,
   dismissNotification,
   fetchPendingNotification,
   fetchUserProfile,
@@ -74,6 +77,7 @@ const GREETING =
 
 let nextId = 1;
 const id = () => nextId++;
+const idNext = id;
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([
@@ -85,6 +89,7 @@ export default function App() {
     action: OfferAction;
   } | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [notification, setNotification] = useState<PendingNotification | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +115,27 @@ export default function App() {
         if (err instanceof UnauthorizedError) setNeedsToken(true);
         else setProfile(null);
       });
+    fetchProfiles().then(setProfiles).catch(() => setProfiles([]));
   }, []);
+
+  /** Demo personası değişince limitler ve sonraki kararlar ona göre. */
+  const handleProfileChange = (id: string) => {
+    setActiveProfileId(id);
+    fetchUserProfile().then(setProfile).catch(() => undefined);
+    const secilen = profiles.find((p) => p.profileId === id);
+    if (secilen) {
+      push({
+        id: idNext(),
+        role: "assistant",
+        kind: "text",
+        text:
+          `Profil değişti: ${secilen.displayName}. ` +
+          `Kullanılabilir limit ${formatTL(secilen.availableLimit)}, ` +
+          `aylık gelir ${formatTL(secilen.monthlyIncome)}. ` +
+          "Bundan sonraki değerlendirmeler bu profille yapılır.",
+      });
+    }
+  };
 
   /**
    * Teklif sunulup yanıtsız kalırsa bir süre sonra hatırlatır.
@@ -289,7 +314,24 @@ export default function App() {
             {profile ? `Kullanılabilir limit ${formatTL(profile.availableLimit)}` : "Prototip"}
           </p>
         </div>
-        {USE_MOCK && <span className="header__flag">mock veri</span>}
+        <div className="header__right">
+          {profiles.length > 1 && (
+            <select
+              className="persona"
+              aria-label="Demo personası"
+              defaultValue={getActiveProfileId()}
+              disabled={busy}
+              onChange={(e) => handleProfileChange(e.target.value)}
+            >
+              {profiles.map((p) => (
+                <option key={p.profileId} value={p.profileId}>
+                  {p.displayName}
+                </option>
+              ))}
+            </select>
+          )}
+          {USE_MOCK && <span className="header__flag">mock veri</span>}
+        </div>
       </header>
 
       <main className="chat" ref={chatRef}>

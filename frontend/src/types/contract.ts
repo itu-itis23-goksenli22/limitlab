@@ -150,6 +150,7 @@ export interface OfferDecisionResponse {
 }
 
 export interface UserProfile {
+  profileId: string;
   displayName: string;
   monthlyIncome: number;
   monthlyExpenses: number;

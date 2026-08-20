@@ -17,7 +17,10 @@ class Settings(BaseSettings):
 
     # --- Kredi (Kişi 4) -------------------------------------------------
     # Mock/sabit oran. Gerçek banka ürünü değil; KKDF/BSMV prototipte yok.
-    loan_monthly_rate: float = 0.0329
+    loan_monthly_rate: float = 0.0249
+    """Aylık faiz. Yapı Kredi'nin kamuya açık taşıt kredisi bandının (Ocak 2026:
+    %1,89–%2,49) üst ucu — muhafazakâr ama gerçekçi. Kaynak: docs/arastirma.md.
+    Gerçek üründe fiyatlama servisinden gelir; buradan ezilebilir."""
     loan_term_options: list[int] = [12, 24, 36, 48]
     retail_term_options: list[int] = [3, 6, 9, 12]
     """Perakende alışverişte (hazır limit / kart taksiti) sunulan vadeler."""

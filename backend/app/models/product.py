@@ -119,6 +119,7 @@ class OfferDecisionResponse(BaseModel):
 
 
 class UserProfileResponse(BaseModel):
+    profileId: str
     displayName: str
     monthlyIncome: float
     monthlyExpenses: float

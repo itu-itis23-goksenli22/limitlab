@@ -209,7 +209,7 @@ def _apply_total(
     session.analysis.clarificationQuestion = None
 
     decision = evaluate_affordability(
-        user_profile.get_profile(),
+        user_profile.get_profile(session.profile_id),
         total,
         term_options=settings.retail_term_options,
         monthly_rate=settings.loan_monthly_rate,

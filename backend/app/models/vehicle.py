@@ -104,6 +104,7 @@ class VehicleEvaluateRequest(BaseModel):
     """Araç fiyatı ve peşinatla taşıt kredisi alabilirliği sorgusu."""
 
     sessionId: str | None = None
+    profileId: str | None = None
     vehiclePrice: float = Field(gt=0)
     downPayment: float = Field(ge=0, default=0)
 

@@ -49,6 +49,7 @@ def chat(
     message: str | None = Form(default=None),
     sessionId: str | None = Form(default=None),
     scenario: Scenario | None = Form(default=None),
+    profileId: str | None = Form(default=None),
     image: UploadFile | None = File(default=None),
     settings: Settings = Depends(get_settings),
 ) -> ChatResponse:
@@ -57,8 +58,15 @@ def chat(
 
     intent = intent_service.detect_intent(message or "")
 
+    # Persona oturuma işlenir: karar motoru hep oturumdakiyle çalışır.
+    if profileId and sessionId:
+        session = session_store.get(sessionId)
+        if session is not None and session.profile_id != profileId:
+            session.profile_id = user_profile.get_profile(profileId).profile_id
+            session_store.save(session)
+
     if image is not None:
-        return _handle_image(image, message, sessionId, scenario, intent, settings)
+        return _handle_image(image, message, sessionId, scenario, intent, settings, profileId)
 
     return _handle_text(message or "", sessionId, intent, settings)
 
@@ -73,6 +81,7 @@ def _handle_image(
     scenario: Scenario | None,
     intent: Intent | None,
     settings: Settings,
+    profile_id: str | None = None,
 ) -> ChatResponse:
     data = read_image(image, settings)
     filename = image.filename or ""
@@ -107,7 +116,7 @@ def _handle_image(
             quickReplies=_SCENARIO_REPLIES,
         )
 
-    return _analyze(secilen, data, filename, session_id, settings)
+    return _analyze(secilen, data, filename, session_id, settings, profile_id)
 
 
 def _analyze(
@@ -116,14 +125,18 @@ def _analyze(
     filename: str,
     session_id: str | None,
     settings: Settings,
+    profile_id: str | None = None,
 ) -> ChatResponse:
     client = build_vlm_client(settings)
     sid = session_id or session_store.new_session_id()
+    pid = user_profile.get_profile(profile_id).profile_id
 
     try:
         if scenario is Scenario.PRODUCT:
             analysis = client.analyze_product(data, filename)
-            session = session_store.save(ProductSession(session_id=sid, analysis=analysis))
+            session = session_store.save(
+                ProductSession(session_id=sid, analysis=analysis, profile_id=pid)
+            )
             inner = product_router._to_response(
                 session, conversation.build_product_message(analysis)
             )
@@ -137,7 +150,7 @@ def _analyze(
                 analysis.brand, analysis.model, analysis.vehicleCategory
             )
             session = session_store.save(
-                VehicleSession(session_id=sid, analysis=analysis, price=price)
+                VehicleSession(session_id=sid, analysis=analysis, price=price, profile_id=pid)
             )
             inner = vehicle_router._to_response(
                 session, conversation.build_analysis_message(analysis, price)
@@ -145,7 +158,9 @@ def _analyze(
             return _from_vehicle(inner)
 
         analysis = client.analyze_restaurant(data, filename)
-        session = session_store.save(RestaurantSession(session_id=sid, analysis=analysis))
+        session = session_store.save(
+            RestaurantSession(session_id=sid, analysis=analysis, profile_id=pid)
+        )
         inner = restaurant_router._to_response(
             session,
             conversation.build_restaurant_message(
