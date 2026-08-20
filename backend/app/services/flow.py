@@ -229,9 +229,10 @@ def apply_total(
         dti_limit=settings.dti_limit,
         installment_to_income_limit=settings.installment_to_income_limit,
         savings_rate=settings.savings_rate,
-        # Restoran hesabı için ihtiyaç kredisi ÖNERİLMEZ: bir akşam yemeği
-        # borçlanarak finanse edilecek bir şey değil. Ürün akışında basamak var,
-        # burada kasıtlı olarak kapalı.
+        # Restoran/kahve faturası için ihtiyaç kredisi ASLA teklif edilmez —
+        # günlük harcama borçlandırmayla değil ya savunulabilir taksitle ya da
+        # dürüst retle çözülür (sorumlu bankacılık ilkesi). Boş liste, karar
+        # motorunun ihtiyaç kredisi denemesini tamamen atlamasını sağlar.
         personal_loan_terms=[],
     )
     session.decision = decision
@@ -244,8 +245,10 @@ def apply_total(
         decision.verdict.value,
     )
 
+    # Kart avantajı: taksit/hazır limit teklifi varsa mekân tipine göre ek satır.
+    perk = conversation.card_perk_line(session.analysis.venueType)
     return restaurant_response(
-        session, conversation.build_decision_message(session.analysis, decision)
+        session, conversation.build_decision_message(session.analysis, decision, perk)
     )
 
 
@@ -288,7 +291,7 @@ def vehicle_next_step(
         return True, a.clarificationField, a.clarificationQuestion
 
     price = session.price
-    if session.confirmed_price is None and (price is None or not price.is_trustworthy):
+    if session.confirmed_price is None and (price is None or price.needs_confirmation):
         return (
             True,
             ClarificationField.PRICE,

@@ -8,7 +8,7 @@ fiyatlar aralık olarak, borçlanmaya yönlendirme yok.
 from __future__ import annotations
 
 from app.models.product import ProductAnalysis
-from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
+from app.models.vehicle import PriceBasis, PriceRange, VehicleAnalysis, VehicleCondition
 from app.services.decision_service import AffordabilityDecision, OfferType
 
 CONDITION_QUESTION = "Sıfır mı, ikinci el mi düşünüyorsun?"
@@ -47,6 +47,13 @@ def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) 
     # diye sunmuyoruz — sıradaki adım zaten kullanıcıya sormak.
     if not price.is_trustworthy:
         return baslik + "\nBu model için elimde fiyat verisi yok; tahmin uydurmak istemiyorum."
+
+    if price.basis is PriceBasis.BRAND:
+        return (
+            f"{baslik}\nBu modeli tabloda bulamadım; {analysis.brand} ilanlarının genel "
+            f"aralığı {format_range(price.usedMin, price.usedMax)}. "
+            "Model bazında değişebilir, o yüzden fiyatı senden alayım."
+        )
 
     satirlar = [baslik]
     if price.has_new:
@@ -135,12 +142,34 @@ def build_price_question(analysis: ProductAnalysis) -> str:
     return f"{analysis.display_name} yaklaşık {format_try(orta)}, doğru mu?"
 
 
+#: Brief'in "ödeme çözümleri: hazır limit, taksit, kart avantajları vb." maddesi.
+#: Gerçek kampanya verisi değildir — kategoriye göre tipik World kartı avantajı örneği;
+#: sadece hazır limit/taksit teklifi varken gösterilir, ret durumunda borçlanmaya
+#: yönlendirme olmasın diye eklenmez.
+_RESTAURANT_CARD_PERKS: dict[str, str] = {
+    "fine_dining": "World kartınla bu segmentte taksit kampanyaları öne çıkabilir; ekstrende güncel oranı görebilirsin.",
+    "restaurant": "Restoran kategorisinde World kartıyla ekstra puan kazanımı olabilir.",
+    "cafe": "Kafe kategorisinde World kartıyla ekstra puan kazanımı olabilir.",
+    "bar": "Bu kategoride World kartıyla ekstra puan kazanımı olabilir.",
+    "street_food": "Küçük tutarlı harcamalarda da World puanın birikmeye devam eder.",
+}
+
+
+def card_perk_line(venue_type) -> str | None:
+    """Restoran akışı için kategoriye göre kısa kart avantajı metni."""
+    return _RESTAURANT_CARD_PERKS.get(getattr(venue_type, "value", venue_type))
+
+
 def build_decision_message(
-    analysis: ProductAnalysis, decision: AffordabilityDecision
+    analysis: ProductAnalysis, decision: AffordabilityDecision, card_perk: str | None = None
 ) -> str:
     """Alabilirlik değerlendirmesinin sohbet metni."""
     satirlar = [decision.headline, ""]
     satirlar += [f"• {gerekce}" for gerekce in decision.reasons]
+    if card_perk and any(
+        o.type in (OfferType.READY_LIMIT, OfferType.INSTALLMENT) for o in decision.offers
+    ):
+        satirlar += ["", f"💳 {card_perk}"]
     return "\n".join(satirlar)
 
 

@@ -226,6 +226,99 @@ def test_luxury_brand_multiplier_prevents_economy_pricing():
     )
 
 
+def test_old_domestic_classic_is_not_priced_like_a_modern_car():
+    """Tofaş Murat 131 gibi üretimi durmuş eski yerli klasikler, tabloda/gerçek
+    veride hiç yer almadığı için kategori aralığına çarpansız (1.0) düşüyordu —
+    bu da onu modern sıfır bir sedan/hatchback fiyatına getiriyordu (canlıda
+    yakalanan hata: 120.000-450.000 TL yerine milyonlarca TL gösteriyordu)."""
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    tofas = get_price_range("Tofaş", "131", VehicleCategory.HATCHBACK)
+    renault = get_price_range("Renault", None, VehicleCategory.HATCHBACK)
+
+    assert tofas is not None and renault is not None
+    assert tofas.usedMax < renault.usedMax, (
+        "eski/üretimi durmuş yerli klasik, güncel üretimdeki ekonomi markasından ucuz olmalı"
+    )
+
+
+def test_price_table_data_covers_discontinued_domestic_models():
+    """Üretimi durmuş yerli modeller gerçek ilan verisinden gelmeli.
+
+    Bunlar eskiden tabloya HİÇ girmiyordu: üretici script'i (a) 2000 yıl alt
+    sınırı uyguluyor (Tofaş 1980-2003), (b) 'sıfır' havuzunu zorunlu tutuyordu
+    — oysa kaynak İKİNCİ EL ilan seti; sıfırı olmayan model elenmiş oluyordu.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    yol = _Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
+    veri = json.loads(yol.read_text(encoding="utf-8"))
+    kayitlar = {(k["brand"], k["model"]): k for k in veri["entries"]}
+
+    dogan = kayitlar.get(("Tofaş", "Doğan"))
+    assert dogan is not None, "üretimi durmuş yerli model tabloda eksik"
+    assert dogan["source"] == "gercek_ilan"
+    assert dogan["newMin"] is None, "üretimi durmuş araçta sıfır fiyatı olmamalı"
+    assert dogan["usedMax"] < 1_000_000, "yerli klasik modern araç fiyatına çıkmamalı"
+
+
+def test_unknown_model_falls_back_to_real_brand_distribution():
+    """Model tabloda yoksa markanın gerçek ilan dağılımı kullanılır.
+
+    VLM 'Murat 131' der ama ilan seti 'Doğan/Şahin/Kartal' tutar. Eskiden bu
+    durumda kategori aralığı × elle ayarlanmış çarpana düşülüyordu; artık
+    markanın kendi verisi devrede.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    yol = _Path(__file__).resolve().parents[2] / "contracts" / "price-data" / "vehicle_prices.json"
+    veri = json.loads(yol.read_text(encoding="utf-8"))
+    markalar = {b["brand"]: b for b in veri.get("brands", [])}
+
+    assert "Tofaş" in markalar, "marka düzeyi yedek aralık üretilmemiş"
+    tofas = markalar["Tofaş"]
+    assert tofas["usedMin"] < tofas["usedMax"] < 1_000_000
+    assert tofas["sampleSize"] >= 100, "marka aralığı yeterli örnekleme dayanmalı"
+
+
+def test_brand_fallback_logic_runs_against_the_real_table(monkeypatch):
+    """Yukarıdaki iki test VERİYİ doğruluyor; bu test MANTIĞI çalıştırıyor.
+
+    Test paketi normalde üretilmiş JSON tabloyu kapatır (conftest), bu yüzden
+    yedek yol hiç koşulmuyordu. Burada bilinçli olarak açıp gerçek tabloyla
+    uçtan uca doğruluyoruz.
+    """
+    from app.config import get_settings
+    from app.models.vehicle import VehicleCategory
+    from app.services import price_service
+
+    monkeypatch.setenv("VEHICLE_PRICE_TABLE_PATH", "contracts/price-data/vehicle_prices.json")
+    get_settings.cache_clear()
+    price_service.reset_price_table()
+    try:
+        # Tabloda olmayan model -> markanın gerçek dağılımına düşer
+        murat = price_service.get_price_range("Tofaş", "Murat 131", VehicleCategory.SEDAN)
+        assert murat is not None
+        assert murat.usedMax < 1_000_000, "marka yedeği devreye girmemiş"
+
+        # Tabloda olan model -> daha dar, modele özel aralık
+        sahin = price_service.get_price_range("Tofaş", "Şahin", VehicleCategory.SEDAN)
+        assert sahin is not None
+        assert sahin.usedMax - sahin.usedMin < murat.usedMax - murat.usedMin, (
+            "modele özel aralık, marka geneli aralıktan dar olmalı"
+        )
+
+        # Marka da tanınmıyorsa kategori varsayılanı korunur
+        bilinmeyen = price_service.get_price_range("Zzz", "Yyy", VehicleCategory.SEDAN)
+        assert bilinmeyen is not None and bilinmeyen.newMin is not None
+    finally:
+        get_settings.cache_clear()
+        price_service.reset_price_table()
+
+
 def test_price_table_data_covers_the_luxury_segment():
     """Üretilmiş tablo (repoda commit'li veri) lüks segmenti içermeli."""
     import json
@@ -367,3 +460,88 @@ def test_known_model_still_shows_both_ranges(client: TestClient):
     assert body["price"]["basis"] == "model"
     assert body["price"]["newMin"] is not None
     assert body["clarificationField"] == "condition"
+
+
+# --- Fiyat kademeleri: model > marka > kategori -------------------------
+#
+# conftest üretilmiş JSON tabloyu kapatıyor (testler koddaki çekirdekle koşsun).
+# Bu bölüm tam da o tabloyu test ettiği için açıkça geri açıyor.
+
+
+@pytest.fixture
+def uretilmis_tablo(monkeypatch):
+    """Repoda commit'li fiyat tablosunu bu test süresince devreye alır."""
+    from app.config import get_settings
+    from app.services import price_service
+
+    monkeypatch.setenv("VEHICLE_PRICE_TABLE_PATH", "contracts/price-data/vehicle_prices.json")
+    get_settings.cache_clear()
+    price_service.reset_price_table()
+    yield
+    get_settings.cache_clear()
+    price_service.reset_price_table()
+
+
+def test_brand_range_is_real_data_but_still_confirmed(uretilmis_tablo):
+    """Model tabloda yoksa markanın gerçek ilan aralığı kullanılır.
+
+    Uydurma değil, ama "bir Chery" geniş bir aralık: tutar yine kullanıcıya
+    doğrulatılır. Kademe `basis` ile taşınır, kategori tahminiyle karışmaz.
+    """
+    from app.models.vehicle import PriceBasis, VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("Chery", "Bilinmeyen Model", VehicleCategory.SUV)
+
+    assert fiyat is not None
+    assert fiyat.basis is PriceBasis.BRAND
+    assert fiyat.is_trustworthy, "gerçek ilan verisi gizlenmemeli"
+    assert fiyat.needs_confirmation, "model belirsizken tutar doğrulatılmalı"
+    assert not fiyat.has_new, "marka aralığı yalnızca 2. el ilanlarından"
+
+
+def test_exact_model_skips_the_price_question():
+    from app.models.vehicle import PriceBasis, VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("BMW", "3 Series", VehicleCategory.SEDAN)
+
+    assert fiyat.basis is PriceBasis.MODEL
+    assert not fiyat.needs_confirmation
+
+
+def test_used_only_listing_has_no_new_price(uretilmis_tablo):
+    """İlan setinde çoğu modelin sıfır fiyatı yok; bu üretimin bitmesinden ayrı.
+
+    Regresyon: sıfır fiyatı null olan kayıtları float(None) ile okumak tabloyu
+    tamamen düşürüyordu — her araç kategori tahminine kayıyordu.
+    """
+    from app.models.vehicle import PriceBasis, VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("Ford", "Fiesta", VehicleCategory.HATCHBACK)
+
+    assert fiyat.basis is PriceBasis.MODEL
+    assert not fiyat.has_new
+    assert fiyat.has_used
+    assert fiyat.productionEndedYear is None, "sıfırı yok ≠ üretimi bitti"
+
+
+def test_price_table_loads_every_entry(uretilmis_tablo):
+    """Tablo sessizce düşerse her araç kategori tahminine kayar."""
+    from app.services.price_service import _model_prices
+
+    assert len(_model_prices()) > 200
+
+
+def test_discontinued_classic_beats_the_brand_range(uretilmis_tablo):
+    """Tofaş marka aralığı var ama Murat 131'in kendi satırı öncelikli:
+    marka aralığı üretim yılını bilmez, satır bilir."""
+    from app.models.vehicle import PriceBasis, VehicleCategory
+    from app.services.price_service import get_price_range
+
+    fiyat = get_price_range("Tofaş", "Murat 131", VehicleCategory.SEDAN)
+
+    assert fiyat.basis is PriceBasis.MODEL
+    assert fiyat.productionEndedYear == 2002
+    assert not fiyat.has_new

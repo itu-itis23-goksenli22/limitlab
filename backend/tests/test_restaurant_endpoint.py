@@ -119,6 +119,20 @@ def test_confirmed_bill_drives_the_decision(client: TestClient):
     assert body["decision"]["metrics"]["requestedAmount"] == 3_500
     assert body["decision"]["verdict"] == "affordable"
     assert "ready_limit" in [o["type"] for o in body["decision"]["offers"]]
+    assert "World kartı" in body["message"]
+
+
+def test_refused_bill_has_no_card_perk_pitch(client: TestClient):
+    """Sorumlu bankacılık: alamazsın derken kart kullanımına yönlendirme olmamalı."""
+    sid = _upload(client).json()["sessionId"]
+    _clarify(client, sid, "district", "Kadıköy")
+
+    body = client.post(
+        "/api/v1/restaurant/confirm-bill", json={"sessionId": sid, "total": 250_000}
+    ).json()
+
+    assert body["decision"]["verdict"] == "not_affordable"
+    assert "World kartı" not in body["message"]
 
 
 def test_expensive_bill_is_refused_honestly(client: TestClient):

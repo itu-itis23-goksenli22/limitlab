@@ -14,7 +14,8 @@ export function VehicleResultCard({ analysis, price }: Props) {
   // gövde tipinden kaba bir tahmindir; onu bu aracın fiyatı gibi göstermek
   // Murat 131'e "sıfır 1.800.000 TL" dedirtiyordu. O durumda asistan zaten
   // kullanıcıya fiyatı soruyor.
-  const guvenilir = price?.basis === "model";
+  // Gösterilebilir = gerçek veriye dayanıyor (tam model ya da marka aralığı).
+  const guvenilir = price?.basis === "model" || price?.basis === "brand";
 
   return (
     <div className="card">
@@ -43,6 +44,13 @@ export function VehicleResultCard({ analysis, price }: Props) {
         <p className="card__note">
           Fiyatlar tahmini aralıktır, kesin teklif değildir.
           {price.source === "gercek_ilan" && " Aralık gerçek ilan verisinden türetildi."}
+        </p>
+      )}
+
+      {price?.basis === "brand" && (
+        <p className="card__note">
+          Bu modeli tabloda bulamadım; aralık markanın genel ilan dağılımından.
+          Model bazında değişir, o yüzden fiyatı senden alıyorum.
         </p>
       )}
 

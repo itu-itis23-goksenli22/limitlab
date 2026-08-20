@@ -20,10 +20,12 @@ export type ClarificationField = "brand" | "model" | "condition" | "price";
 /**
  * Fiyat aralığının dayanağı.
  * - "model"    : bu marka+model için gerçek veri var, gösterilebilir.
+ * - "brand"    : model bulunamadı ama markanın gerçek ilan aralığı var;
+ *                gösterilir, tutar yine kullanıcıya doğrulatılır.
  * - "category" : yalnızca gövde tipinden kaba tahmin. Bu ARACIN fiyatı değildir;
  *                kullanıcıya "bu aracın fiyatı" diye gösterilmez.
  */
-export type PriceBasis = "model" | "category";
+export type PriceBasis = "model" | "brand" | "category";
 
 export type VehicleCondition = "new" | "used";
 

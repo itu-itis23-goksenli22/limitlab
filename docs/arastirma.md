@@ -140,7 +140,10 @@ Sıra kullanıcı kararıyla. ✅ = bitti.
    Kartta 2-3 gerçek emsal gösterimi. Scraping'i kendimiz YAPMAYIZ (ToS);
    Kaggle zaten toplanmış: [arabam.com seti](https://www.kaggle.com/datasets/mehmettanriverdi/used-car-prices-dataset-turkey-arabam-com),
    [Ağustos 2025 seti](https://www.kaggle.com/datasets/oguzarar/turkey-used-car-prices-august-2025)
-10. **Kart avantajları metinleri** — brief Senaryo B/3
+10. ✅ **Kart avantajları metinleri** — brief Senaryo B/3. `conversation.card_perk_line()`
+    venueType'a göre kısa World kartı metni üretir; sadece hazır limit/taksit teklifi
+    varken gösterilir (`build_decision_message`'a eklendi), ret durumunda borçlanmaya
+    yönlendirme olmasın diye ASLA eklenmez. 2 yeni test (`test_restaurant_endpoint.py`).
 11. **Sohbeti gerçek LLM'e taşıma** — niyet + yanıt metinleri
 12. **Redis** — kod hazır, Vercel'e REDIS_URL. ÖNCELİK ARTTI: serverless'ta
     oturum kaybı canlıda görülmeye başladı.
@@ -148,6 +151,49 @@ Sıra kullanıcı kararıyla. ✅ = bitti.
 14. **UX-3: Gizli demo ayar paneli** — SONA ALINDI (kullanıcı kararı); yapılırsa
     `?demo=1` arkasında, "üründe olmayacak" etiketiyle
 15. **Gemini grounding** — bilinçli kapalı
+
+### Fiyat aralığı çok geniş / çok yüksek sorunu — ÇÖZÜLDÜ
+
+Canlıda yakalandı: **Tofaş Murat 131** → 120.000-450.000 TL bekleniyordu, milyonlar
+gösteriliyordu.
+
+İlk teşhisim yanlıştı ("veri sette yok, çarpan ekleyelim"). Ham CSV'yi açıp
+baktığımda Tofaş **687 ilanla sette mevcuttu** (Doğan 411, Şahin 239, Kartal 37).
+Veriyi atan bizim script'imizdi. İki ayrı hata:
+
+1. **Yıl alt sınırı 2000** — Tofaş üretimi 1980-2003 arası; ilanların çoğu eleniyordu.
+2. **"Sıfır havuzu" zorunluluğu** — script bir modeli tabloya almak için hem sıfır
+   hem 2. el havuzunda ≥10 örneklem arıyordu. Ama kaynak zaten bir **ikinci el ilan
+   seti**; sıfır fiyatı beklemek kavramsal olarak yanlış. Bu tek şart 2.718 ilanlı
+   Opel Astra dahil **36 modeli** çöpe atıyordu.
+
+Düzeltme: yıl alt sınırı kaldırıldı, havuzlar birbirinden bağımsız değerlendiriliyor,
+üretimi durmuş modelde `newMin/newMax` **null** kalıyor (sıfır fiyatı diye bir şey yok).
+
+**Sonuç: gerçek veriden gelen model sayısı 18 → 180.** 2. el aralık genişliği
+medyanı **1.31x** (p25-p75 zaten dar bir bant üretiyor; "en düşük-en yüksek" değil).
+
+Ayrıca **marka düzeyi yedek aralık** eklendi (`brands` alanı, 40 marka): model
+tabloda bulunamazsa artık kategori × elle ayarlanmış çarpan yerine **markanın kendi
+ilan dağılımı** kullanılıyor. VLM "Murat 131" der, set "Doğan/Şahin/Kartal" tutar —
+marka yedeği ikisini de kurtarıyor (Tofaş: 140.000-225.000 TL).
+
+Marka çarpanları sadece sette hiç olmayan markalar için güvenlik ağı olarak kaldı.
+
+> **Script sırası önemli:** `fiyat_tablosu_uret.py` (Gemini, taban) önce,
+> `fiyat_tablosu_gercek_veriden_uret.py` (gerçek veri, üst katman) sonra.
+> İkisi de artık birbirinin katmanını koruyor — eskiden hangisi son çalışırsa
+> diğerini komple siliyordu ve bu bir kez canlıda ısırdı.
+
+### Scraping neden gerekmiyor (ve neden yapmıyoruz)
+
+Ham veri ihtiyacı bu düzeltmeyle büyük ölçüde kapandı: 53.514 ilanın 180 model +
+40 marka karşılığı zaten elimizde. Scraping'i ayrıca **yapmıyoruz**: arabam.com ve
+sahibinden.com kullanım şartları otomatik veri çekmeyi yasaklıyor, ölçekli scraping
+IP engeli/hukuki risk demek. Kaggle setleri zaten toplanmış ve yeniden dağıtılabilir
+durumda. Eksik kalan tek şey **sıfır (0 km) fiyatları** — ikinci el setinden çıkmaz;
+onun doğru kaynağı üretici/distribütör fiyat listeleri (tek seferlik, grounded
+script) ya da gerçek üründe bankanın eksper/fiyat servisi.
 
 Küçük düzeltme adayı: marka sorusuna "Togg T10X" gibi iki kelimeli yanıt gelince
 tamamı marka sanılıyor; "marka model" ayrıştırması eklenebilir.

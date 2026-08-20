@@ -44,6 +44,10 @@ class PriceBasis(str, Enum):
 
     MODEL = "model"
     """Bu marka+model için gerçek veri var; gösterilebilir."""
+    BRAND = "brand"
+    """Model tabloda yok ama MARKANIN gerçek ilan dağılımı var. Gösterilebilir —
+    uydurma değil — ama model belirsiz olduğu için fiyat yine kullanıcıya
+    doğrulatılır: "bir Tofaş" çok geniş bir aralık."""
     CATEGORY = "category"
     """Yalnızca gövde tipinden kaba tahmin. Bu aracın fiyatı DEĞİLDİR; bilgi gibi
     sunulmaz, olsa olsa kullanıcıya sorarken ipucu olur."""
@@ -106,8 +110,17 @@ class PriceRange(BaseModel):
 
     @property
     def is_trustworthy(self) -> bool:
-        """Kullanıcıya "bu aracın fiyatı" diye gösterilebilir mi?"""
-        return self.basis is PriceBasis.MODEL
+        """Kullanıcıya gösterilebilir mi? (gerçek veriye dayanıyor mu)"""
+        return self.basis in (PriceBasis.MODEL, PriceBasis.BRAND)
+
+    @property
+    def needs_confirmation(self) -> bool:
+        """Tutar kullanıcıya doğrulatılmalı mı?
+
+        Yalnızca tam model eşleşmesinde atlanır. Marka aralığı gerçek veridir ama
+        model belirsizdir; kategori zaten kaba tahmindir.
+        """
+        return self.basis is not PriceBasis.MODEL
 
     @property
     def offers_both_conditions(self) -> bool:

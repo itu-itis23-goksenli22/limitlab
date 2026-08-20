@@ -103,7 +103,6 @@ _BRAND_MULTIPLIERS: dict[str, float] = {
     "renault": 0.85,
     "fiat": 0.8,
     "dacia": 0.75,
-    "tofas": 0.45,
     # Lüks / spor segment: model bilinmediğinde bile kategori aralığı bu
     # markalar için fena halde düşük kalıyordu (çarpansız = 1.0). Kaba ama
     # "Porsche'yi Renault fiyatına göstermek"ten çok daha doğru.
@@ -116,6 +115,13 @@ _BRAND_MULTIPLIERS: dict[str, float] = {
     "jaguar": 2.6,
     "volvo": 1.8,
     "tesla": 1.6,
+    # Eski / üretimi durmuş yerli klasikler: çarpansız (1.0) kategori aralığı
+    # bunları modern sıfır sedan parasına fiyatlandırıyordu (örn. Tofaş Murat 131
+    # canlıda 120.000-450.000 TL yerine milyonlarca TL gösteriyordu).
+    # Tabloda satırı olan Tofaş modelleri zaten oradan gelir; bu çarpan tabloda
+    # olmayan diğer modeller için güvenlik ağı.
+    "tofaş": 0.3,
+    "tofas": 0.3,
 }
 
 #: Modelin söylediği marka adı -> tablodaki anahtar. Murat 131 bir Fiat 131
@@ -187,13 +193,16 @@ def _model_prices() -> dict[tuple[str, str], ModelPrice]:
         veri = json.loads(yol.read_text(encoding="utf-8"))
         for kayit in veri["entries"]:
             anahtar = (_norm(kayit["brand"]), _norm(kayit["model"]))
+            # Sıfır fiyatı null olabilir ve bu üretimin bitmesinden BAĞIMSIZDIR:
+            # ilan setinde çoğu modelin yalnızca 2. el verisi var (213 kayıttan
+            # 155'i). productionEndedYear ise ayrı bir bilgi — "showroom'da yok"
+            # demek; kart onu ayrıca yazıyor.
             bitis = kayit.get("productionEndedYear")
             tablo[anahtar] = ModelPrice(
                 used_min=float(kayit["usedMin"]),
                 used_max=float(kayit["usedMax"]),
-                # Üretimi bitmiş modelde sıfır fiyatı taşınmaz.
-                new_min=None if bitis else float(kayit["newMin"]),
-                new_max=None if bitis else float(kayit["newMax"]),
+                new_min=_opsiyonel(kayit.get("newMin")),
+                new_max=_opsiyonel(kayit.get("newMax")),
                 production_ended=bitis,
                 source=kayit.get("source", "mock"),
             )
@@ -206,9 +215,38 @@ def _model_prices() -> dict[tuple[str, str], ModelPrice]:
     return tablo
 
 
+@lru_cache
+def _brand_ranges() -> dict[str, tuple[float, float]]:
+    """Marka düzeyi 2. el aralığı (gerçek ilan dağılımından, 25-75. persentil).
+
+    Model tabloda bulunamadığında kategori × elle ayarlanmış çarpandan ÖNCE
+    denenir: markanın kendi ilan dağılımı her zaman daha iyi bir tahmindir.
+    """
+    from app.config import get_settings
+
+    yol_ayari = get_settings().vehicle_price_table_path
+    if not yol_ayari:
+        return {}
+    yol = Path(yol_ayari)
+    if not yol.is_absolute():
+        yol = _REPO_ROOT / yol
+    if not yol.is_file():
+        return {}
+    try:
+        veri = json.loads(yol.read_text(encoding="utf-8"))
+        return {
+            _norm(k["brand"]): (float(k["usedMin"]), float(k["usedMax"]))
+            for k in veri.get("brands", [])
+        }
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.warning("Marka aralıkları okunamadı (%s).", exc)
+        return {}
+
+
 def reset_price_table() -> None:
     """Testler için."""
     _model_prices.cache_clear()
+    _brand_ranges.cache_clear()
 
 
 def _lookup(brand: str | None, model: str | None) -> ModelPrice | None:
@@ -232,6 +270,10 @@ def _lookup(brand: str | None, model: str | None) -> ModelPrice | None:
     return None
 
 
+def _opsiyonel(value: object) -> float | None:
+    return None if value is None else float(value)  # type: ignore[arg-type]
+
+
 def get_price_range(
     brand: str | None,
     model: str | None,
@@ -243,6 +285,8 @@ def get_price_range(
 
     - `MODEL`    : bu araç için tabloda satır var; kullanıcıya gösterilebilir.
       `source` alanı gerçek ilan verisi mi model tahmini mi olduğunu taşır.
+    - `BRAND`    : model bulunamadı ama markanın gerçek ilan dağılımı var.
+      Gösterilir, ama tutar yine kullanıcıya doğrulatılır.
     - `CATEGORY` : yalnızca gövde tipinden kaba tahmin. Bu aracın fiyatı DEĞİLDİR;
       orchestrator bunu bilgi gibi sunmaz, kullanıcıya fiyatı sorar.
 
@@ -258,6 +302,22 @@ def get_price_range(
             basis=PriceBasis.MODEL,
             productionEndedYear=bilinen.production_ended,
             source=bilinen.source,
+        )
+
+    # Model bulunamadı. Markanın GERÇEK ilan dağılımı varsa onu kullan —
+    # kategori × elle ayarlanmış çarpandan her zaman daha iyi. (VLM "Murat 131"
+    # der, ilan seti "Doğan/Şahin/Kartal" tutar; marka aralığı ikisini de kurtarır.)
+    marka_araligi = _brand_ranges().get(_norm(brand))
+    if marka_araligi is not None:
+        used_min, used_max = marka_araligi
+        logger.info("Fiyat: '%s %s' modeli yok; marka ilan aralığı kullanıldı.", brand, model)
+        return PriceRange(
+            newMin=None,
+            newMax=None,
+            usedMin=used_min,
+            usedMax=used_max,
+            basis=PriceBasis.BRAND,
+            source="gercek_ilan",
         )
 
     base = _CATEGORY_PRICES.get(category)
