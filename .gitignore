@@ -52,3 +52,4 @@ fiyat_isabet_sonuc.json
 
 # pptx üretimi sırasında açılan geçici şablon dizini
 docs/sunum/.calisma/
+docs/sunum/__pycache__/
