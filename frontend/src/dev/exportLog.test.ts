@@ -20,12 +20,14 @@ const MESAJLAR: Message[] = [
     kind: "vehicle",
     text: "BMW 3 Series olarak tahmin edildi.",
     analysis: {
-      brand: "BMW", model: "3 Series", vehicleCategory: "sedan", confidence: "high",
+      brand: "BMW", model: "3 Series", modelYear: null, vehicleCategory: "sedan",
+      confidence: "high",
       needsClarification: false, clarificationField: null, clarificationQuestion: null,
     },
     price: {
       newMin: 3_450_000, newMax: 4_250_000, usedMin: 1_600_000, usedMax: 3_200_000,
-      currency: "TRY", source: "table", basis: "model", productionEndedYear: null,
+      currency: "TRY", source: "table", basis: "model", trustworthy: true, productionEndedYear: null,
+      modelYear: null, sampleSize: null, query: null,
     },
   },
 ];
@@ -55,6 +57,7 @@ const IZ: TurnTrace = {
       response: '{"brand":"BMW"}',
       note: null,
       error: null,
+      closestMatch: null,
       durationMs: 1978.7,
     },
   ],

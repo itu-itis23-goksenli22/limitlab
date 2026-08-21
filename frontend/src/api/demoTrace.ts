@@ -91,6 +91,7 @@ export function analysis(stepName: string, filename: string, caseId: string): vo
     response: `(hazır senaryo: ${caseId})`,
     note: `Demo motoru: '${filename}' dosya adından senaryo seçildi, dış çağrı yok.`,
     error: null,
+    closestMatch: null,
     durationMs: 0,
   });
 }
@@ -124,6 +125,7 @@ export function finish(res: ChatResponse): ChatResponse {
       "Demo motorunda metin kural motorundan çıkar; sistem prompt'u backend'de " +
       "(services/composer.py). Gerçek sağlayıcıda modele bu brief gider.",
     error: null,
+    closestMatch: null,
     durationMs: 0,
   });
 

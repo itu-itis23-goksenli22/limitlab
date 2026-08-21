@@ -279,7 +279,9 @@ def lens_prices(
             return None
 
         ilanlar = govde.get("exact_matches") or govde.get("visual_matches") or []
-        fiyatlar, basliklar = _extract_prices(ilanlar)
+        kayitlar = _extract_listings(ilanlar)
+        fiyatlar = [k.price for k in kayitlar]
+        basliklar = [k.title for k in kayitlar]
 
         if len(fiyatlar) < settings.serpapi_lens_min_results:
             kayit.response = (
@@ -305,6 +307,9 @@ def lens_prices(
             query="[görsel eşleşme]",
             examples=basliklar[:3],
         )
+        # Tam eşleşmede kullanıcıya gösterilen tutar MEDYANDIR
+        # (bkz. ProductPriceRange.point); en yakın ilan ona göre seçilir.
+        kayit.closestMatch = _as_match(closest_listing(kayitlar, alinti.median))
         kayit.response = (
             f"{alinti.sample_size} tam eşleşme · {alinti.min:,.0f} – {alinti.max:,.0f} TL "
             f"· medyan {alinti.median:,.0f} TL"
@@ -413,12 +418,14 @@ def _search(
         govde = _get_retry(params, settings, client, kayit)
         if kol == "ilan":
             ham = govde.get("organic_results") or []
-            fiyatlar, basliklar = _extract_listing_prices(ham)
+            kayitlar = _extract_listing_records(ham)
             asgari = settings.serpapi_vehicle_min_results
         else:
             ham = govde.get("shopping_results") or []
-            fiyatlar, basliklar = _extract_prices(ham)
+            kayitlar = _extract_listings(ham)
             asgari = settings.serpapi_min_results
+        fiyatlar = [k.price for k in kayitlar]
+        basliklar = [k.title for k in kayitlar]
 
         if len(fiyatlar) < asgari:
             kayit.response = (
@@ -441,6 +448,8 @@ def _search(
             query=query,
             examples=basliklar[:3],
         )
+        # Metin aramasında gösterilen tutar aralığın ORTASI (ProductPriceRange.point).
+        kayit.closestMatch = _as_match(closest_listing(kayitlar, (alinti.min + alinti.max) / 2))
         kayit.response = (
             f"{alinti.sample_size} ilan · 25-75. persentil "
             f"{alinti.min:,.0f} – {alinti.max:,.0f} TL · medyan {alinti.median:,.0f} TL"
@@ -516,14 +525,49 @@ def _get(params: dict, settings: Settings, client: httpx.Client | None) -> dict:
     return govde
 
 
+@dataclass(frozen=True)
+class Listing:
+    """Ayıklanmış tek ilan."""
+
+    title: str
+    price: float
+    link: str | None = None
+    source: str | None = None
+
+
+def closest_listing(ilanlar: list[Listing], hedef: float) -> Listing | None:
+    """Verilen tutara fiyatı en yakın ilan.
+
+    İzleyicide "bu rakam nereden geldi?" sorusunu cevaplar: aralık bir
+    istatistik, bu ise ona karşılık gelen gerçek ürün. Metin sorgusu alakasız
+    bir şey bulduysa burada tek bakışta görülür.
+    """
+    return min(ilanlar, key=lambda i: abs(i.price - hedef), default=None)
+
+
+def _as_match(ilan: Listing | None):
+    from app.models.trace import PriceMatch
+
+    if ilan is None:
+        return None
+    return PriceMatch(
+        title=ilan.title[:160], price=ilan.price, link=ilan.link, source=ilan.source
+    )
+
+
 def _extract_prices(ilanlar: list[dict]) -> tuple[list[float], list[str]]:
-    """İlan listesinden TL fiyatlarını ve başlıklarını ayıklar.
+    """Geriye uyumluluk sarmalayıcısı: yalnızca fiyat ve başlık."""
+    kayitlar = _extract_listings(ilanlar)
+    return [k.price for k in kayitlar], [k.title for k in kayitlar]
+
+
+def _extract_listings(ilanlar: list[dict]) -> list[Listing]:
+    """İlan listesinden TL fiyatlı kayıtları ayıklar.
 
     Para birimi doğrulanamayan kayıt ATILIR: `gl=tr` çoğunlukla TL döndürür ama
     araya giren tek bir dolar ilanı persentili bozar.
     """
-    fiyatlar: list[float] = []
-    basliklar: list[str] = []
+    kayitlar: list[Listing] = []
 
     for ilan in ilanlar:
         if not isinstance(ilan, dict):
@@ -546,14 +590,26 @@ def _extract_prices(ilanlar: list[dict]) -> tuple[list[float], list[str]]:
         if deger is None or deger <= 0:
             continue
 
-        fiyatlar.append(float(deger))
-        if baslik := ilan.get("title"):
-            basliklar.append(str(baslik))
+        kayitlar.append(
+            Listing(
+                title=str(ilan.get("title") or "(başlıksız ilan)"),
+                price=float(deger),
+                # Lens `link`, Shopping `product_link`/`link` kullanıyor.
+                link=ilan.get("link") or ilan.get("product_link"),
+                source=ilan.get("source") or ilan.get("seller"),
+            )
+        )
 
-    return fiyatlar, basliklar
+    return kayitlar
 
 
 def _extract_listing_prices(sonuclar: list[dict]) -> tuple[list[float], list[str]]:
+    """Geriye uyumluluk sarmalayıcısı: yalnızca fiyat ve başlık."""
+    kayitlar = _extract_listing_records(sonuclar)
+    return [k.price for k in kayitlar], [k.title for k in kayitlar]
+
+
+def _extract_listing_records(sonuclar: list[dict]) -> list[Listing]:
     """Organik arama sonuçlarından araç ilanı fiyatlarını ayıklar.
 
     Üç süzgeç birden çalışır, üçü de ölçümde gerekli çıktı:
@@ -568,8 +624,7 @@ def _extract_listing_prices(sonuclar: list[dict]) -> tuple[list[float], list[str
        1.360.000 ve 1.296.250 iki kez geldi) ve tekrar persentili o ilana
        doğru kaydırıyor.
     """
-    fiyatlar: list[float] = []
-    basliklar: list[str] = []
+    kayitlar: list[Listing] = []
     gorulen: set[float] = set()
 
     for sonuc in sonuclar:
@@ -583,7 +638,6 @@ def _extract_listing_prices(sonuclar: list[dict]) -> tuple[list[float], list[str
         parcalar += [str(k) for k in (sonuc.get("snippet_highlighted_words") or [])]
         metin = " ".join(parcalar)
 
-        bulundu = False
         for ham in _ILAN_TUTAR_RE.findall(metin):
             deger = _parse_try(ham)
             if deger is None or not (_ARAC_ALT <= deger <= _ARAC_UST):
@@ -591,13 +645,16 @@ def _extract_listing_prices(sonuclar: list[dict]) -> tuple[list[float], list[str
             if deger in gorulen:
                 continue
             gorulen.add(deger)
-            fiyatlar.append(deger)
-            bulundu = True
+            kayitlar.append(
+                Listing(
+                    title=str(sonuc.get("title") or "(başlıksız ilan)"),
+                    price=deger,
+                    link=sonuc.get("link"),
+                    source=sonuc.get("displayed_link"),
+                )
+            )
 
-        if bulundu and (baslik := sonuc.get("title")):
-            basliklar.append(str(baslik))
-
-    return fiyatlar, basliklar
+    return kayitlar
 
 
 def _parse_try(etiket: str) -> float | None:

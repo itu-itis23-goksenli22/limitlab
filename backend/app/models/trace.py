@@ -23,6 +23,21 @@ class TraceStep(BaseModel):
     detail: str | None = None
 
 
+class PriceMatch(BaseModel):
+    """Fiyat aralığının arkasındaki tek bir ilan — izleyicide bağlantılı gösterilir.
+
+    "Bu rakam nereden geldi?" sorusunun cevabı. Aralık bir istatistik; bu, o
+    istatistiğe en yakın gerçek ürün. Yanlış ürün eşleşmişse (metin sorgusu
+    alakasız bir şey bulmuşsa) tek bakışta görülür.
+    """
+
+    title: str
+    price: float
+    link: str | None = None
+    source: str | None = None
+    """Satıcı adı: Trendyol, FLO, BOA Ayakkabı…"""
+
+
 class PromptCall(BaseModel):
     """Bir model çağrısı: gönderilen istem ve dönen ham yanıt.
 
@@ -50,6 +65,8 @@ class PromptCall(BaseModel):
     note: str | None = None
     """Çağrı yapılmadıysa nedeni, ya da kalıp metne düşüldüyse gerekçesi."""
     error: str | None = None
+    closestMatch: PriceMatch | None = None
+    """Gösterilen tutara en yakın ilan. Yalnızca fiyat aramalarında dolu."""
     durationMs: float = 0.0
 
 

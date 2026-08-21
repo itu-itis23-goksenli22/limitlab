@@ -15,12 +15,15 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import type { PromptCall } from "../types/contract";
+import type { PriceMatch, PromptCall } from "../types/contract";
 
 interface Props {
   call: PromptCall;
   onClose: () => void;
 }
+
+/** Bu uzunluğun üstündeki metinler kısaltılmış bir pencerede açılır. */
+const UZUN_METIN = 700;
 
 function Section({
   title,
@@ -32,19 +35,60 @@ function Section({
   open?: boolean;
 }) {
   if (!body) return null;
+
+  /* Başlangıç boyu satır içi veriliyor ki tutamaç onu ezebilsin: CSS'te
+     `max-height` olsaydı kullanıcı bölümü büyütemezdi. Kısa metinler kendi
+     boyunda kalır — 60 karakterlik istem için 400px'lik kutu israf. */
+  const uzun = body.length > UZUN_METIN;
+
   return (
     <details className="inspect__section" open={open}>
       <summary className="inspect__summary">
         {title}
         <span className="inspect__size">{body.length.toLocaleString("tr-TR")} karakter</span>
       </summary>
-      <pre className="inspect__pre">{body}</pre>
+      <pre className="inspect__pre" style={uzun ? { height: "min(52vh, 460px)" } : undefined}>
+        {body}
+      </pre>
     </details>
+  );
+}
+
+const tl = (n: number) =>
+  new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY",
+    maximumFractionDigits: 0 }).format(n);
+
+/**
+ * Aralığa en yakın gerçek ilan. Aralık bir istatistik; hata ayıklarken asıl
+ * sorulan "bu rakam hangi üründen geldi?" oluyor. Bağlantı yeni sekmede açılır
+ * ve `rel="noreferrer"` ile gider — dış satıcı sayfasına referrer sızmasın.
+ */
+function ClosestMatch({ match }: { match: PriceMatch }) {
+  const baslik = match.title.length > 90 ? `${match.title.slice(0, 90)}…` : match.title;
+  return (
+    <div className="inspect__match">
+      <p className="inspect__match-head">
+        <strong>{tl(match.price)}</strong>
+        {match.source && <span className="inspect__match-source">{match.source}</span>}
+      </p>
+      {match.link ? (
+        <a href={match.link} target="_blank" rel="noreferrer" className="inspect__match-link">
+          {baslik}
+        </a>
+      ) : (
+        <span>{baslik}</span>
+      )}
+      <p className="inspect__match-note">Gösterilen tutara en yakın ilan.</p>
+    </div>
   );
 }
 
 export function PromptInspector({ call, onClose }: Props) {
   const [kopyalandi, setKopyalandi] = useState(false);
+  /* Bölümler kendi açık/kapalı durumunu DOM'da tutar (native <details>).
+     "Tümünü aç/kapat" bunu ezmek için sayacı artırıp bölümleri yeni varsayılanla
+     yeniden kurar; React ile DOM arasında durum çekişmesi olmaz. */
+  const [hepsi, setHepsi] = useState<{ acik: boolean; nesil: number }>({ acik: true, nesil: 0 });
 
   /** Esc ile kapanır: çekmece açıkken klavye ondadır. */
   useEffect(() => {
@@ -90,6 +134,13 @@ export function PromptInspector({ call, onClose }: Props) {
           </p>
         </div>
         <div className="inspect__actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setHepsi((h) => ({ acik: !h.acik, nesil: h.nesil + 1 }))}
+          >
+            {hepsi.acik ? "Tümünü kapat" : "Tümünü aç"}
+          </button>
           <button type="button" className="btn" onClick={kopyala} disabled={!tamIstem}>
             {kopyalandi ? "Kopyalandı" : "İstemi kopyala"}
           </button>
@@ -102,11 +153,33 @@ export function PromptInspector({ call, onClose }: Props) {
       <div className="inspect__body">
         {call.note && <p className="inspect__note">{call.note}</p>}
         {call.error && <p className="inspect__error">{call.error}</p>}
+        {call.closestMatch && <ClosestMatch match={call.closestMatch} />}
 
-        <Section title="Sistem prompt'u" body={call.systemPrompt} />
-        <Section title="Kullanıcı istemi" body={call.userPrompt} />
-        <Section title="İstek gövdesi (ağa giden JSON)" body={call.payload} open={false} />
-        <Section title="Ham yanıt" body={call.response} />
+        <Section
+          key={`system-${hepsi.nesil}`}
+          title="Sistem prompt'u"
+          body={call.systemPrompt}
+          open={hepsi.acik}
+        />
+        <Section
+          key={`user-${hepsi.nesil}`}
+          title="Kullanıcı istemi"
+          body={call.userPrompt}
+          open={hepsi.acik}
+        />
+        <Section
+          key={`payload-${hepsi.nesil}`}
+          title="İstek gövdesi (ağa giden JSON)"
+          body={call.payload}
+          /* Gövde en az okunan bölüm: açıkken diğerlerini aşağı itiyor. */
+          open={hepsi.acik && hepsi.nesil > 0}
+        />
+        <Section
+          key={`response-${hepsi.nesil}`}
+          title="Ham yanıt"
+          body={call.response}
+          open={hepsi.acik}
+        />
       </div>
     </aside>,
     document.body,

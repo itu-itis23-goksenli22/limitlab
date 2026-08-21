@@ -15,23 +15,30 @@ export type VehicleCategory =
   | "van"
   | "unknown";
 
-export type ClarificationField = "brand" | "model" | "condition" | "price";
+export type ClarificationField = "brand" | "model" | "year" | "condition" | "price";
 
 /**
  * Fiyat aralığının dayanağı.
- * - "model"    : bu marka+model için gerçek veri var, gösterilebilir.
- * - "brand"    : model bulunamadı ama markanın gerçek ilan aralığı var;
- *                gösterilir, tutar yine kullanıcıya doğrulatılır.
+ * - "market"   : marka + model + MODEL YILI için bugünün ilanlarından canlı
+ *                aranmış aralık. Elimizdeki en iyi dayanak.
+ * - "model"    : tablodaki marka+model satırı. Gerçek veri ama YIL BİLGİSİZ:
+ *                modelin bütün üretim yıllarını tek banda katlar.
+ * - "brand"    : model bulunamadı ama markanın gerçek ilan aralığı var.
  * - "category" : yalnızca gövde tipinden kaba tahmin. Bu ARACIN fiyatı değildir;
  *                kullanıcıya "bu aracın fiyatı" diye gösterilmez.
+ *
+ * Dayanağı ne olursa olsun tutar kullanıcıya doğrulatılır — kilometre, hasar
+ * kaydı ve donanım fotoğraftan okunamaz.
  */
-export type PriceBasis = "model" | "brand" | "category";
+export type PriceBasis = "market" | "model" | "brand" | "category";
 
 export type VehicleCondition = "new" | "used";
 
 export interface VehicleAnalysis {
   brand: string | null;
   model: string | null;
+  /** Kasadan okunan model yılı; null ise asistan kullanıcıya sorar. */
+  modelYear: number | null;
   vehicleCategory: VehicleCategory;
   confidence: Confidence;
   needsClarification: boolean;
@@ -49,6 +56,20 @@ export interface PriceRange {
   basis: PriceBasis;
   /** Üretimin bittiği yıl. Doluysa sıfır fiyatı yoktur. */
   productionEndedYear: number | null;
+  /** Aralığın ait olduğu model yılı — yalnızca basis="market" iken dolu. */
+  modelYear: number | null;
+  /** Aralığın türetildiği ilan sayısı — yalnızca basis="market" iken dolu. */
+  sampleSize: number | null;
+  /** Emsal aramasında kullanılan sorgu. */
+  query: string | null;
+  /**
+   * Bu aralık "bu aracın fiyatı" diye gösterilebilir mi? Backend hesaplar
+   * (models/vehicle.py `trustworthy`). Kart eskiden aynı kuralı `basis`
+   * listesinden yeniden türetiyordu; kurala bant genişliği denetimi eklenince
+   * iki taraf ayrıştı — gerçek ama 2 kattan geniş bantlar kartta kesin bilgi
+   * gibi çizilmeye devam etti. Kural artık tek yerde.
+   */
+  trustworthy: boolean;
 }
 
 export interface VehicleAnalyzeResponse {
@@ -276,6 +297,18 @@ export interface TraceStep {
   detail: string | null;
 }
 
+/**
+ * Fiyat aralığının arkasındaki tek bir ilan. "Bu rakam nereden geldi?"
+ * sorusunun cevabı: aralık bir istatistik, bu ona en yakın gerçek ürün.
+ */
+export interface PriceMatch {
+  title: string;
+  price: number;
+  link: string | null;
+  /** Satıcı adı: Trendyol, FLO, BOA Ayakkabı… */
+  source: string | null;
+}
+
 export interface PromptCall {
   /** scene_triage | vehicle_analysis | product_analysis | restaurant_analysis | compose */
   step: string;
@@ -291,6 +324,8 @@ export interface PromptCall {
   response: string | null;
   note: string | null;
   error: string | null;
+  /** Gösterilen tutara en yakın ilan. Yalnızca fiyat aramalarında dolu. */
+  closestMatch: PriceMatch | null;
   durationMs: number;
 }
 

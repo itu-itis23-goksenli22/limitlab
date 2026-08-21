@@ -1437,15 +1437,21 @@ input[type="text"], input[type="number"] {
 }
 .inspect__close:hover { background: var(--panel-2); color: var(--text); }
 
+/* Grid DEĞİL flex: yüksekliği belirli bir kapta `auto` satırlar kaba
+   sığdırılmak için sıkıştırılıyordu. Sonuç: gövde hiç kaymıyordu
+   (scrollHeight == clientHeight), bölümler eziliyor, en alttaki "Ham yanıt"
+   `overflow: hidden` ile kırpılıyordu. Flex + `flex: none` ile her bölüm kendi
+   boyunda kalır, taşan kısmı gövde kaydırır. */
 .inspect__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 14px 16px 24px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-content: start;
 }
+.inspect__body > * { flex: none; }
 
 .inspect__note,
 .inspect__error {
@@ -1458,6 +1464,44 @@ input[type="text"], input[type="number"] {
 .inspect__note { background: var(--panel-2); color: var(--muted); }
 .inspect__error { background: var(--danger-soft); color: var(--danger-ink); }
 
+/* Aralığın arkasındaki gerçek ilan. Hata ayıklarken en çok sorulan
+   "bu rakam hangi üründen geldi?" sorusunun cevabı; ham yanıttan önce gelir. */
+.inspect__match {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent, var(--muted));
+  border-radius: 9px;
+  background: var(--panel);
+}
+.inspect__match-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-base);
+}
+.inspect__match-source {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.inspect__match-link {
+  font-size: var(--fs-base);
+  line-height: 1.4;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.inspect__match-link:hover { color: var(--accent, inherit); }
+.inspect__match-note {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
 .inspect__section {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -1467,26 +1511,56 @@ input[type="text"], input[type="number"] {
 .inspect__summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 9px 12px;
   background: var(--panel-2);
   font-size: var(--fs-base);
   font-weight: 650;
   cursor: pointer;
+  user-select: none;
+  /* Tarayıcının varsayılan üçgeni yerine kendi göstergemiz (aşağıda). */
+  list-style: none;
 }
+.inspect__summary::-webkit-details-marker { display: none; }
+.inspect__summary:hover { background: var(--accent-soft); }
+
+/* Aç/kapat göstergesi: bölümlerin katlanabildiği görünsün — katlanabildikleri
+   fark edilmiyordu. */
+.inspect__summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 2px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.inspect__section[open] > .inspect__summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  .inspect__summary::before { transition: none; }
+}
+
 .inspect__size {
+  margin-left: auto;
   font-size: 10px;
   font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-/* Prompt olduğu gibi: satır sonları korunur, uzun satırlar sarılır. */
+/* Prompt olduğu gibi: satır sonları korunur, uzun satırlar sarılır.
+
+   Yükseklik `max-height` ile SINIRLANMIYOR: sınır varken tutamaçtan büyütmek
+   işlemiyor (tarayıcı satır içi height veriyor, max-height onu eziyor). Uzun
+   metinlerin başlangıç boyu React tarafında veriliyor; tutamaç onu serbestçe
+   büyütüp küçültebiliyor (bkz. PromptInspector `Section`). */
 .inspect__pre {
   margin: 0;
   padding: 12px;
-  max-height: 46vh;
+  min-height: 72px;
   overflow: auto;
+  resize: vertical;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   line-height: 1.5;

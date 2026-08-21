@@ -398,3 +398,41 @@ def test_lens_hatasi_akisi_dusurmez():
     client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://serpapi.com")
 
     assert serpapi_client.lens_prices(b"sahte", ayarlar(), client) is None
+
+
+# --- İzleyicide "bu rakam nereden geldi?" -------------------------------
+
+
+def test_en_yakin_ilan_ize_baglantisiyla_yazilir():
+    from app.services import trace
+
+    ilanlar = [
+        {"title": "Ucuz taklit", "price": {"extracted_value": 900, "currency": "₺"},
+         "link": "https://ornek.test/ucuz", "source": "Pazar"},
+        {"title": "BA0354 spor ayakkabı", "price": {"extracted_value": 1650, "currency": "₺"},
+         "link": "https://ornek.test/ba0354", "source": "BOA Ayakkabı"},
+        {"title": "Pahalı varyant", "price": {"extracted_value": 2400, "currency": "₺"},
+         "link": "https://ornek.test/pahali", "source": "Butik"},
+        {"title": "Orta", "price": {"extracted_value": 1700, "currency": "₺"},
+         "link": "https://ornek.test/orta", "source": "Mağaza"},
+    ]
+
+    with trace.turn(enabled=True, text_provider="template", vlm_provider="mock"):
+        q = serpapi_client.lens_prices(b"sahte", ayarlar(), lens_arayan(ilanlar))
+        kayit = [p for p in trace.current().prompts if p.step == "price_lookup_lens"][0]
+
+    # Medyan 1675 -> en yakın ilan 1650'lik olan.
+    assert q.median == 1675
+    assert kayit.closestMatch is not None
+    assert kayit.closestMatch.price == 1650
+    assert kayit.closestMatch.link == "https://ornek.test/ba0354"
+    assert kayit.closestMatch.source == "BOA Ayakkabı"
+
+
+def test_en_yakin_ilan_gosterilen_tutara_gore_secilir():
+    from app.services.serpapi_client import Listing, closest_listing
+
+    ilanlar = [Listing("ucuz", 100), Listing("hedefe yakın", 480), Listing("pahalı", 900)]
+
+    assert closest_listing(ilanlar, 500).title == "hedefe yakın"
+    assert closest_listing([], 500) is None
