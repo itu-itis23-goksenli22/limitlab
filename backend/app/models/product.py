@@ -22,6 +22,10 @@ class ProductCategory(str, Enum):
     WATCH = "watch"
     CLOTHING = "clothing"
     ELECTRONICS = "electronics"
+    FURNITURE = "furniture"
+    """Mobilya: masa, sandalye, dolap, kitaplık, koltuk."""
+    HOME = "home"
+    """Ev ürünü: tekstil, mutfak eşyası, saklama, dekor, aydınlatma."""
     UNKNOWN = "unknown"
 
 
@@ -57,6 +61,13 @@ class ProductPriceRange(BaseModel):
     """'google_shopping' ise aralık gerçek ilan verisinden türetilmiştir."""
     sampleSize: int | None = None
     """Emsal ilan sayısı (yalnızca MARKET)."""
+    median: float | None = None
+    """İlan fiyatlarının medyanı (yalnızca MARKET). İzleyicide gösterilir.
+
+    Tek tutar olarak medyan DENENDİ ve bırakıldı: 21 vakalık ölçümde orta
+    noktadan daha iyi çıkmadı (ayrılmış örneklemde %35'e karşı %30). Dağılımın
+    sağa çarpık olduğu varsayımı veriyle doğrulanmadı; alan yalnızca şeffaflık
+    için duruyor."""
     query: str | None = None
     """Emsal araması için kullanılan sorgu — izleyicide gösterilir."""
 
@@ -78,7 +89,13 @@ class ProductPriceRange(BaseModel):
 
     @property
     def midpoint(self) -> float:
+        """Aralığın ortası. Emsal verisi varken `point` bunu KULLANMAZ."""
         return round((self.min + self.max) / 2, 2)
+
+    @property
+    def point(self) -> float:
+        """Kullanıcıya "yaklaşık şu kadar, doğru mu?" diye sorulacak tek tutar."""
+        return self.midpoint
 
 
 class ProductClarificationField(str, Enum):

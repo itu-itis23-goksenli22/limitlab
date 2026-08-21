@@ -92,6 +92,19 @@ _NOT_A_NAME_CUES = (
     "olmus", "etmis", "sacma", "fahis", "delilik", "rezalet",
 )
 
+#: Türkçe çekimli fiil: zaman eki + (isteğe bağlı) kişi eki, kelime sonunda.
+#: Bir ad yanıtında çekimli fiil bulunmaz — "yarıyor", "almıştım", "gideceğim"
+#: birer cümledir. Ekler normalize edilmiş hâlleriyle yazılı (ı->i, ğ->g, ş->s).
+#:
+#: Bilinen sınır: "ti" ile biten birkaç marka ("Bugatti", "Maserati") fiil gibi
+#: okunuyor. Bu yüzden denetim yalnızca 3+ kelimelik yanıtlarda çalışır: tek ya
+#: da iki kelimelik "Bugatti Chiron" etkilenmez. Yanlış ret bir kez tekrar
+#: sormaya mal olur; yanlış kabul ise oturuma çöp yazıp emsal aramasını da
+#: o metinle çalıştırıyor.
+_VERB_TENSE = "yor|di|du|ti|tu|mis|mus|acak|ecek|acag|eceg|meli|mali"
+_VERB_PERSON = "um|im|un|in|uz|iz|sun|sin|sunuz|siniz|lar|ler|yim|yiz|m|n|k|z"
+_VERB_RE = re.compile(rf"(?:{_VERB_TENSE})(?:{_VERB_PERSON})?$")
+
 #: Tutar gibi okunan sayı: para birimiyle ("400 TL") ya da çekim ekiyle ("400e",
 #: "400'e"). Çıplak sayı KASITLA dışarıda: "Air Force 1", "Peugeot 3008" ve
 #: "BMW 320i" birer addır, tutar değil.
@@ -126,8 +139,10 @@ def reads_as_name(text: str) -> bool:
         return False  # soru/ünlem cümlesi ad değildir
 
     kelimeler = ham.split()
-    if len(kelimeler) > 6:
-        return False  # en uzun model adları bile bu kadar sürmez
+    if len(kelimeler) > 5:
+        # En uzun model adı bile beş kelimeyi geçmiyor
+        # ("Volkswagen Golf 1.6 TDI Comfortline").
+        return False
 
     normalized = intent_service.normalize(ham)
     if any(cue in normalized.split() for cue in _NOT_A_NAME_CUES):
@@ -136,6 +151,14 @@ def reads_as_name(text: str) -> bool:
     # Tutar iki kelimede ad olabilir ("Mini 1000"); cümle içinde tutar geçiyorsa
     # kullanıcı fiyattan söz ediyordur.
     if len(kelimeler) >= 3 and _AMOUNT_LIKE.search(ham):
+        return False
+
+    # Çekimli fiil varsa bu bir cümledir: "SerpAPI ne bokuma yarıyor o zaman"
+    # sözlükteki hiçbir işarete takılmadan marka olarak kaydedilmiş, üstelik o
+    # metinle gerçek bir emsal fiyat araması çalıştırılmıştı.
+    if len(kelimeler) >= 3 and any(
+        len(k) >= 5 and _VERB_RE.search(k) for k in normalized.split()
+    ):
         return False
 
     return True
@@ -210,7 +233,7 @@ def product_suggested_price(
         return None
     if session.price is None or not session.price.is_trustworthy:
         return None
-    return session.price.midpoint
+    return session.price.point
 
 
 def product_response(session: ProductSession, message: str) -> ProductAnalyzeResponse:

@@ -183,7 +183,7 @@ def build_price_question(
     """
     if price is None or not price.is_trustworthy:
         return "Bu ürünün fiyatını biliyor musun? Etiket fiyatını yazabilirsin."
-    return f"{analysis.display_name} yaklaşık {format_try(price.midpoint)}, doğru mu?"
+    return f"{analysis.display_name} yaklaşık {format_try(price.point)}, doğru mu?"
 
 
 #: Brief'in "ödeme çözümleri: hazır limit, taksit, kart avantajları vb." maddesi.
@@ -479,8 +479,14 @@ def build_farewell_message(name: str | None = None) -> str:
 
 
 def build_fallback_message() -> str:
-    """Niyet çıkarılamadığında. Alışverişe davet etmeden iki yönü de açık bırakır."""
+    """Konu asistanın alanı dışında kaldığında.
+
+    "Tam anlayamadım" her zaman doğru değildi: "toplumsal sorunlar üzerine
+    düşünüyorum" yazan kullanıcının cümlesinde anlaşılmayacak bir şey yok, konu
+    bizim alanımız değil. Anlamamış gibi yapmak yerine sınırı bir kez söyleriz;
+    alışveriş daveti şart değil, koşullu bir kapı açık kalır.
+    """
     return (
-        "Tam anlayamadım. İstersen bütçene bakalım, istersen bir ürün, araç ya da "
-        "mekân fotoğrafı gönder."
+        "Bu konuda sana yardımcı olamam — ben harcama, bütçe ve limit tarafındayım. "
+        "Aklında bir alışveriş varsa hesabını birlikte çıkarabiliriz."
     )

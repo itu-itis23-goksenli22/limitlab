@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 import re
 import statistics
+import time
 import unicodedata
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -64,6 +65,20 @@ class MarketQuote:
 
 class SerpApiError(RuntimeError):
     """Arama başarısız. Çağıran yakalar ve statik tabloya düşer — akış durmaz."""
+
+    def __init__(self, mesaj: str, *, gecici: bool = False) -> None:
+        super().__init__(mesaj)
+        self.gecici = gecici
+        """Yeniden denemeye değer mi? (zaman aşımı, 429, 5xx)"""
+
+
+#: Geçici sayılan HTTP kodları: kota/hız sınırı ve sunucu tarafı arızalar.
+_GECICI_KODLAR = frozenset({408, 429, 500, 502, 503, 504})
+
+#: Yeniden deneme sayısı ve bekleme. SerpAPI yalnızca BAŞARILI aramaları
+#: sayıyor, dolayısıyla başarısız denemeler kotadan düşmüyor.
+_DENEME = 3
+_BEKLEME = (0.4, 1.2)
 
 
 # --- Önbellek -----------------------------------------------------------
@@ -188,7 +203,7 @@ def _search(
         user_prompt=query,
         payload={**params, "api_key": "<gizlendi>"},
     ) as kayit:
-        govde = _get(params, settings, client)
+        govde = _get_retry(params, settings, client, kayit)
         ilanlar = govde.get("shopping_results") or []
         fiyatlar, basliklar = _extract_prices(ilanlar)
 
@@ -227,6 +242,38 @@ def _search(
         return alinti
 
 
+def _get_retry(
+    params: dict, settings: Settings, client: httpx.Client | None, kayit=None
+) -> dict:
+    """Geçici hatalarda yeniden dener.
+
+    Ölçümde bu adım sessizce en çok kaybettiğimiz yerdi: on vakalık bir koşuda
+    üçü geçici hatayla düştü ve fiyat "bir spor ayakkabının" kategori aralığına
+    geriledi. Kullanıcıya bu, ajanın fiyat bilemediği gibi görünüyordu; oysa
+    arama hiç tamamlanmamıştı. Aynı sorgular saniyeler sonra 40 ilan döndürüyor.
+
+    Başarısız denemeler SerpAPI kotasından DÜŞMEZ (yalnızca başarılı aramalar
+    sayılır), dolayısıyla yeniden deneme bedava.
+    """
+    son: SerpApiError | None = None
+    for deneme in range(_DENEME):
+        try:
+            return _get(params, settings, client)
+        except SerpApiError as exc:
+            son = exc
+            if not exc.gecici or deneme == _DENEME - 1:
+                raise
+            bekle = _BEKLEME[min(deneme, len(_BEKLEME) - 1)]
+            logger.info(
+                "Emsal araması geçici hata (%s); %.1f sn sonra yeniden (%d/%d).",
+                exc, bekle, deneme + 2, _DENEME,
+            )
+            if kayit is not None:
+                kayit.note = f"{deneme + 1}. deneme başarısız ({exc}); yeniden denendi."
+            time.sleep(bekle)
+    raise son  # type: ignore[misc]
+
+
 def _get(params: dict, settings: Settings, client: httpx.Client | None) -> dict:
     kendi = client is None
     client = client or httpx.Client(
@@ -239,12 +286,14 @@ def _get(params: dict, settings: Settings, client: httpx.Client | None) -> dict:
         govde = response.json()
     except httpx.TimeoutException as exc:
         raise SerpApiError(
-            f"arama {settings.serpapi_timeout_seconds:.0f} saniyede yanıt vermedi"
+            f"arama {settings.serpapi_timeout_seconds:.0f} saniyede yanıt vermedi",
+            gecici=True,
         ) from exc
     except httpx.HTTPStatusError as exc:
-        raise SerpApiError(f"HTTP {exc.response.status_code}") from exc
+        kod = exc.response.status_code
+        raise SerpApiError(f"HTTP {kod}", gecici=kod in _GECICI_KODLAR) from exc
     except httpx.HTTPError as exc:
-        raise SerpApiError(f"ulaşılamadı: {exc}") from exc
+        raise SerpApiError(f"ulaşılamadı: {exc}", gecici=True) from exc
     except ValueError as exc:
         raise SerpApiError(f"yanıt JSON değil: {exc}") from exc
     finally:
@@ -298,11 +347,19 @@ def _parse_try(etiket: str) -> float | None:
 
 
 def _percentiles(fiyatlar: list[float]) -> tuple[float, float]:
-    """25. ve 75. persentil — araç tablosundaki ölçünün aynısı.
+    """10. ve 90. persentil.
 
-    Uç ilanlar (tek bir bağcık, yanlış kategoriye düşmüş lüks ürün) aralığı
-    şişirmesin diye ortalama değil persentil kullanılır.
+    Başlangıçta araç tablosundaki gibi 25-75 kullanılıyordu, ama iki ölçüm bunun
+    yanlış istatistik olduğunu gösterdi: 25-75 BENZER ürünlerin ortadaki yarısını
+    kapsıyor, aradığımız ürünün fiyatını değil. Ayrılmış örneklemde gerçek fiyat
+    aralığın yalnızca %36'sında kalıyordu — kullanıcıya dar ama yanlış bir aralık
+    gösteriliyordu.
+
+    Araç tablosunda 25-75 doğruydu çünkü orada örneklem AYNI marka+modelin
+    ilanlarıydı. Burada örneklem "benzer ürünler"; dağılım çok daha geniş.
+    Uç ilanlar (tek bir bağcık, yanlış kategoriye düşmüş lüks ürün) yine
+    dışarıda kalsın diye min/max değil persentil kullanılmaya devam ediliyor.
     """
     sirali = sorted(fiyatlar)
-    kesme = statistics.quantiles(sirali, n=4, method="inclusive")
-    return round(kesme[0], 2), round(kesme[2], 2)
+    kesme = statistics.quantiles(sirali, n=10, method="inclusive")
+    return round(kesme[0], 2), round(kesme[8], 2)

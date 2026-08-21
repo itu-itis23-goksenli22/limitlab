@@ -30,6 +30,8 @@
         "watch",
         "clothing",
         "electronics",
+        "furniture",
+        "home",
         "unknown"
       ]
     },

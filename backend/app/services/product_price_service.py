@@ -54,6 +54,8 @@ _CATEGORY_TERMS: dict[ProductCategory, str] = {
     ProductCategory.WATCH: "kol saati",
     ProductCategory.CLOTHING: "giyim",
     ProductCategory.ELECTRONICS: "elektronik",
+    ProductCategory.FURNITURE: "mobilya",
+    ProductCategory.HOME: "ev ürünü",
 }
 
 #: Marka -> segment. Statik tablonun tek ayar düğmesi.
@@ -73,6 +75,9 @@ _BRAND_TIERS: dict[str, str] = {
     "greyder": "mid", "derimod": "mid", "inci": "mid", "nine west": "mid",
     "us polo assn": "mid", "levis": "mid", "mavi": "mid", "koton": "mid",
     "casio": "mid", "fossil": "mid",
+    "ikea": "budget", "koctas": "budget", "bauhaus": "budget",
+    "english home": "mid", "madame coco": "mid", "karaca": "mid",
+    "bellona": "mid", "istikbal": "mid", "vitra": "premium",
     # Üst segment
     "nike": "premium", "adidas": "premium", "asics": "premium", "on": "premium",
     "hoka": "premium", "salomon": "premium", "timberland": "premium",
@@ -120,6 +125,17 @@ _TIER_PRICES: dict[tuple[ProductCategory, str], tuple[float, float]] = {
     (ProductCategory.ELECTRONICS, "mid"): (15_000, 45_000),
     (ProductCategory.ELECTRONICS, "premium"): (45_000, 110_000),
     (ProductCategory.ELECTRONICS, "luxury"): (110_000, 400_000),
+    # Mobilya/ev: veri setinin üçte biri IKEA. Kategori yokken bunlar "unknown"a
+    # düşüyor, statik yedek hiç üretilmiyor ve emsal araması da başarısız olursa
+    # fiyat tamamen boş kalıyordu.
+    (ProductCategory.FURNITURE, "budget"): (500, 5_000),
+    (ProductCategory.FURNITURE, "mid"): (5_000, 25_000),
+    (ProductCategory.FURNITURE, "premium"): (25_000, 90_000),
+    (ProductCategory.FURNITURE, "luxury"): (90_000, 400_000),
+    (ProductCategory.HOME, "budget"): (50, 800),
+    (ProductCategory.HOME, "mid"): (800, 4_000),
+    (ProductCategory.HOME, "premium"): (4_000, 20_000),
+    (ProductCategory.HOME, "luxury"): (20_000, 100_000),
 }
 
 _TIER_ORDER = ("budget", "mid", "premium", "luxury")
@@ -200,6 +216,7 @@ def resolve(
                 basis=ProductPriceBasis.MARKET,
                 source="google_shopping",
                 sampleSize=alinti.sample_size,
+                median=alinti.median,
                 query=alinti.query,
             )
 

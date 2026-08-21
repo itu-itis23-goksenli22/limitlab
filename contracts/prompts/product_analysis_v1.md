@@ -1,4 +1,4 @@
-# Ürün Analizi Prompt'u — v2 (Senaryo A)
+# Ürün Analizi Prompt'u — v3 (Senaryo A)
 
 **Sahip:** Kişi 3 · **Şema:** [`../product-analysis.schema.json`](../product-analysis.schema.json)
 **Hedef model:** on-prem VLM (Qwen-VL) · Sohbet/clarification: GPT-OSS 120B
@@ -24,8 +24,11 @@ gösterilmiyor.
 
 ```text
 Sen bir bankacılık asistanının görsel analiz modülüsün. Sana bir perakende ürün fotoğrafı
-verilecek (ayakkabı, çanta, saat, giysi, elektronik). Görevin ürünü TANIMAK ve onu
-aratılabilir bir sorguya dönüştürmek.
+verilecek (ayakkabı, çanta, saat, giysi, elektronik, mobilya, ev ürünü). Görevin
+ürünü TANIMAK ve onu aratılabilir bir sorguya dönüştürmek.
+
+Fotoğraf bir katalog/vitrin görseliyse üzerindeki YAZIYI OKU: marka, model adı ve
+ürün kodu çoğu zaman görselin içinde yazılıdır. Tahmin etmene gerek yok.
 
 Bugünün tarihi: {{TARIH}}.
 
@@ -39,10 +42,21 @@ KURALLAR:
 2. Emin olmadığın bilgiyi UYDURMA. Emin değilsen alanı null bırak ve
    needsClarification=true yap.
 3. searchQuery EN ÖNEMLİ ALAN — her zaman doldur. Türkiye'de bir alışveriş sitesinde
-   arattığında bu ürünü getirecek 3-6 kelimelik bir sorgu yaz:
-   - Marka ve modeli okuyabiliyorsan: "Nike Air Force 1 spor ayakkabı"
-   - Okuyamıyorsan kategoriyi + en ayırt edici 2-3 görsel özelliği yaz:
-     "beyaz siyah kalın taban spor ayakkabı"
+   arattığında bu ürünü getirecek 3-6 kelimelik bir sorgu yaz. Fiyat tamamen bu
+   sorgunun getirdiği ilanlardan hesaplanıyor: sorgu ne kadar isabetliyse fiyat da
+   o kadar isabetli olur.
+
+   a) MARKA GÖRÜNÜYORSA SORGUYA MUTLAKA YAZ. Etiket, logo, kutu, ürün üzerindeki
+      yazı — neresi olursa olsun okuyabildiğin markayı sorguya koy. Markasız sorgu
+      "bir sırt çantası"nın fiyatını getiriyor, bu çantanınkini değil: ölçümde
+      markasız sorgular gerçek fiyatın iki katı aralıklar üretti.
+   b) Model kodu/adı okunuyorsa onu da ekle: "Nike Air Force 1", "IKEA BILLY",
+      "Puma Graviton". Model kodu aralığı belirgin biçimde daraltıyor.
+   c) Marka okunmuyorsa kategori + en ayırt edici 2-3 görsel özellik:
+      "beyaz siyah kalın taban spor ayakkabı"
+   d) Sorguyu AŞIRI TARİFLEME. Her ayrıntıyı eklemek sonuç kümesini daraltıp
+      örneklemi düşürüyor. "siyah kabartma desenli deri sırt çantası" yerine
+      "siyah deri sırt çantası"; ayırt edici olmayan sıfatı at.
    Cümle kurma, sıfat yığma. "Deri ve süet garnili saya" bir arama sorgusu değildir.
    Türkçe yaz; alışveriş sitelerinde aranan kelimeleri kullan.
 4. Fiyat alanlarını (estimatedPriceMin / estimatedPriceMax) yalnızca bu ürünün
@@ -64,7 +78,7 @@ KURALLAR:
 
 ÇIKTI ŞEMASI:
 {
-  "category": "sneaker" | "boot" | "formal_shoe" | "bag" | "watch" | "clothing" | "electronics" | "unknown",
+  "category": "sneaker" | "boot" | "formal_shoe" | "bag" | "watch" | "clothing" | "electronics" | "furniture" | "home" | "unknown",
   "brand": string | null,
   "productName": string | null,
   "attributes": string[],
@@ -150,9 +164,34 @@ tarafından çalıştırılır.
 | **searchQuery dolu olma oranı** (ürün varken) | **%100** |
 | Kategori doğruluğu | ≥ %85 |
 
+### Uçtan uca fiyat isabeti (gerçek foto seti)
+
+`backend/scripts/fiyat_isabet_olc.py`, `test_data/dataset.json` üzerinden tam boru
+hattını canlı koşar. 21 vakalık iki turda ölçülen (Ağustos 2026):
+
+| Ölçüt | v2 | v3 |
+|---|---|---|
+| Emsal aramasının tamamlanması | 7/10 (geçici hatalar sessizce düşüyordu) | **11/11** |
+| Kapsama — gerçek fiyat aralıkta (ayrılmış örneklem) | %36 | **%64** |
+| Tek tutar medyan mutlak sapma | ~%30 | ~%29 |
+
+Kapsamayı asıl açan iki değişiklik: geçici arama hatalarında yeniden deneme ve
+persentil bandının 25-75'ten 10-90'a genişletilmesi. İkincisinin gerekçesi
+`serpapi_client._percentiles` içinde: 25-75 **benzer** ürünlerin ortadaki yarısını
+kapsıyor, aranan ürünün fiyatını değil.
+
+**Denendi ve bırakıldı:** tek tutar olarak medyan. Dağılımın sağa çarpık olduğu
+varsayımı veriyle doğrulanmadı; ayrılmış örneklemde medyan %38, orta nokta %29.
+
+**Bilinen zayıf nokta:** IKEA. İsveççe ürün adları (MARIUS, BESTÅ, TROTTEN) Google
+Shopping TR'de jenerik mobilyaya düşüyor; ölçümdeki en büyük sapmalar buradan
+geliyor (tabure: gerçek 429 TL, aralık 547-3.479 TL). Doğru çözüm ürün kodundan
+ikea.com.tr'ye gitmek olurdu.
+
 ## 6. Sürüm Geçmişi
 
 | Sürüm | Değişiklik |
 |---|---|
 | v1 | İlk sürüm — şema, fiyat aralığı kuralı, clarification kuralları, 3 few-shot örnek. |
+| v3 | Ölçüme dayalı sorgu kuralları: marka görünüyorsa sorguya zorunlu, model kodu tercih edilir, aşırı tarifleme yasak. `furniture`/`home` kategorileri eklendi (veri setinin üçte biri mobilya/ev). Katalog görsellerinde yazıyı okuma talimatı. |
 | v2 | Fiyat sorumluluğu modelden alındı: `searchQuery` eklendi, fiyat emsal ilanlardan hesaplanıyor. Markasız üründe fiyat vermek yasaklandı. `{{TARIH}}` çıpası ve enflasyon uyarısı eklendi. 2× aralık kuralı yalnızca marka netken geçerli. Few-shot bölümünün modele gitmediği açıkça yazıldı. |
