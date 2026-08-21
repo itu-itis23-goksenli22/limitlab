@@ -177,12 +177,17 @@ def _kutuyu_doldur(shape, satirlar: list[str]) -> None:
 
 
 def _kutular(slayt):
-    """Slayttaki dolu metin kutularını (başlık, gövde) ayırır.
+    """Slayttaki başlık ve gövde kutularını ayırır.
 
-    Şablonda başlık 36-48pt, gövde 16pt. Punto ile ayırmak isim tahmininden
-    güvenli — kopyalanan slaytlarda şekil adları değişebiliyor.
+    Ayrım MUTLAK puntoya göre YAPILMAZ: `yerlesimi_duzelt` uzun başlıkları tek
+    satıra sığdırmak için 40pt'den 24pt'ye kadar küçültebiliyor. Sabit bir
+    eşik (>=30pt) kullanıldığında küçültülmüş başlık "gövde" sanılıp
+    siliniyordu — slayt 2'de başlık kayboluyor, madde listesi diyagramın
+    altında kalıyordu.
+
+    Doğru ölçüt göreli: aynı slayttaki en büyük puntolu kutu başlıktır.
     """
-    baslik = govde = None
+    adaylar = []
     for sh in slayt.shapes:
         if not sh.has_text_frame or not sh.text_frame.text.strip():
             continue
@@ -194,10 +199,19 @@ def _kutular(slayt):
                     break
             if punto:
                 break
-        if punto and punto >= 30:
-            baslik = sh
-        elif punto:
-            govde = sh
+        if punto:
+            adaylar.append((punto, sh))
+
+    if not adaylar:
+        return None, None
+    if len(adaylar) == 1:
+        punto, sh = adaylar[0]
+        # Tek kutu: 20pt üstü başlık, altı gövde sayılır.
+        return (sh, None) if punto >= 20 else (None, sh)
+
+    adaylar.sort(key=lambda a: -a[0])
+    baslik = adaylar[0][1]
+    govde = adaylar[1][1]
     return baslik, govde
 
 
@@ -230,7 +244,15 @@ def metinleri_yaz() -> None:
                 from pptx.enum.text import PP_ALIGN
                 tf.paragraphs[0].alignment = PP_ALIGN.CENTER
         elif govde is not None:
-            _kutuyu_doldur(govde, s.get("maddeler", []))
+            maddeler = s.get("maddeler", [])
+            if maddeler:
+                _kutuyu_doldur(govde, maddeler)
+            else:
+                # Madde yoksa kutuyu boşaltmak yetmiyor: paragrafsız bir
+                # <p:txBody> geçersiz XML ve PowerPoint dosyayı reddediyor.
+                # Bu slaytlarda yerini zaten diyagram alıyor, kutu tamamen
+                # kaldırılıyor.
+                govde._element.getparent().remove(govde._element)
 
         if s.get("not_"):
             slayt.notes_slide.notes_text_frame.text = " ".join(s["not_"].split())
@@ -281,8 +303,15 @@ def yerlesimi_duzelt() -> None:
     for i, (slayt, s) in enumerate(zip(p.slides, SLAYTLAR), 1):
         baslik, govde = _kutular(slayt)
 
-        # --- gövde: paragraflar arasına nefes payı ---
+        # --- gövde: slayda sığdır + paragraflar arasına nefes payı ---
         if govde is not None:
+            gsol = Emu(govde.left).inches
+            ggen = Emu(govde.width).inches
+            # Demo düzeninde gövde x=7.14 + 6.88" = 14.02" ile slayt dışına
+            # taşıyordu; son maddenin sağ tarafı kesiliyordu.
+            if gsol + ggen > SLAYT_G - KENAR:
+                govde.width = Inches(SLAYT_G - KENAR - gsol)
+                duzeltme += 1
             for para in govde.text_frame.paragraphs:
                 para.space_after = Pt(8)
 
@@ -350,60 +379,42 @@ def _diyagram_tanimlari():
     import diyagram as D
 
     return {
-        3: lambda sl, r: D.kartlar(sl, dict(r, h=1.85), [
-            ("Ürün · Must", "Mağazadaki ürünün fotoğrafı. Tanıma, fiyat doğrulaması "
-                            "ve alabilirlik kararı.", "mavi"),
-            ("Restoran · Should", "Mekân ve semt tahmini. Kişi başı ortalamadan "
-                                  "toplam hesap.", "mavi"),
-            ("Araç · Could", "Marka-model tahmini. Sıfır/2. el fiyat ve taşıt "
-                             "kredisi taksiti.", "mavi"),
-        ]),
-        7: lambda sl, r: D.kartlar(sl, dict(r, h=1.85), [
-            ("Dar Bütçe", "28.000 TL gelir, 8.000 TL limit. Nefes payı dar — "
-                          "dürüst ret ve birikim planı.", "kirmizi"),
-            ("Yeni Mezun", "32.000 TL gelir ama limit küçük. Kısıt gelir değil, "
-                           "limitin kendisi.", "amber"),
-            ("Orta Gelir", "65.000 TL gelir, 32.000 TL limit. Hazır limitin "
-                           "içinde kalıyor.", "yesil"),
-        ]),
-        8: lambda sl, r: D.metrikler(sl, dict(r, h=1.5), [
-            ("408", "otomatik test"),
-            ("3/3", "senaryo uçtan uca"),
-            ("213", "araç modeli"),
-            ("7", "demo personası"),
-            ("53", "commit"),
-        ]),
-        9: lambda sl, r: D.mimari(sl, r),
-        10: lambda sl, r: D.akis(sl, dict(r, h=1.95), [
-            ("Yazılana bak", "Niyet varsa hiç model çağrısı yapılmaz."),
-            ("Fotoğrafa bak", "Ucuz bir ön eleme çağrısı sınıflandırır."),
-            ("Kullanıcıya sor", "Model emin değilse tahmin edilmez, sorulur."),
-        ]),
-        13: lambda sl, r: D.merdiven(sl, dict(r, y=3.05, h=3.05), [
+        2: lambda sl, r: D.oncesi_sonrasi(sl, dict(r, y=2.95, h=3.25)),
+        3: lambda sl, r: (
+            D.kartlar(sl, dict(r, y=2.30, h=1.95), [
+                ("Ürün · Must", "Mağazadaki ürünün fotoğrafı. Tanıma, fiyat "
+                                "doğrulaması ve alabilirlik kararı.", "mavi"),
+                ("Restoran · Should", "Mekân ve semt tahmini. Kişi başı "
+                                      "ortalamadan toplam hesap.", "mavi"),
+                ("Araç · Could", "Marka-model tahmini. Sıfır/2. el fiyat ve "
+                                 "taşıt kredisi taksiti.", "mavi"),
+            ]),
+            D.metrikler(sl, dict(r, y=4.55, h=1.35), [
+                ("3/3", "senaryo uçtan uca"),
+                ("408", "otomatik test"),
+                ("213", "araç modeli"),
+                ("7", "demo personası"),
+                ("53", "commit"),
+            ]),
+        ),
+        7: lambda sl, r: D.mimari(sl, dict(r, y=2.55)),
+        8: lambda sl, r: D.merdiven(sl, dict(r, y=2.95, h=3.15), [
             ("Hazır limit", "Tutar mevcut limitin içindeyse en basit çözüm.", "yesil"),
             ("Limit artırımı", "Bütçe uygun ama limit yetmiyorsa.", "mavi"),
-            ("İhtiyaç kredisi", "Limit ürünleri yetmiyorsa cevap “alamazsın” değil.", "mavi"),
-            ("Birikim planı", "Hiçbiri yetmezse borç büyütülmez.", "amber"),
+            ("İhtiyaç kredisi", "Limit ürünleri yetmiyorsa cevap "
+                                "\u201calamazsın\u201d değil.", "mavi"),
+            ("Birikim planı", "Hiçbiri yetmezse borç büyütülmez — faiz ödemeden.", "amber"),
         ]),
-        16: lambda sl, r: D.katmanlar(sl, dict(r, h=2.9), [
-            (1, "Şema kısıtı", "Model serbest metin değil, geçerli JSON döndürmek zorunda."),
-            (2, "Aralık zorunluluğu", "Tek sayı yasak; geniş aralık “emin değilim” demek."),
-            (3, "Kullanıcı doğrulaması", "Hesap, modelin tahminiyle değil onaylanan fiyatla yapılır."),
-            (4, "Güvenli geri dönüş", "Bozuk çıktıda marka/fiyat uydurulmaz, soru sorulur."),
-        ]),
-        19: lambda sl, r: D.metrikler(sl, dict(r, h=1.5), [
-            ("53.514", "işlenen gerçek ilan"),
-            ("180", "model gerçek veriden"),
-            ("40", "marka yedek aralığı"),
-            ("0", "çalışma anında dış çağrı"),
-        ]),
-        20: lambda sl, r: D.kartlar(sl, dict(r, h=2.0), [
+        9: lambda sl, r: D.kartlar(sl, dict(r, y=2.85, h=3.25), [
             ("İki paket, zıt doğru", "Arayüz ve backend aynı tutara farklı cevap "
-                                     "veriyordu; ikisi de yeşildi.", "kirmizi"),
-            ("Maskelenen arıza", "Token sınırı yüzünden kesilen yanıt, “model "
-                                 "anlamadı” gibi göründü.", "kirmizi"),
-            ("Yanlış teşhis", "“Veri sette yok” dedik; script eliyormuş. "
-                              "18 → 180 model.", "kirmizi"),
+                                     "veriyordu. İkisinin de testi yeşildi, çünkü "
+                                     "arayüz testi yanlış davranışı doğruluyordu.", "kirmizi"),
+            ("Maskelenen arıza", "Token sınırı yüzünden kesilen yanıt, güvenli geri "
+                                 "dönüş sayesinde \u201cmodel anlamadı\u201d gibi "
+                                 "göründü. Kesilme artık ayrı tespit ediliyor.", "kirmizi"),
+            ("Yanlış teşhis", "\u201cVeri sette yok\u201d dedik; 687 ilan sette "
+                              "duruyordu, script iki filtreyle eliyordu. "
+                              "Düzeltince 18 \u2192 180 model.", "kirmizi"),
         ]),
     }
 
@@ -438,6 +449,106 @@ def diyagramlari_ciz() -> None:
     print(f"7) {cizilen} slayda diyagram eklendi")
 
 
+# --- 8. Ekran görüntüleri ----------------------------------------------
+
+def ekran_goruntuleri_yerlestir() -> None:
+    """Demo slaytlarına gerçek uygulama karelerini koyar.
+
+    Şablonun demo düzeninde solda dekoratif bir mavi görsel var; onu kaldırıp
+    yerine telefon oranındaki ekran görüntüsünü koyuyoruz. Kareler
+    `ekran_goruntusu_al.mjs` ile otomatik çekiliyor — içerik değişince
+    hepsi tek komutla yenilenir.
+    """
+    from pptx import Presentation
+    from pptx.util import Emu, Inches
+
+    p = Presentation(CIKTI)
+    konan = 0
+
+    for i, (slayt, s) in enumerate(zip(p.slides, SLAYTLAR), 1):
+        yollar = [s[k] for k in ("gorsel", "gorsel2") if s.get(k)]
+        if not yollar:
+            continue
+
+        mevcut = [Path(__file__).resolve().parent / y for y in yollar]
+        eksik = [y for y, m in zip(yollar, mevcut) if not m.is_file()]
+        if eksik:
+            print(f"   ! s{i}: görsel bulunamadı -> {eksik}")
+            continue
+
+        # Şablonun soldaki dekoratif görselini kaldır (en büyük resim odur).
+        resimler = [sh for sh in slayt.shapes if sh.shape_type == 13]  # PICTURE
+        if resimler:
+            en_buyuk = max(resimler, key=lambda sh: sh.width * sh.height)
+            if Emu(en_buyuk.width).inches > 3:
+                en_buyuk._element.getparent().remove(en_buyuk._element)
+
+        # Telefon oranı 860x1880 -> 0.457. Yüksekliği sabitleyip genişliği
+        # ondan türetiyoruz ki kareler her slaytta aynı ölçüde dursun.
+        if len(mevcut) == 1:
+            yerler = [(2.05, 0.62, 6.25)]
+        else:
+            yerler = [(0.60, 0.95, 5.35), (3.35, 0.95, 5.35)]
+
+        for yol, (x, y, h) in zip(mevcut, yerler):
+            slayt.shapes.add_picture(str(yol), Inches(x), Inches(y), height=Inches(h))
+            konan += 1
+        print(f"   {i:2d}. {len(mevcut)} kare yerleştirildi — {s['baslik'][:36]}")
+
+    p.save(CIKTI)
+    print(f"8) {konan} ekran görüntüsü yerleştirildi")
+
+
+# --- 9. Adım adım gösterim ---------------------------------------------
+
+#: Hangi slayt, hangi eksende adım adım açılacak.
+#: 7 mimari: katmanlar üst üste -> y ekseni
+#: 3, 8, 9: yan yana kart/basamak -> x ekseni
+ANIMASYON = {3: "y", 7: "y", 8: "x", 9: "x"}
+
+
+def animasyonlari_ekle() -> None:
+    """Diyagram parçalarını tıklandıkça beliren adımlara böler.
+
+    Yalnızca DİYAGRAM şekilleri animasyonlanır; başlık ve şablonun kendi
+    görselleri baştan görünür kalır — sunan kişi slayda geçtiğinde neyi
+    anlatacağı belli olsun diye.
+    """
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import animasyon
+    from pptx import Presentation
+    from pptx.util import Emu
+
+    p = Presentation(CIKTI)
+    islenen = 0
+
+    for i, slayt in enumerate(p.slides, 1):
+        eksen = ANIMASYON.get(i)
+        if eksen is None:
+            continue
+
+        # Diyagram şekilleri: metin kutuları ve çizdiğimiz kutular. Şablonun
+        # kendi görselleri (mavi lekeler, logo) ve başlık dışarıda kalır.
+        baslik, _ = _kutular(slayt)
+        adaylar = [
+            sh for sh in slayt.shapes
+            if sh.shape_type != 13                       # PICTURE değil
+            and sh is not baslik
+            and Emu(sh.top).inches > 1.9                 # başlık bandının altı
+        ]
+        if not adaylar:
+            continue
+
+        gruplar = animasyon.kümele(adaylar, eksen)
+        animasyon.uygula(slayt, gruplar)
+        islenen += 1
+        print(f"   {i:2d}. {len(gruplar)} adım ({eksen} ekseni, {len(adaylar)} şekil)")
+
+    p.save(CIKTI)
+    print(f"9) {islenen} slayda adım adım gösterim eklendi")
+
+
 def main() -> None:
     sablonu_ac()
     uretilen = slaytlari_olustur()
@@ -447,6 +558,8 @@ def main() -> None:
     metinleri_yaz()
     yerlesimi_duzelt()
     diyagramlari_ciz()
+    ekran_goruntuleri_yerlestir()
+    animasyonlari_ekle()
 
 
 if __name__ == "__main__":

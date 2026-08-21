@@ -250,3 +250,59 @@ def mimari(slayt, r):
                   dolgu=BEYAZ, cizgi=RGBColor(0xB9, 0xCE, 0xEE))
         _yazi(k, [(bas, 11.5, MAVI_KOYU, True), (acik, 10, GRI, False)],
               hiza=PP_ALIGN.CENTER, dikey=MSO_ANCHOR.MIDDLE)
+
+
+# ------------------------------------------------------------ öncesi/sonrası
+
+def oncesi_sonrasi(slayt, r):
+    """İki panel: bugünkü ekran vs bizim akış.
+
+    Bilerek şematik çizim — gerçek banka uygulamasının ekran görüntüsü
+    kullanılmıyor. Amaç bilgi yoğunluğu farkını göstermek: solda tek sayı,
+    sağda bir akış.
+    """
+    bosluk = 0.4
+    w = (r["w"] - bosluk) / 2
+    h = r["h"]
+
+    # --- Bugün ---
+    _kutu(slayt, r["x"], r["y"], w, h, dolgu=RGBColor(0xF2, 0xF3, 0xF5),
+          cizgi=RGBColor(0xD8, 0xDC, 0xE2))
+    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 0.2, w - 0.5, 0.34,
+                  [("BUGÜN", 11, GRI, True)])
+    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 0.62, w - 0.5, 0.4,
+                  [("Hazır Limitim", 13, GRI, False)])
+    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 1.0, w - 0.5, 0.9,
+                  [("32.000 TL", 40, RGBColor(0x8A, 0x93, 0x9E), True)])
+    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 1.95, w - 0.5, h - 2.1,
+                  [("Ekranda bu kadar var. Ürünün fiyatını bulmak, bütçeye "
+                    "uyup uymadığını hesaplamak ve hangi ödeme seçeneğinin "
+                    "doğru olduğuna karar vermek kullanıcıya kalıyor.",
+                    11, GRI, False)])
+
+    # --- Bizim akış ---
+    x2 = r["x"] + w + bosluk
+    _kutu(slayt, x2, r["y"], w, h, dolgu=BEYAZ, cizgi=MAVI)
+    _serbest_yazi(slayt, x2 + 0.25, r["y"] + 0.2, w - 0.5, 0.34,
+                  [("LİMİTİNİ KONUŞTUR", 11, MAVI, True)])
+
+    adimlar = [
+        ("Fotoğraf", "kullanıcı gördüğü şeyi gönderir"),
+        ("Tanıma", "ne olduğu ve tahmini fiyatı"),
+        ("Doğrulama", "fiyatı kullanıcı onaylar"),
+        ("Gerekçeli karar", "eşiklerle birlikte, teklifle birlikte"),
+    ]
+    ust = r["y"] + 0.62
+    satir_h = (h - 0.85) / len(adimlar)
+    for i, (bas, acik) in enumerate(adimlar):
+        y = ust + i * satir_h
+        d = slayt.shapes.add_shape(
+            MSO_SHAPE.OVAL, Inches(x2 + 0.25), Inches(y + 0.04),
+            Inches(0.26), Inches(0.26),
+        )
+        d.fill.solid(); d.fill.fore_color.rgb = MAVI
+        d.line.fill.background(); d.shadow.inherit = False
+        _yazi(d, [(str(i + 1), 10, BEYAZ, True)], hiza=PP_ALIGN.CENTER,
+              dikey=MSO_ANCHOR.MIDDLE)
+        _serbest_yazi(slayt, x2 + 0.6, y, w - 0.85, satir_h,
+                      [(bas, 12.5, MAVI_KOYU, True), (acik, 10.5, GRI, False)])
