@@ -350,6 +350,7 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 - [ ] `TEXT_PROVIDER=vllm` ile GPT-OSS 120B'yi bağlamak (endpoint bekleniyor)
 - [ ] Niyet tespitini de modele taşımak — kelime sınırı eşleşmesi bugünkü tabanı
       (`intent_service.py`); kural yolu yedek olarak kalmalı
-- [ ] Kapanış sunumu ve test raporu
+- [x] Kapanış sunumu — **[docs/sunum/index.html](docs/sunum/index.html)** (23 slayt, tarayıcıda açılır)
+- [ ] Test raporu — 28 kontrat senaryosunun gerçek fotoğraflarla koşulması
 - [ ] Oturumların Redis'e taşınması (şu an in-memory: TTL ve kapasite sınırı var,
       ama process yeniden başlarsa kaybolur)
