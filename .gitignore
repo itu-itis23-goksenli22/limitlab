@@ -38,3 +38,6 @@ contracts/price-data/raw2026/
 # pptx üretimi sırasında açılan geçici şablon dizini
 docs/sunum/.calisma/
 docs/sunum/__pycache__/
+
+# LibreOffice kilit dosyaları
+.~lock.*#
