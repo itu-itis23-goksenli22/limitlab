@@ -301,7 +301,14 @@ export type Intent =
   | "product" | "vehicle" | "restaurant" | "limit_question" | "greeting" | "help"
   // Alışverişten uzaklaşan niyetler — bunlar olmadan her eşleşmeyen mesaj
   // "ne almak istediğini yazabilirsin"e düşüyordu.
-  | "financial_stress" | "pushback" | "decline";
+  | "financial_stress" | "pushback" | "decline"
+  // Küfür/hakaret: sınır konur, sohbet kapatılmaz.
+  | "profanity" | "gambling"
+  // Alışverişin dışına çıkan ama yanıtı olan niyetler.
+  | "security_concern" | "agent_request" | "debt_help" | "loan_question"
+  | "privacy_question" | "impulse"
+  // Sohbet nezaketi.
+  | "thanks" | "farewell" | "affirm" | "negate";
 
 const KEYWORDS: Record<Intent, string[]> = {
   vehicle: ["araba", "arac", "otomobil", "oto", "tasit", "bmw", "mercedes", "audi",
@@ -329,6 +336,70 @@ const KEYWORDS: Record<Intent, string[]> = {
     "istemiyorum", "istemem", "almayacagim", "almam", "gerek yok",
     "vazgectim", "ilgilenmiyorum", "bosver",
   ],
+  // Küfür ve hakaret. "sik" gibi çıplak kökler bilerek yok: normalize edilmiş
+  // metinde "şikâyet" -> "sikayet" olduğu için masum cümleleri yakalıyorlardı.
+  profanity: [
+    "amk", "aq", "amina koy", "amcik", "aminakoy", "orospu", "oruspu", "kahpe",
+    "pic", "pici", "picler", "pust", "ibne",
+    "siktir", "hasiktir", "hassiktir", "sikeyim", "sikerim", "sikim", "sokayim",
+    "yarrak", "yarak", "got", "gotver", "gotune", "gotunu", "gotlek", "gotveren",
+    "serefsiz", "bok", "boktan", "defol",
+    "gerizekali", "gerzek", "salak", "aptal", "ahmak", "denyo", "yavsak",
+    "mal misin", "oc",
+  ],
+  // Kart/hesap güvenliği. Çıplak "kart" bilerek yok: "kredi kartı taksiti"
+  // güvenlik olayı değil.
+  security_concern: [
+    "kartim calindi", "kartimi calmis", "kartimi kaybettim", "kartim kayboldu",
+    "dolandirildim", "dolandirici", "dolandirilmis", "supheli islem", "supheli harcama",
+    "izinsiz cekim", "izinsiz harcama", "onaylamadigim islem", "benim yapmadigim",
+    "hesabim hacklen", "hesabima girmis", "kartimi bloke", "kart bilgilerim",
+    "sifremi caldilar", "param cekilmis",
+  ],
+  agent_request: [
+    "musteri temsilci", "temsilci", "canli destek", "operator", "insanla gorus",
+    "insana baglan", "birine baglan", "biriyle gorus", "gercek biri", "yetkiliye",
+    "musteri hizmetleri", "sube",
+  ],
+  // Marka adları (bilyoner, misli…) bilerek yok: "iki misli" masum.
+  gambling: [
+    "iddaa", "bahis", "kumar", "casino", "kazino", "rulet", "poker",
+    "sans oyun", "at yarisi", "bet sitesi", "kupon yat", "banko mac",
+  ],
+  debt_help: [
+    "borclarimi birlestir", "borc birlestir", "yapilandir", "taksitlendir",
+    "borc transferi", "borcumu kapat", "borcumu ertele", "odemeyi ertele",
+    "asgari odeme", "refinans", "borc danismanlig",
+  ],
+  // Çıplak "vade"/"faiz" yok: "500.000, 36 ay vade düşünüyorum" bekleyen fiyat
+  // sorusunun yanıtıdır, yeni bir kredi sorusu değil.
+  loan_question: [
+    "kredi", "cekersem", "taksit hesapla", "kac taksit", "ne oderim",
+    "faiz oran", "vade secenek",
+  ],
+  // "veri" tek başına yok: "verildi" kelimesinin başına uyuyor.
+  privacy_question: [
+    "verilerim", "veri guvenlig", "kvkk", "gizlilik", "fotograflarim nereye",
+    "fotografim nereye", "nereye gidiyor", "saklaniyor mu", "kaydediyor musun",
+    "kaydediliyor mu", "paylasiyor musun", "kim goruyor", "silinecek mi", "siliniyor mu",
+  ],
+  // "kaçırmak istemiyorum" bilerek yok: "istemiyorum" niyeti rete düşürüyor.
+  impulse: [
+    "canim cekti", "hemen almak", "hemen almali", "dayanamiyorum", "bayildim",
+    "asik oldum", "simdi almazsam", "son gun", "indirim bitiyor", "gozum kaldi",
+    "cok istiyorum",
+  ],
+  thanks: ["tesekkur", "sagol", "sag ol", "eyvallah", "tsk", "thanks"],
+  // "iyi günler" bilerek yok: Türkçede hem selam hem veda.
+  farewell: [
+    "gorusuruz", "hosca kal", "hoscakal", "bay bay", "baybay", "kendine iyi bak",
+    "iyi geceler", "kapatiyorum",
+  ],
+  affirm: [
+    "evet", "aynen", "dogru", "tamam", "olur", "tabii", "tabi", "onayliyorum",
+    "kabul", "he", "oyle", "peki",
+  ],
+  negate: ["hayir", "yok", "degil", "yanlis", "olmaz"],
 };
 
 /** Alışveriş niyetini iptal eden ifadeler: "ürün almak istemiyorum". */
@@ -340,20 +411,52 @@ const NEGATION = [
 const SHOPPING: Intent[] = ["product", "vehicle", "restaurant"];
 
 /** Sohbeti alışverişten çıkaran niyetler — bekleyen soruyu bile geçerler. */
-export const DISENGAGING: Intent[] = ["financial_stress", "pushback", "decline"];
+/** Küfür ve kumar da burada: akışın ortasında küfredene "tutarı yaz" denmez. */
+export const DISENGAGING: Intent[] = [
+  "financial_stress", "pushback", "decline", "profanity", "gambling",
+];
+
+/**
+ * Bekleyen soruyu geçen niyetler: yanıt hemen verilir, oturum silinmez.
+ * `loan_question` da burada — kökleri bu yüzden dar tutuldu (bkz. KEYWORDS).
+ */
+export const INTERRUPTING: Intent[] = [
+  ...DISENGAGING,
+  "security_concern", "agent_request", "debt_help", "loan_question",
+  "privacy_question", "farewell",
+];
 
 /**
  * Başka kelimelerin içinde geçebilen kısa kökler — tam kelime aranır.
  * Ham substring araması "oto"yu "fotoğraf"ın, "masa"yı "masaüstü"nün içinde
  * bulup sohbeti yanlış senaryoya götürüyordu (bkz. intent_service.py).
  */
-const EXACT_ONLY = new Set(["oto", "bar", "masa", "bot", "hesap", "hesabi", "hesaba", "hey", "saat"]);
+const EXACT_ONLY = new Set([
+  "oto", "bar", "masa", "bot", "hesap", "hesabi", "hesaba", "hey", "saat",
+  // Küfür kökleri: "göt" -> "götür" değil, "bok" -> "bokser" değil,
+  // "aq" -> "aquapark" değil, "oç" -> "ocak" değil, "piç" -> "picnic" değil.
+  "got", "bok", "aq", "oc", "pic",
+  // Onay/ret sözcükleri kısa ve her yerde geçiyor: "tamam" -> "tamamen" değil,
+  // "olur" -> "olursa" değil, "yok" -> "yokuş" değil.
+  "tamam", "olur", "dogru", "tabi", "tabii", "he", "oyle", "peki", "yok", "hayir",
+  "kabul", "tsk",
+]);
 
 // Parasal zorluk her şeyin önünde: "borçlarıma zor yetişiyorum" cümlesindeki
 // "ürün" kelimesi yüzünden ürün senaryosu başlatılamaz.
+// Küfür alışverişin önünde ama şikâyetin/retin arkasında: "beni zorluyorsun
+// salak bot" cümlesine verilecek en iyi yanıt geri çekilmek, sınır koymak değil.
+// Güvenlik her şeyin önünde; insan isteyen kullanıcı bota takılmaz. Kumar
+// sıkıntının arkasında: "iddaa borçlarım yüzünden zor durumdayım" cümlesine
+// doğru yanıt ret değil, bütçeye birlikte bakmak. Senaryolar dürtü sinyalinin
+// önünde: "bu ayakkabıyı çok istiyorum" ürün akışını başlatmalı.
 const PRIORITY: Intent[] = [
-  "financial_stress", "pushback", "decline",
-  "vehicle", "restaurant", "product", "limit_question", "help", "greeting",
+  "security_concern", "agent_request", "financial_stress", "gambling",
+  "pushback", "decline", "profanity", "debt_help", "privacy_question",
+  "vehicle", "restaurant", "product", "impulse", "loan_question",
+  "limit_question", "help", "greeting",
+  // Nezaket sözcükleri en sonda: başka bir şey eşleşmediyse anlamlılar.
+  "thanks", "farewell", "affirm", "negate",
 ];
 
 /** Türkçe aksanları sadeleştirir — "araç" da "arac" da eşleşsin. */

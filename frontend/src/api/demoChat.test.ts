@@ -88,3 +88,69 @@ describe("alışverişten uzaklaşma", () => {
     expect(res.message).toContain("bütçene");
   });
 });
+
+describe("yüksek öncelikli niyetler", () => {
+  it("güvenlik olayını bekleyen soruya yanıt saymaz", async () => {
+    await demoChat({ image: foto("kadikoy_restoran.png"), message: "restoran" });
+    const res = await demoChat({ message: "kartım çalındı" });
+
+    expect(res.message.toLowerCase()).toContain("güvenlik");
+    expect(res.restaurantAnalysis?.district).not.toBe("kartım çalındı");
+  });
+
+  it("kumar harcamasını finanse etmez", async () => {
+    const res = await demoChat({ message: "iddaa için limit lazım" });
+
+    expect(res.message).toContain("yapmıyorum");
+    expect(res.message).toContain("YEDAM");
+  });
+
+  it("kredi sorusunu karar motoruyla yanıtlar", async () => {
+    const res = await demoChat({ message: "50000 TL kredi çekersem ne öderim" });
+
+    expect(res.message).toContain("50.000 TL");
+    expect(res.message).toContain("taksit");
+  });
+
+  it("vadeyi kredi tutarı sanmaz", async () => {
+    const res = await demoChat({ message: "36 ay vade ile ne öderim" });
+
+    expect(res.message).toContain("ne kadarlık");
+  });
+});
+
+describe("onay ve nezaket", () => {
+  it("evet önerilen ürün fiyatını onaylar", async () => {
+    const ilk = await demoChat({ image: foto("nike_air_force.png"), message: "ayakkabı" });
+    const res = await demoChat({ message: "evet" });
+
+    expect(ilk.estimatedTotal).not.toBeNull();
+    expect(res.decision).not.toBeNull();
+    expect(res.estimatedTotal).toBe(ilk.estimatedTotal);
+  });
+
+  it("hayır soruyu tekrarlar, yanıt saymaz", async () => {
+    await demoChat({ image: foto("nike_air_force.png"), message: "ayakkabı" });
+    const res = await demoChat({ message: "hayır" });
+
+    expect(res.decision).toBeNull();
+    expect(res.needsClarification).toBe(true);
+    expect(res.message).toContain("düzeltelim");
+  });
+
+  it("teşekkür bekleyen soruyu düşürmez", async () => {
+    await demoChat({ image: foto("nike_air_force.png"), message: "ayakkabı" });
+    const res = await demoChat({ message: "teşekkürler" });
+
+    expect(res.message).toContain("Rica ederim");
+    expect(res.clarificationQuestion).not.toBeNull();
+  });
+
+  it("evet tahmin edilen semti onaylar", async () => {
+    await demoChat({ image: foto("kadikoy_restoran.png"), message: "restoran" });
+    const res = await demoChat({ message: "evet" });
+
+    expect(res.restaurantAnalysis?.district).not.toBe("evet");
+    expect(res.clarificationField).not.toBe("district");
+  });
+});

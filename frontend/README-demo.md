@@ -13,6 +13,10 @@ paketleme adımı). Demo motoru:
 
 - `src/api/demoEngine.ts` — karar motoru ve niyet tespitinin TypeScript karşılığı.
 - `src/api/demoChat.ts` — sohbet durum makinesi, `routers/chat.py`nin tarayıcı hali.
+- `src/api/demoTrace.ts` — tur izleyici, `services/trace.py`nin tarayıcı hali.
+  Mock modda model çağrısı olmadığı için kayıtlar "çağrı yapılmadı" olarak
+  işaretlenir; sistem prompt'ları `contracts/prompts/*.md` dosyalarından okunur,
+  uydurulmaz.
 
 Eşikler ve demo profili artık kopyalanmıyor: her ikisi de
 [`contracts/decision-rules.json`](../contracts/decision-rules.json) dosyasından okunur,

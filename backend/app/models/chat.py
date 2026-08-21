@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.models.decision import DecisionModel
 from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
+from app.models.trace import TurnTrace
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
 
 
@@ -50,3 +51,9 @@ class ChatResponse(BaseModel):
     clarificationField: str | None = None
     clarificationQuestion: str | None = None
     quickReplies: list[QuickReply] = []
+
+    trace: TurnTrace | None = None
+    """Tur izi — ürünün DEĞİL, demo panelinin alanı (bkz. services/trace.py).
+
+    TRACE_ENABLED=false iken None. Sohbet kartları bu alanı okumaz; arayüzde
+    yalnızca `.app` dışındaki izleyici paneli kullanır."""

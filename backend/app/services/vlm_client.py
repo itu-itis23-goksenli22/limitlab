@@ -23,7 +23,9 @@ from app.config import CONTRACTS_DIR, Settings
 from app.models.product import ProductAnalysis, ProductClarificationField
 from app.models.restaurant import RestaurantAnalysis, RestaurantClarificationField
 from app.models.scene import Scene, SceneTriage
+from app.models.trace import PromptCall
 from app.models.vehicle import ClarificationField, Confidence, VehicleAnalysis
+from app.services import trace
 from app.services.image import prepare_image
 
 logger = logging.getLogger(__name__)
@@ -86,6 +88,15 @@ FALLBACK_RESTAURANT_ANALYSIS = RestaurantAnalysis(
     clarificationField=RestaurantClarificationField.VENUE,
     clarificationQuestion="Fotoğraftan mekânı net seçemedim, nerede olduğunu yazar mısın?",
 )
+
+
+#: İzleyicideki adım adı ve başlığı — üç istemci de aynı etiketi kullansın.
+STEP_LABELS: dict[str, str] = {
+    "scene_triage": "Sahne ön elemesi",
+    "vehicle_analysis": "Araç analizi",
+    "product_analysis": "Ürün analizi",
+    "restaurant_analysis": "Mekân analizi",
+}
 
 
 class VLMClient(Protocol):
@@ -240,9 +251,32 @@ class MockVLMClient:
                 return case_id
         return self.DEFAULT_PRODUCT_CASE_ID
 
+    @staticmethod
+    def _record(step: str, prompt_path: Path, filename: str, case_id: str) -> None:
+        """İzleyiciye "çağrı yapılmadı" kaydı düşer.
+
+        Sistem prompt'u yine de taşınır: gerçek sağlayıcıya geçildiğinde modele
+        TAM olarak bu metin gidecek, panelde şimdiden görünsün. Ham yanıt yerine
+        hangi hazır senaryonun seçildiği yazılır — mock'un "yanıtı" odur.
+        """
+        trace.record(
+            PromptCall(
+                step=step,
+                label=STEP_LABELS[step],
+                provider="mock",
+                sent=False,
+                systemPrompt=_safe_prompt(prompt_path),
+                userPrompt=MOCK_USER_PROMPT,
+                response=f"(hazır senaryo: {case_id})",
+                note=f"Sağlayıcı 'mock': '{filename}' dosya adından senaryo seçildi, "
+                "dış çağrı yok.",
+            )
+        )
+
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:
         case_id = self._match_case_id(filename)
         logger.info("MockVLM araç: '%s' -> senaryo '%s'", filename, case_id)
+        self._record("vehicle_analysis", PROMPT_PATH, filename, case_id)
         return self._cases[case_id].model_copy(deep=True)
 
     def _match_restaurant_case_id(self, filename: str) -> str:
@@ -263,11 +297,13 @@ class MockVLMClient:
     def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
         case_id = self._match_product_case_id(filename)
         logger.info("MockVLM ürün: '%s' -> senaryo '%s'", filename, case_id)
+        self._record("product_analysis", PRODUCT_PROMPT_PATH, filename, case_id)
         return self._product_cases[case_id].model_copy(deep=True)
 
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
         case_id = self._match_restaurant_case_id(filename)
         logger.info("MockVLM restoran: '%s' -> senaryo '%s'", filename, case_id)
+        self._record("restaurant_analysis", RESTAURANT_PROMPT_PATH, filename, case_id)
         return self._restaurant_cases[case_id].model_copy(deep=True)
 
     def _match_scene_case_id(self, filename: str) -> str:
@@ -286,7 +322,25 @@ class MockVLMClient:
     def triage(self, image_bytes: bytes, filename: str) -> SceneTriage:
         case_id = self._match_scene_case_id(filename)
         logger.info("MockVLM sahne: '%s' -> senaryo '%s'", filename, case_id)
+        self._record("scene_triage", SCENE_PROMPT_PATH, filename, case_id)
         return self._scene_cases[case_id].model_copy(deep=True)
+
+
+#: Gerçek istemcilerin görselle birlikte gönderdiği kullanıcı satırı.
+MOCK_USER_PROMPT = "Bu fotoğrafı analiz et ve sadece JSON döndür. [görsel eklendi]"
+
+
+def _safe_prompt(path: Path) -> str | None:
+    """İzleyici için prompt okur; okunamazsa akışı düşürmez.
+
+    Mock istemci prompt dosyalarına muhtaç değil — dosya bozuksa panelde istem
+    görünmez ama demo çalışmaya devam eder.
+    """
+    try:
+        return _load_system_prompt(path)
+    except (OSError, RuntimeError) as exc:
+        logger.debug("İzleyici prompt'u okunamadı (%s): %s", path.name, exc)
+        return None
 
 
 def _load_system_prompt(path: Path) -> str:
@@ -382,9 +436,24 @@ class RealVLMClient:
 
         return payload
 
-    def _chat(self, system_prompt: str, image_bytes: bytes, schema: dict) -> str:
+    def _chat(self, step: str, system_prompt: str, image_bytes: bytes, schema: dict) -> str:
         payload = self._build_payload(system_prompt, image_bytes, schema)
 
+        with trace.call(
+            step_name=step,
+            label=STEP_LABELS[step],
+            provider="vllm",
+            model=self._settings.vlm_model,
+            system_prompt=system_prompt,
+            user_prompt=MOCK_USER_PROMPT,
+            # Gövde zaten kuruldu; izleyici görsel base64'ünü gizleyip saklar.
+            payload=payload,
+        ) as kayit:
+            ham = self._post(payload)
+            kayit.response = ham
+            return ham
+
+    def _post(self, payload: dict) -> str:
         try:
             response = self._client.post("/v1/chat/completions", json=payload)
             response.raise_for_status()
@@ -418,19 +487,21 @@ class RealVLMClient:
             raise VLMError("Görsel analiz servisi beklenmedik bir yanıt döndürdü.") from exc
 
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:
-        raw = self._chat(self.vehicle_prompt, image_bytes, self.vehicle_schema)
+        raw = self._chat("vehicle_analysis", self.vehicle_prompt, image_bytes, self.vehicle_schema)
         return parse_vlm_output(raw)
 
     def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
-        raw = self._chat(self.product_prompt, image_bytes, self.product_schema)
+        raw = self._chat("product_analysis", self.product_prompt, image_bytes, self.product_schema)
         return parse_product_output(raw)
 
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
-        raw = self._chat(self.restaurant_prompt, image_bytes, self.restaurant_schema)
+        raw = self._chat(
+            "restaurant_analysis", self.restaurant_prompt, image_bytes, self.restaurant_schema
+        )
         return parse_restaurant_output(raw)
 
     def triage(self, image_bytes: bytes, filename: str) -> SceneTriage:
-        raw = self._chat(self.scene_prompt, image_bytes, self.scene_schema)
+        raw = self._chat("scene_triage", self.scene_prompt, image_bytes, self.scene_schema)
         return parse_scene_output(raw)
 
 

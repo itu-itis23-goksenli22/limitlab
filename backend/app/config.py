@@ -129,6 +129,15 @@ class Settings(BaseSettings):
     yazmak) muhakeme istemiyor; 0 = kapalı. -1 modele bırakır."""
     gemini_base_url: str = "https://generativelanguage.googleapis.com"
 
+    # --- İzleyici (demo/geliştirme) ---------------------------------------
+    trace_enabled: bool = True
+    """Sohbet yanıtına tur izi eklenir mi (bkz. services/trace.py).
+
+    Prototip/demo için açık: sunumda ajanın durumu ve modele giden istem
+    arayüzün kenar rayından görülüyor. İz kullanıcının yazdığı metni ve
+    modele giden istemi içerir — gerçek müşteriye açılan bir kurulumda
+    TRACE_ENABLED=false yapın."""
+
     # --- Erişim koruması --------------------------------------------------
     app_access_token: str = ""
     """Tanımlıysa /api/* çağrıları bu token'ı ister. Gizlilik için değil, model

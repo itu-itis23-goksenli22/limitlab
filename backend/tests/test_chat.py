@@ -455,6 +455,273 @@ def test_decline_is_not_answered_with_a_photo_request(client: TestClient):
     assert "fotoğraf" not in body["message"].casefold()
 
 
+# --- Küfür / hakaret ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,beklenen",
+    [
+        ("siktir git", Intent.PROFANITY),
+        ("ne biçim uygulama bu aq", Intent.PROFANITY),
+        ("salak mısın sen", Intent.PROFANITY),
+        ("aptal bot", Intent.PROFANITY),
+        ("şerefsiz", Intent.PROFANITY),
+        # Küfür alışverişin önünde: "salak" yüzünden araç senaryosu başlamamalı.
+        ("bu salak araba tavsiyelerini kes", Intent.PROFANITY),
+        # ...ama şikâyetin ve parasal zorluğun arkasında.
+        ("beni almaya zorluyorsun salak bot", Intent.PUSHBACK),
+        ("borçlarıma zor yetişiyorum amk", Intent.FINANCIAL_STRESS),
+        ("istemiyorum lan salak", Intent.DECLINE),
+    ],
+)
+def test_profanity_is_detected(text: str, beklenen: Intent):
+    assert detect_intent(text) is beklenen
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Küfür kökleri masum kelimelerin içinde geçiyor: "şikâyet" normalize
+        # edilince "sikayet" oluyor, "götür" -> "gotur", "ocak" -> "oc" + "ak".
+        "şikayet etmek istiyorum",
+        "bunu eve götürebilir miyim",
+        "ocak ayında araba almak istiyorum",
+        "malzeme fiyatları ne durumda",
+        "bokser marka bir ayakkabı",
+    ],
+)
+def test_innocent_words_are_not_profanity(text: str):
+    assert detect_intent(text) is not Intent.PROFANITY
+
+
+def test_profanity_gets_a_boundary_not_a_lecture(client: TestClient):
+    body = say(client, "siktir git")
+
+    assert body["scenario"] is None
+    assert body["needsClarification"] is False
+    assert "bu dille ilerlemeyelim" in body["message"]
+    # Ne alışverişe davet var ne de ahlak dersi.
+    assert "fotoğraf" not in body["message"].casefold()
+    assert "lütfen" not in body["message"].casefold()
+
+
+def test_profanity_beats_a_pending_question(client: TestClient):
+    """Akış ortasında küfredene "tutarı sayı olarak yaz" denmemeli."""
+    sid = send_photo(client, "nike_air_force.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "amk ne saçma bir şey bu", sid)
+
+    assert "bu dille ilerlemeyelim" in body["message"]
+
+
+def test_profanity_does_not_end_the_session(client: TestClient):
+    """Sınır konur ama sohbet kapanmaz: bekleyen soru yerinde durur."""
+    sid = send_photo(client, "nike_air_force.png", "ayakkabı")["sessionId"]
+    say(client, "salak", sid)
+
+    body = say(client, "4500", sid)
+
+    assert body["decision"] is not None
+
+
+# --- Güvenlik, temsilci, kumar -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,beklenen",
+    [
+        ("kartım çalındı ne yapmalıyım", Intent.SECURITY_CONCERN),
+        ("dolandırıldım", Intent.SECURITY_CONCERN),
+        ("hesabıma girmişler", Intent.SECURITY_CONCERN),
+        ("müşteri temsilcisine bağlan", Intent.AGENT_REQUEST),
+        ("insanla görüşmek istiyorum", Intent.AGENT_REQUEST),
+        ("iddaa için limit lazım", Intent.GAMBLING),
+        ("bahis oynayacağım", Intent.GAMBLING),
+        # Güvenlik ve temsilci talebi sıkıntının da önünde.
+        ("borçlarıma zor yetişiyorum, kartım çalındı", Intent.SECURITY_CONCERN),
+        ("borçlarıma zor yetişiyorum, biriyle görüşebilir miyim", Intent.AGENT_REQUEST),
+        # ...kumar ise arkasında: doğru yanıt ret değil, bütçeye bakmak.
+        ("iddaa borçlarım yüzünden zor durumdayım", Intent.FINANCIAL_STRESS),
+    ],
+)
+def test_high_severity_intents_are_detected(text: str, beklenen: Intent):
+    assert detect_intent(text) is beklenen
+
+
+def test_security_concern_routes_out_of_the_chat(client: TestClient):
+    """Kartı çalınan kullanıcıyla harcama planlaması konuşulmaz."""
+    body = say(client, "kartım çalındı")
+
+    assert body["scenario"] is None
+    assert "güvenlik" in body["message"].casefold()
+    assert "işlem itirazı" in body["message"]
+    # Prototip gerçek işlem yapamaz; yapabiliyormuş gibi davranmamalı.
+    assert "bir işlem başlatmaz" in body["message"]
+
+
+def test_security_concern_beats_a_pending_question(client: TestClient):
+    """Restoran akışında "kartım çalındı" semt adı olarak kaydedilemez."""
+    sid = send_photo(client, "kadikoy_restoran.png", message="restoran")["sessionId"]
+
+    body = say(client, "kartım çalındı", sid)
+
+    assert "güvenlik" in body["message"].casefold()
+    assert (body.get("restaurantAnalysis") or {}).get("district") != "kartım çalındı"
+
+
+def test_security_concern_wins_even_with_a_photo(client: TestClient):
+    """Dolandırıcılık bildiren kullanıcının ekran görüntüsü ürün sanılamaz."""
+    body = send_photo(client, "nike_air_force.png", message="dolandırıldım, bu ekran görüntüsü")
+
+    assert body["scenario"] is None
+    assert body["productAnalysis"] is None
+    assert "güvenlik" in body["message"].casefold()
+
+
+def test_a_pending_price_answer_with_a_term_is_still_an_answer(client: TestClient):
+    """"4.500 TL, 12 ay vade olsun" kredi sorusu değil, fiyat yanıtıdır."""
+    sid = send_photo(client, "nike.png", message="ayakkabı")["sessionId"]
+
+    body = say(client, "4500 TL, 12 ay vade olsun", sid)
+
+    assert body["decision"]["metrics"]["requestedAmount"] == 4_500
+
+
+def test_gambling_is_not_financed(client: TestClient):
+    body = say(client, "iddaa için limit lazım")
+
+    assert body["scenario"] is None
+    assert "yapmıyorum" in body["message"]
+    assert "YEDAM" in body["message"]
+
+
+def test_agent_request_is_answered_honestly(client: TestClient):
+    body = say(client, "müşteri temsilcisine bağlan")
+
+    assert "bağlayamıyorum" in body["message"]
+
+
+# --- Kredi sorusu, borç talebi, gizlilik, dürtü -------------------------
+
+
+def test_loan_question_runs_the_decision_engine(client: TestClient):
+    """Fotoğrafsız kredi sorusu da eşiklerden geçer — "çekebilirsin" denmez."""
+    body = say(client, "50000 TL kredi çekersem aylık ne öderim")
+
+    assert "50.000 TL" in body["message"]
+    # Karar motorunun gerekçeleri: taksit/gelir oranı ve limit tablosu.
+    assert "taksit" in body["message"]
+
+
+def test_loan_question_without_an_amount_asks_for_one(client: TestClient):
+    body = say(client, "kredi çekmek istiyorum")
+
+    assert "ne kadarlık" in body["message"]
+
+
+def test_a_term_is_not_mistaken_for_a_loan_amount(client: TestClient):
+    """"36 ay vade" cümlesindeki 36, 36 TL'lik kredi değildir."""
+    body = say(client, "36 ay vade ile ne öderim")
+
+    assert "ne kadarlık" in body["message"]
+
+
+def test_debt_help_does_not_promise_an_application(client: TestClient):
+    body = say(client, "borçlarımı birleştirmek istiyorum")
+
+    assert "6.500 TL" in body["message"]
+    assert "başlatamam" in body["message"]
+
+
+def test_privacy_answer_follows_the_configured_provider(client: TestClient):
+    """Testlerde sağlayıcı `mock`: fotoğraf hiçbir yere gitmiyor."""
+    body = say(client, "fotoğraflarım nereye gidiyor")
+
+    assert "hiçbir yere gitmiyor" in body["message"]
+    assert "saklanmıyor" in body["message"]
+
+
+def test_impulse_suggests_waiting_instead_of_selling(client: TestClient):
+    body = say(client, "canım çekti dayanamıyorum")
+
+    assert "24 saat" in body["message"]
+
+
+def test_a_named_subject_still_wins_over_the_impulse_signal(client: TestClient):
+    """Dürtü sinyali ürün akışını kesmemeli — senaryo A "must"."""
+    assert detect_intent("bu ayakkabıyı çok istiyorum") is Intent.PRODUCT
+
+
+# --- Nezaket ve onay ----------------------------------------------------
+
+
+def test_thanks_and_farewell_are_answered_without_an_upsell(client: TestClient):
+    tesekkur = say(client, "teşekkürler")
+    veda = say(client, "görüşürüz")
+
+    assert "Rica ederim" in tesekkur["message"]
+    assert "fotoğraf" not in veda["message"].casefold()
+    assert "Görüşürüz" in veda["message"]
+
+
+def test_yes_confirms_the_suggested_product_price(client: TestClient):
+    """"yaklaşık 4.600 TL, doğru mu?" sorusuna "evet" bir yanıttır.
+
+    Eskiden "evet" tutar olarak ayrıştırılmaya çalışılıp 422 dönüyordu.
+    """
+    ilk = send_photo(client, "nike_air_force.png", "ayakkabı")
+    onerilen = ilk["estimatedTotal"]
+
+    body = say(client, "evet", ilk["sessionId"])
+
+    assert onerilen is not None
+    assert body["decision"]["metrics"]["requestedAmount"] == onerilen
+
+
+def test_yes_confirms_the_suggested_district(client: TestClient):
+    """"Kadıköy'desin gibi görünüyor" sorusuna "evet" semti onaylar.
+
+    Eskiden semt alanına "evet" yazılıyordu.
+    """
+    sid = send_photo(client, "kadikoy_restoran.png", message="restoran")["sessionId"]
+
+    body = say(client, "evet", sid)
+
+    assert body["restaurantAnalysis"]["district"] != "evet"
+
+
+def test_no_repeats_the_question_instead_of_answering_it(client: TestClient):
+    sid = send_photo(client, "nike_air_force.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "hayır", sid)
+
+    assert body["decision"] is None
+    assert body["needsClarification"] is True
+    assert "düzeltelim" in body["message"]
+
+
+def test_thanks_mid_flow_keeps_the_pending_question(client: TestClient):
+    """Nezaket cümlesi tutar sanılmamalı, ama soruyu da düşürmemeli."""
+    sid = send_photo(client, "nike_air_force.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "teşekkürler", sid)
+
+    assert "Rica ederim" in body["message"]
+    assert body["needsClarification"] is True
+    assert body["clarificationQuestion"] is not None
+    # Akış bozulmadı: tutar hâlâ verilebiliyor.
+    assert say(client, "4500", sid)["decision"]["verdict"] == "affordable"
+
+
+def test_yes_without_a_suggestion_asks_again(client: TestClient):
+    """Araç fiyatı sorusunda öneri yok; "evet" tutara dönüştürülemez."""
+    sid = send_photo(client, "blurry_car.png", message="araba")["sessionId"]
+
+    body = say(client, "evet", sid)
+
+    assert body["needsClarification"] is True
+
+
 def test_fallback_does_not_assume_the_user_wants_to_buy(client: TestClient):
     """Eşleşmeyen mesaj alışverişe davet etmemeli."""
     body = say(client, "bugün hava çok güzel")

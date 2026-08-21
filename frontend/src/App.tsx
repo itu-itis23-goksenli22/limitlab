@@ -15,7 +15,6 @@ import {
 } from "./api/client";
 import { Composer } from "./components/Composer";
 import { DecisionCard } from "./components/DecisionCard";
-import { LimitRing } from "./components/LimitRing";
 import { LoanSimulatorCard } from "./components/LoanSimulatorCard";
 import { MessageBubble } from "./components/MessageBubble";
 import { NotificationBanner } from "./components/NotificationBanner";
@@ -25,6 +24,9 @@ import { TokenGate } from "./components/TokenGate";
 import { RestaurantResultCard } from "./components/RestaurantResultCard";
 import { VehicleResultCard } from "./components/VehicleResultCard";
 import { YapiKrediMark } from "./components/YapiKrediMark";
+import { AgentTracker } from "./dev/AgentTracker";
+import { PersonaPanel } from "./dev/PersonaPanel";
+import { SessionPanel } from "./dev/SessionPanel";
 import { formatTL } from "./format";
 import type {
   ChatResponse,
@@ -37,6 +39,7 @@ import type {
   ProductAnalysis,
   QuickReply,
   RestaurantAnalysis,
+  TurnTrace,
   UserProfile,
   VehicleAnalysis,
   VehicleCondition,
@@ -95,6 +98,9 @@ export default function App() {
   } | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  /** Tur izleri — ürün akışına girmez, yalnızca kenar rayındaki izleyiciye. */
+  const [traces, setTraces] = useState<TurnTrace[]>([]);
+  const [activeProfileId, setActiveProfileIdState] = useState(getActiveProfileId());
   const [notification, setNotification] = useState<PendingNotification | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +139,7 @@ export default function App() {
   /** Demo personası değişince limitler ve sonraki kararlar ona göre. */
   const handleProfileChange = (id: string) => {
     setActiveProfileId(id);
+    setActiveProfileIdState(id);
     fetchUserProfile().then(setProfile).catch(() => undefined);
     const secilen = profiles.find((p) => p.profileId === id);
     if (secilen) {
@@ -212,6 +219,7 @@ export default function App() {
   /** Backend'in tek zarfını sohbet mesajlarına çevirir. */
   const render = (res: ChatResponse) => {
     if (res.sessionId) setSessionId(res.sessionId);
+    if (res.trace) setTraces((prev) => [...prev, res.trace!]);
 
     const yeni: Message[] = [];
     const metin = res.message;
@@ -345,173 +353,204 @@ export default function App() {
       />
     );
   }
+  /* Başlıktaki ölçer: kullanılabilir limitin toplam limite oranı. */
+  const limitDoluluk =
+    profile && profile.totalLimit > 0
+      ? Math.round((profile.availableLimit / profile.totalLimit) * 100)
+      : 0;
+
   return (
-    <div className="app">
-      <header className="header">
-        <div>
-          <h1 className="header__title">
-            <YapiKrediMark />
-            Limitini Konuştur
-          </h1>
-          <p className="header__subtitle">
-            {profile && (
-              <LimitRing available={profile.availableLimit} total={profile.totalLimit} />
-            )}
-            {profile ? `Kullanılabilir limit ${formatTL(profile.availableLimit)}` : "Prototip"}
-          </p>
-        </div>
-        <div className="header__right">
-          {profiles.length > 1 && (
-            <select
-              className="persona"
-              aria-label="Demo personası"
-              defaultValue={getActiveProfileId()}
-              disabled={busy}
-              onChange={(e) => handleProfileChange(e.target.value)}
-            >
-              {profiles.map((p) => (
-                <option key={p.profileId} value={p.profileId}>
-                  {p.displayName}
-                </option>
-              ))}
-            </select>
-          )}
-          {USE_MOCK && <span className="header__flag">mock veri</span>}
-        </div>      </header>
-
-      <main className="chat" ref={chatRef}>
-        <div className="chat__inner" ref={innerRef}>
-          {messages.map((m) => {
-            switch (m.kind) {
-              case "text":
-                return <MessageBubble key={m.id} role={m.role} text={m.text} />;
-
-              case "image":
-                return (
-                  <MessageBubble key={m.id} role="user">
-                    <img className="photo" src={m.imageUrl} alt={m.fileName} />
-                  </MessageBubble>
-                );
-
-              case "product":
-                return (
-                  <MessageBubble key={m.id} role="assistant" text={m.text}>
-                    <ProductResultCard analysis={m.analysis} />
-                  </MessageBubble>
-                );
-
-              case "vehicle":
-                return (
-                  <MessageBubble key={m.id} role="assistant" text={m.text}>
-                    <VehicleResultCard analysis={m.analysis} price={m.price} />
-                  </MessageBubble>
-                );
-
-              case "restaurant":
-                return (
-                  <MessageBubble key={m.id} role="assistant" text={m.text}>
-                    <RestaurantResultCard
-                      analysis={m.analysis}
-                      estimatedTotal={m.estimatedTotal}
-                    />
-                  </MessageBubble>
-                );
-
-              case "decision":
-                return (
-                  <MessageBubble key={m.id} role="assistant">
-                    <DecisionCard decision={m.decision} />
-                  </MessageBubble>
-                );
-
-              case "offers":
-                return (
-                  <MessageBubble key={m.id} role="assistant">
-                    <OfferList
-                      offers={m.offers}
-                      outcome={offerOutcome}
-                      disabled={busy}
-                      onDecide={handleOffer}
-                    />
-                  </MessageBubble>
-                );
-
-              case "quickReplies":
-                return (
-                  <MessageBubble key={m.id} role="assistant">
-                    <div className="chips chips--replies">
-                      {m.replies.map((r) => (
-                        <button
-                          key={r.value}
-                          type="button"
-                          className="chip"
-                          disabled={busy || m.id !== lastQuickId}
-                          onClick={() => handleSend(r.value)}
-                        >
-                          {r.label}
-                        </button>
-                      ))}
-                    </div>
-                  </MessageBubble>
-                );
-
-              case "locate":
-                return (
-                  <MessageBubble key={m.id} role="assistant">
-                    <button
-                      type="button"
-                      className="chip"
-                      disabled={busy}
-                      onClick={handleLocate}
-                    >
-                      📍 Konumumu kullan
-                    </button>
-                  </MessageBubble>
-                );
-
-              case "loan":
-                return (
-                  <MessageBubble key={m.id} role="assistant">
-                    <LoanSimulatorCard
-                      price={m.price}
-                      condition={m.condition}
-                      confirmedPrice={m.confirmedPrice}
-                    />
-                  </MessageBubble>
-                );
-            }
-          })}
-
-          {busy && (
-            <MessageBubble role="assistant">
-              <span className="typing"><i /><i /><i /></span>
-            </MessageBubble>
-          )}
-        </div>
-      </main>
-
-      {notification && (
-        <NotificationBanner
-          notification={notification}
-          onOpen={() => {
-            setNotification(null);
-            chatRef.current?.scrollTo({
-              top: chatRef.current.scrollHeight,
-              behavior: "smooth",
-            });
-          }}
-          onDismiss={() => {
-            void dismissNotification(notification.sessionId);
-            setNotification(null);
-          }}
+    /* Sahne üç sütun: kenarlarda demo/test kontrolleri, ortada ürünün
+       kendisi. Kontroller bilerek `.app` ağacının DIŞINDA — ekranın
+       ortasındaki sütun sevk edilecek arayüzün birebir kendisi olsun. */
+    <div className="stage">
+      <aside className="lab lab--left" aria-label="Demo kontrolleri">
+        <PersonaPanel
+          profiles={profiles}
+          activeId={activeProfileId}
+          disabled={busy}
+          onSelect={handleProfileChange}
         />
-      )}
+      </aside>
 
-      {error && <p className="error">{error}</p>}
+      <div className="app">
+        <header className="header">
+          <div className="header__bar">
+            <YapiKrediMark className="header__mark" />
+            <div className="header__id">
+              <h1 className="header__title">Limitini Konuştur</h1>
+              <p className="header__subtitle">Yapı Kredi alışveriş asistanı</p>
+            </div>
+          </div>
 
-      <footer className="footer">
-        <Composer disabled={busy} onSend={handleSend} onPhoto={handlePhoto} />
-      </footer>
+          {profile && (
+            <div className="header__limit">
+              <div className="header__limit-head">
+                <span className="header__limit-label">Kullanılabilir limit</span>
+                <span className="header__limit-value">
+                  {formatTL(profile.availableLimit)}
+                  <span className="header__limit-total">
+                    {" / "}
+                    {formatTL(profile.totalLimit)}
+                  </span>
+                </span>
+              </div>
+              <div
+                className="header__meter"
+                role="img"
+                aria-label={`Toplam limitin %${limitDoluluk} kadarı kullanılabilir`}
+              >
+                <span className="header__meter-fill" style={{ width: `${limitDoluluk}%` }} />
+              </div>
+            </div>
+          )}
+        </header>
+
+        <main className="chat" ref={chatRef}>
+          <div className="chat__inner" ref={innerRef}>
+            {messages.map((m) => {
+              switch (m.kind) {
+                case "text":
+                  return <MessageBubble key={m.id} role={m.role} text={m.text} />;
+
+                case "image":
+                  return (
+                    <MessageBubble key={m.id} role="user">
+                      <img className="photo" src={m.imageUrl} alt={m.fileName} />
+                    </MessageBubble>
+                  );
+
+                case "product":
+                  return (
+                    <MessageBubble key={m.id} role="assistant" text={m.text}>
+                      <ProductResultCard analysis={m.analysis} />
+                    </MessageBubble>
+                  );
+
+                case "vehicle":
+                  return (
+                    <MessageBubble key={m.id} role="assistant" text={m.text}>
+                      <VehicleResultCard analysis={m.analysis} price={m.price} />
+                    </MessageBubble>
+                  );
+
+                case "restaurant":
+                  return (
+                    <MessageBubble key={m.id} role="assistant" text={m.text}>
+                      <RestaurantResultCard
+                        analysis={m.analysis}
+                        estimatedTotal={m.estimatedTotal}
+                      />
+                    </MessageBubble>
+                  );
+
+                case "decision":
+                  return (
+                    <MessageBubble key={m.id} role="assistant">
+                      <DecisionCard decision={m.decision} />
+                    </MessageBubble>
+                  );
+
+                case "offers":
+                  return (
+                    <MessageBubble key={m.id} role="assistant">
+                      <OfferList
+                        offers={m.offers}
+                        outcome={offerOutcome}
+                        disabled={busy}
+                        onDecide={handleOffer}
+                      />
+                    </MessageBubble>
+                  );
+
+                case "quickReplies":
+                  return (
+                    <MessageBubble key={m.id} role="assistant">
+                      <div className="chips chips--replies">
+                        {m.replies.map((r) => (
+                          <button
+                            key={r.value}
+                            type="button"
+                            className="chip"
+                            disabled={busy || m.id !== lastQuickId}
+                            onClick={() => handleSend(r.value)}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+                    </MessageBubble>
+                  );
+
+                case "locate":
+                  return (
+                    <MessageBubble key={m.id} role="assistant">
+                      <button
+                        type="button"
+                        className="chip"
+                        disabled={busy}
+                        onClick={handleLocate}
+                      >
+                        📍 Konumumu kullan
+                      </button>
+                    </MessageBubble>
+                  );
+
+                case "loan":
+                  return (
+                    <MessageBubble key={m.id} role="assistant">
+                      <LoanSimulatorCard
+                        price={m.price}
+                        condition={m.condition}
+                        confirmedPrice={m.confirmedPrice}
+                      />
+                    </MessageBubble>
+                  );
+              }
+            })}
+
+            {busy && (
+              <MessageBubble role="assistant">
+                <span className="typing"><i /><i /><i /></span>
+              </MessageBubble>
+            )}
+          </div>
+        </main>
+
+        {notification && (
+          <NotificationBanner
+            notification={notification}
+            onOpen={() => {
+              setNotification(null);
+              chatRef.current?.scrollTo({
+                top: chatRef.current.scrollHeight,
+                behavior: "smooth",
+              });
+            }}
+            onDismiss={() => {
+              void dismissNotification(notification.sessionId);
+              setNotification(null);
+            }}
+          />
+        )}
+
+        {error && <p className="error">{error}</p>}
+
+        <footer className="footer">
+          <Composer disabled={busy} onSend={handleSend} onPhoto={handlePhoto} />
+        </footer>
+      </div>
+
+      <aside className="lab lab--right" aria-label="Demo durumu">
+        <SessionPanel
+          useMock={USE_MOCK}
+          sessionId={sessionId}
+          profile={profile}
+          messageCount={messages.length}
+          busy={busy}
+        />
+        <AgentTracker traces={traces} />
+      </aside>
     </div>
   );
 }

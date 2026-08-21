@@ -168,7 +168,9 @@ ayakta olmasına bağlı değildir.
 
 Karar motorunun aynı fotoğrafla farklı sonuçlar vermesini gösterebilmek için yedi
 persona var ([`contracts/decision-rules.json`](contracts/decision-rules.json) →
-`personas`). Arayüzdeki seçiciden değiştirilir; seçim oturumla taşınır.
+`personas`). Seçici ürünün içinde değil, ekranın kenarındaki demo rayındadır
+([`frontend/src/dev/`](frontend/src/dev/)): ortadaki sütun sevk edilecek arayüzün
+birebir kendisi kalsın, test kolları onunla karışmasın. Seçim oturumla taşınır.
 
 | Persona | Gelir | Nefes payı | Ne gösterir |
 |---|---|---|---|
@@ -182,6 +184,30 @@ persona var ([`contracts/decision-rules.json`](contracts/decision-rules.json) �
 
 > Gerçek üründe profil çekirdek bankacılıktan gelir ve kullanıcı **seçmez**;
 > persona seçici yalnızca demo içindir ve sunumda bu ayrım söylenmelidir.
+
+### İzleyici: ajan durumu ve modele giden istem
+
+Sunumda ve hata ayıklarken iki soru soruluyor: *ajan şu an hangi durumda?* ve
+*modele tam olarak ne gitti?* İkisinin de cevabı artık ekranın sağ kenarındaki
+izleyicide — log'a bakmadan, sohbeti bozmadan.
+
+- **Ajan durumu:** tespit edilen niyet, açık senaryo, bekleyen clarification
+  alanı, karar motorunun sonucu ve turun adım zinciri (niyet → yönlendirme →
+  analiz → yanıt). Turlar arasında ileri geri gezinilir.
+- **Model çağrıları:** o turdaki her çağrı — sağlayıcı, model, süre. Bir çağrıya
+  tıklayınca çekmece açılır: **sistem prompt'u, kullanıcı istemi, ağa giden JSON
+  gövdesi ve modelin ham yanıtı**. Gövdedeki görsel base64'ü boyutuyla
+  değiştirilir; fotoğraf izleyiciye taşınmaz.
+
+`VLM_PROVIDER=mock` / `TEXT_PROVIDER=template` iken çağrı yapılmaz ama istem yine
+de gösterilir — kayıt "çağrı yok" diye işaretlenir, prompt metni
+[`contracts/prompts/`](contracts/prompts/) dosyalarından okunur. Böylece panel
+gerçek kurulumda ne gideceğini demo kurulumda da gösterir.
+
+Kayıt request-scoped tutulur ([`services/trace.py`](backend/app/services/trace.py))
+ve yanıta `trace` alanıyla iliştirilir; `TRACE_ENABLED=false` olduğunda alan boş
+gelir ve akış birebir aynı çalışır. İz kullanıcının yazdığı metni içerir — gerçek
+müşteriye açılan bir kurulumda kapatın.
 
 **Ret gerekçesi hangi kuralın bağladığını söyler.** Üç eşik de "bütçe yetmiyor"
 sonucunu verir ama kullanıcının yapabileceği şey farklıdır: taksit tek başına
@@ -310,7 +336,7 @@ Varsayılan kredi/eşik değerleri [`contracts/decision-rules.json`](contracts/d
 dosyasından gelir; `backend/.env` bunları ezebilir (bkz. `.env.example`):
 `LOAN_MONTHLY_RATE`, `LOAN_TERM_OPTIONS`, `RETAIL_TERM_OPTIONS`, `DTI_LIMIT`,
 `INSTALLMENT_TO_INCOME_LIMIT`, `SAVINGS_RATE`, `VLM_PROVIDER`, `VLM_BASE_URL`,
-`MAX_UPLOAD_MB`, `CORS_ORIGINS`, `CONTRACTS_DIR`.
+`MAX_UPLOAD_MB`, `CORS_ORIGINS`, `CONTRACTS_DIR`, `TRACE_ENABLED`.
 Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 
 > **`.env` depoya girmez** — kök dizindeki `.gitignore` bunu güvenceye alıyor. Gemini
@@ -321,11 +347,36 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
 
 - Asistan kullanıcıyı borçlanmaya **yönlendirmez**; alabilirlik olumsuzsa dürüstçe söyler ve
   alternatif sunar (birikim planı, daha uygun ürün).
-- **Alışverişten uzaklaşan mesajlar ayrı birer niyettir** (`intent_service.py`):
-  `decline` ("almak istemiyorum"), `pushback` ("beni zorluyorsun") ve `financial_stress`
-  ("borçlarıma zor yetişiyorum"). Üçü de alışveriş niyetlerinin **önünde** gelir ve
-  bekleyen soruyu bile geçer. Parasal zorluk bildiren bir mesaja ürün/araç/mekân
-  önerisiyle ya da fotoğraf isteğiyle karşılık verilmez.
+- **Alışverişin dışındaki mesajların her biri ayrı bir niyettir** (`intent_service.py`).
+  Bunlar olmadan eşleşmeyen her mesaj "ne almak istediğini yazabilirsin"e düşüyor, yani
+  asistan almak istemediğini söyleyen kullanıcıyı bile alışverişe davet ediyordu:
+
+  | Niyet | Örnek | Asistan ne yapar |
+  |---|---|---|
+  | `security_concern` | "kartım çalındı" | Sohbeti uzatmaz, kartı kapatma + itiraz adımlarına yönlendirir. İşlem yaptığını **söylemez**. |
+  | `agent_request` | "müşteri temsilcisine bağla" | Bağlayamayacağını dürüstçe söyler, gerçek kanalı gösterir. |
+  | `financial_stress` | "borçlarıma zor yetişiyorum" | Ürün/araç/mekân önermez, fotoğraf istemez; tabloyu gösterir. |
+  | `gambling` | "iddaa için limit lazım" | Finanse etmez. Yargılamaz, YEDAM'ı hatırlatır. |
+  | `pushback` / `decline` | "beni zorluyorsun" / "istemiyorum" | Geri çekilir, ısrar etmez. |
+  | `profanity` | "salak bot" | Aynı dille karşılık vermez, ahlak dersi vermez: bir cümlelik sınır, açık kapı. |
+  | `debt_help` | "borçlarımı birleştir" | Mevcut yükü gösterir; başvuru açabildiğini **iddia etmez**. |
+  | `loan_question` | "50.000 çekersem ne öderim" | Tutarı karar motorundan geçirir — eşiksiz "çekebilirsin" yok. |
+  | `privacy_question` | "fotoğrafım nereye gidiyor" | Yanıtı `VLM_PROVIDER`dan okur; güvence uydurmaz. |
+  | `impulse` | "hemen almalıyım" | Satmaz: 24 saat bekleme önerir. |
+  | `thanks` / `farewell` | "teşekkürler" | Kısa karşılık, teklif iliştirmez. |
+  | `affirm` / `negate` | "evet" / "hayır" | Yalnızca ortada bir öneri varsa değere dönüşür. |
+
+- **Öncelik sırası bilinçli:** güvenlik ve temsilci talebi her şeyin önünde; parasal zorluk
+  kumarın önünde ("iddaa borçlarım yüzünden zor durumdayım" mesajına doğru yanıt ret değil,
+  bütçeye birlikte bakmak); küfür ise şikâyet ve retin arkasında ("beni zorluyorsun salak bot"
+  mesajına doğru yanıt geri çekilmek). Senaryolar dürtü sinyalinin önünde: "bu ayakkabıyı çok
+  istiyorum" ürün akışını başlatır.
+- **Yüksek öncelikli niyetler bekleyen soruyu geçer ama oturumu silmez** (`INTERRUPTING`):
+  akışın ortasında "kartım çalındı" diyen kullanıcıya "Tutarı sayı olarak yazar mısın?"
+  denmez; kullanıcı devam etmek isterse bekleyen soru yerinde durur.
+- **"evet" bir tutar değildir:** onay ancak ortada onaylanacak bir öneri varken (ürün fiyatı,
+  tahmini hesap, tahmin edilen semt) değere dönüşür. Eskiden "evet" restoran akışında semt
+  adı olarak kaydediliyor, ürün akışında 422 ile karşılanıyordu.
 - Olumsuzlama alışveriş niyetini iptal eder: "ürün almak istemiyorum" cümlesindeki
   "ürün" kelimesi senaryo başlatmaz.
 - Anlaşılmayan mesajda bile alışverişe davet edilmez; asistan hem bütçe hem fotoğraf

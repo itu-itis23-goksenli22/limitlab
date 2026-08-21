@@ -46,6 +46,51 @@ describe("niyet tespiti", () => {
     expect(detectIntent(metin as string)).toBe(beklenen);
   });
 
+  it.each([
+    ["siktir git", "profanity"],
+    ["ne biçim uygulama bu aq", "profanity"],
+    ["salak mısın sen", "profanity"],
+    // Küfür alışverişin önünde, şikâyetin ve retin arkasında.
+    ["bu salak araba tavsiyelerini kes", "profanity"],
+    ["beni almaya zorluyorsun salak bot", "pushback"],
+    ["istemiyorum lan salak", "decline"],
+    // Küfür kökleri masum kelimelerin içinde geçiyordu: "şikâyet" -> "sikayet",
+    // "götür" -> "gotur", "ocak" -> "oc", "picnic" -> "pic".
+    ["şikayet etmek istiyorum", null],
+    ["bunu eve götürebilir miyim", null],
+    ["bokser marka bir ayakkabı", "product"],
+  ])("küfür: %s -> %s", (metin, beklenen) => {
+    expect(detectIntent(metin as string)).toBe(beklenen);
+  });
+
+  it.each([
+    ["kartım çalındı", "security_concern"],
+    ["dolandırıldım", "security_concern"],
+    ["müşteri temsilcisine bağlan", "agent_request"],
+    ["iddaa için limit lazım", "gambling"],
+    ["borçlarımı birleştirmek istiyorum", "debt_help"],
+    ["50000 tl kredi çekersem ne öderim", "loan_question"],
+    ["fotoğraflarım nereye gidiyor", "privacy_question"],
+    ["canım çekti dayanamıyorum", "impulse"],
+    ["teşekkürler", "thanks"],
+    ["görüşürüz", "farewell"],
+    ["evet", "affirm"],
+    ["hayır", "negate"],
+    // Güvenlik ve temsilci talebi sıkıntının önünde, kumar arkasında.
+    ["borçlarıma zor yetişiyorum, kartım çalındı", "security_concern"],
+    ["iddaa borçlarım yüzünden zor durumdayım", "financial_stress"],
+    // Senaryolar dürtü sinyalinin önünde: ürün akışı kesilmemeli.
+    ["bu ayakkabıyı çok istiyorum", "product"],
+    // "araç kredisi" araç senaryosudur, kredi sorusu değil.
+    ["araç kredisi hakkında", "vehicle"],
+    // Onay sözcükleri başka kelimelerin içinde geçiyor.
+    ["tamamen haklısın", null],
+    ["olursa alırım", null],
+    ["yokuş yukarı", null],
+  ])("yeni niyet: %s -> %s", (metin, beklenen) => {
+    expect(detectIntent(metin as string)).toBe(beklenen);
+  });
+
   it("boş metinde niyet aramaz", () => {
     expect(detectIntent("   ")).toBeNull();
   });

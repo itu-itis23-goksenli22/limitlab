@@ -14,9 +14,11 @@ import type {
   RestaurantAnalysis,
   VehicleAnalysis,
 } from "../types/contract";
+import * as demoTrace from "./demoTrace";
 import {
   DEMO_PROFILE,
-  DISENGAGING,
+  INTERRUPTING,
+  type Intent,
   detectIntent,
   evaluateAffordability,
   normalize,
@@ -114,10 +116,14 @@ const DISTRICT_MULTIPLIERS: Record<string, number> = {
   kadikoy: 1.0, moda: 1.15, beyoglu: 1.1, uskudar: 0.9, bakirkoy: 0.9,
 };
 
-function pick<T>(table: Record<string, T>, filename: string, fallback: string): T {
+function pick<T>(
+  table: Record<string, T>,
+  filename: string,
+  fallback: string,
+): { value: T; caseId: string } {
   const n = normalize(filename);
-  const key = Object.keys(table).find((k) => n.includes(k));
-  return structuredClone(table[key ?? fallback]);
+  const key = Object.keys(table).find((k) => n.includes(k)) ?? fallback;
+  return { value: structuredClone(table[key]), caseId: key };
 }
 
 // --- Sahne ön elemesi ---------------------------------------------------
@@ -282,20 +288,65 @@ function analyze(scenario: Scenario, filename: string): ChatResponse {
   session.scenario = scenario;
   session.districtConfirmed = false;
   session.confirmedAmount = undefined;
+  demoTrace.step("Senaryo", `${scenario} uzmanına yönlendirildi`);
+  demoTrace.setScenario(scenario);
 
   if (scenario === "product") {
-    session.product = pick(PRODUCTS, filename, "nike");
+    const secim = pick(PRODUCTS, filename, "nike");
+    demoTrace.analysis("product_analysis", filename, secim.caseId);
+    session.product = secim.value;
     return productStep();
   }
   if (scenario === "vehicle") {
-    session.vehicle = pick(VEHICLES, filename, "bmw").analysis;
+    const secim = pick(VEHICLES, filename, "bmw");
+    demoTrace.analysis("vehicle_analysis", filename, secim.caseId);
+    session.vehicle = secim.value.analysis;
     return vehicleStep();
   }
-  session.restaurant = pick(RESTAURANTS, filename, "kadikoy");
+  const secim = pick(RESTAURANTS, filename, "kadikoy");
+  demoTrace.analysis("restaurant_analysis", filename, secim.caseId);
+  session.restaurant = secim.value;
   return restaurantStep();
 }
 
 const toAmount = (t: string) => Number(t.replace(/[.\s]/g, "").replace(",", "."));
+
+/** Metindeki en büyük sayı — backend `flow.find_amount` karşılığı. */
+function findAmount(text: string): number | null {
+  const parcalar = text.match(/\d[\d.,\s]*/g);
+  if (!parcalar) return null;
+  const adaylar = parcalar
+    .map((parca) => Number(parca.replace(/[\s.]/g, "").replace(",", ".")))
+    .filter((n) => Number.isFinite(n));
+  return adaylar.length ? Math.max(...adaylar) : null;
+}
+
+/** Kredi sorusunda tutar sayılacak alt sınır: "36 ay vade" 36 TL değildir. */
+const MIN_LOAN_AMOUNT = 1_000;
+
+const THANKS_MESSAGE = "Rica ederim. Başka bir şeye bakmak istersen buradayım.";
+
+const IMPULSE_MESSAGE =
+  "Çok istediğin belli — ve bunda yanlış bir şey yok.\n" +
+  "Yine de bir öneri: bu harcamayı 24 saat bekletmeyi dene. Ertesi gün hâlâ " +
+  "istiyorsan karar sağlam demektir, hesabı birlikte yaparız.\n" +
+  "Şimdi bakmak istersen de sorun değil — fiyatı söyle, bütçene uyup uymadığını görelim.";
+
+/**
+ * Bekleyen soruya **değer sayılmayacak** mesajların karşılığı
+ * (`chat._courtesy_text`). null dönerse mesaj sorunun yanıtı sayılır.
+ */
+function courtesy(intent: Intent | null, oneriVar: boolean): string | null {
+  if (intent === "affirm") {
+    // Ortada onaylanacak bir öneri varsa "evet" gerçek bir yanıttır.
+    return oneriVar ? null : "Onayını aldım ama neyi onayladığımız net değil.";
+  }
+  if (intent === "negate") return "Tamam, düzeltelim.";
+  if (intent === "thanks") return THANKS_MESSAGE;
+  if (intent === "greeting") return "Merhaba!";
+  if (intent === "impulse") return IMPULSE_MESSAGE;
+  return null;
+}
 
 // --- Giriş noktası ------------------------------------------------------
 
@@ -304,20 +355,43 @@ export async function demoChat(input: {
   image?: File;
   sessionId?: string;
 }): Promise<ChatResponse> {
+  // İzleyici sarmalı: yanıt hangi daldan dönerse dönsün turun izi iliştirilir
+  // (backend'de aynı iş `routers/chat.py` içindeki `_attach_trace`in).
+  demoTrace.start(input);
+  return demoTrace.finish(await runDemoChat(input));
+}
+
+async function runDemoChat(input: {
+  message?: string;
+  image?: File;
+  sessionId?: string;
+}): Promise<ChatResponse> {
   await delay();
   const text = input.message?.trim() ?? "";
   const intent = detectIntent(text);
+  demoTrace.setIntent(intent);
+  demoTrace.step(
+    "Niyet tespiti",
+    intent ? `${intent} (kural motoru)` : "eşleşme yok — kural motoru",
+  );
   const asScenario = (i: typeof intent): Scenario | null =>
     i === "product" || i === "vehicle" || i === "restaurant" ? i : null;
 
   // Fotoğraf geldi
   if (input.image) {
+    demoTrace.step("Fotoğraflı mesaj", input.image.name);
     // Kullanıcı ne olduğunu yazdıysa doğrudan git — ön elemeye gerek yok.
     const scenario = asScenario(intent);
     if (scenario) return analyze(scenario, input.image.name);
 
     // Yazmadıysa sormadan önce fotoğrafa bak.
     const sahne = triage(input.image.name);
+    demoTrace.analysis("scene_triage", input.image.name, sahne.scene);
+    demoTrace.step(
+      "Sahne ön elemesi",
+      `${sahne.scene} · ${sahne.candidates.length} aday` +
+        (sahne.needsClarification ? " · soru gerekiyor" : ""),
+    );
     if (!sahne.needsClarification && sahne.scene !== "unknown") {
       return analyze(sahne.scene, input.image.name);
     }
@@ -357,9 +431,73 @@ export async function demoChat(input: {
     return analyze(scenario, filename);
   }
 
-  // Alışverişten uzaklaşan mesajlar bekleyen soruyu da geçer: "borçlarıma zor
-  // yetişiyorum" diyen kullanıcıya "tutarı sayı olarak yaz" denmemeli.
-  if (intent && DISENGAGING.includes(intent)) {
+  // Bekleyen soruyu geçen mesajlar: "borçlarıma zor yetişiyorum" diyen
+  // kullanıcıya "tutarı sayı olarak yaz" denmemeli — "kartım çalındı" diyene hiç.
+  if (intent && INTERRUPTING.includes(intent)) {
+    if (intent === "security_concern") {
+      return base(
+        "Bu bir güvenlik konusu ve benim halledebileceğim bir şey değil — üstelik " +
+          "beklemeye gelmez.\n" +
+          "Kartını mobil uygulamanın kart ayarlarından hemen kullanıma kapatabilir, " +
+          "ardından bankanın müşteri hizmetleri hattından işlem itirazını başlatabilirsin.\n" +
+          "Ben yalnızca harcama planlaması için buradayım; burada yazdıkların bir işlem " +
+          "başlatmaz.",
+      );
+    }
+    if (intent === "agent_request") {
+      return base(
+        "Seni buradan bir temsilciye bağlayamıyorum — ben yalnızca harcama " +
+          "planlaması yapan bir asistanım.\n" +
+          "Mobil uygulamadaki müşteri hizmetleri hattından ya da şubeden gerçek bir " +
+          "kişiye ulaşabilirsin. İstersen o arada burada kaldığımız yerden devam ederiz.",
+      );
+    }
+    if (intent === "gambling") {
+      return base(
+        "Bahis ya da kumar harcaması için limit, taksit veya kredi planlaması " +
+          "yapmıyorum — bunu bilerek yapmıyorum, seni yargıladığım için değil.\n" +
+          "Bu konuda zorlandığını düşünüyorsan Yeşilay'ın danışmanlık merkezi (YEDAM) " +
+          "ücretsiz destek veriyor.\n" +
+          "Bütçene bakmak istersen buradayım.",
+      );
+    }
+    if (intent === "debt_help") {
+      return base(
+        `Şu an aylık ${tl(DEMO_PROFILE.existingMonthlyDebt)} taksit yükün var; ` +
+          `gelirin ${tl(DEMO_PROFILE.monthlyIncome)}, ay sonunda ` +
+          `${tl(DEMO_PROFILE.disposableIncome)} kalıyor.\n` +
+          "Yapılandırma, borç transferi ve ödeme erteleme gerçek bir başvuru gerektiriyor — " +
+          "onu buradan başlatamam, mobil uygulamadaki başvuru adımlarından ilerleyebilirsin.\n" +
+          "Burada yapabileceğim şey hesabı önden çıkarmak: bir tutar ve vade söyle, " +
+          "aylık ne ödeyeceğini birlikte görelim.",
+      );
+    }
+    if (intent === "loan_question") {
+      const tutar = findAmount(text);
+      if (tutar === null || tutar < MIN_LOAN_AMOUNT) {
+        return base(
+          "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? " +
+            "Rakamı yazman yeterli, vadeleri ben karşılaştırırım.",
+        );
+      }
+      // Kredi tutarı da her tutar gibi karar motorundan geçer.
+      const karar = evaluateAffordability(tutar);
+      return base(
+        [`${tl(tutar)} için hesap şöyle:`, "", karar.headline, ...karar.reasons.map((r) => `• ${r}`)].join("\n"),
+      );
+    }
+    if (intent === "privacy_question") {
+      // Demo derlemesinde model çağrısı hiç yok; cevabın da bunu söylemesi gerek.
+      return base(
+        "Bu demo derlemesinde fotoğrafın hiçbir yere gitmiyor: model çağrısı kapalı, " +
+          "yanıtlar tarayıcıdaki hazır senaryolardan geliyor.\n" +
+          "Fotoğrafın kendisi hiçbir sunucuda saklanmıyor.\n" +
+          "Bu bir prototip: gerçek hesap bilgisi kullanmıyor, örnek bir profille çalışıyor.",
+      );
+    }
+    if (intent === "farewell") {
+      return base("Görüşürüz, kendine iyi bak.");
+    }
     if (intent === "financial_stress") {
       return base(
         "Öyle hissettirdiysem kusura bakma — sana bir şey satmaya çalışmıyorum. " +
@@ -371,6 +509,15 @@ export async function demoChat(input: {
           "İstersen mevcut taksitlerine birlikte bakalım ya da hiçbir şey almadan " +
           "sadece harcama alışkanlıklarını gözden geçirelim. Alışveriş konuşmak " +
           "zorunda değiliz.",
+      );
+    }
+    // Küfür: sınır konur ama oturum ve bekleyen fotoğraf yerinde kalır —
+    // kullanıcı devam etmek isterse kaldığı yerden devam edebilsin.
+    if (intent === "profanity") {
+      return base(
+        "Kızdıysan anlarım ama bu dille ilerlemeyelim. " +
+          "Bir aksilik olduysa yaz, düzeltmeye çalışayım; istersen kaldığımız " +
+          "yerden devam ederiz, istersen sadece bütçene bakarız.",
       );
     }
     if (intent === "pushback") {
@@ -390,6 +537,14 @@ export async function demoChat(input: {
   // Bekleyen soruya yanıt
   if (session.scenario === "product" && session.product && !session.confirmedAmount) {
     const a = session.product;
+    // "yaklaşık 4.600 TL, doğru mu?" sorusunda onaylanacak tutar.
+    const oneri =
+      a.needsClarification || !a.estimatedPriceMin || !a.estimatedPriceMax
+        ? null
+        : Math.round((a.estimatedPriceMin + a.estimatedPriceMax) / 2);
+    const nezaket = courtesy(intent, oneri !== null);
+    if (nezaket) return { ...productStep(), message: nezaket };
+    if (intent === "affirm" && oneri) return decisionResponse(oneri, "product");
     if (a.needsClarification && a.clarificationField !== "price") {
       if (a.clarificationField === "brand") a.brand = text;
       else a.productName = text;
@@ -405,6 +560,16 @@ export async function demoChat(input: {
 
   if (session.scenario === "restaurant" && session.restaurant && !session.confirmedAmount) {
     const a = session.restaurant;
+    const semtSoruluyor = !a.needsClarification && !session.districtConfirmed && !!a.district;
+    const toplam = restaurantTotal(a);
+    const oneri = a.needsClarification ? null : semtSoruluyor ? a.district : toplam;
+    const nezaket = courtesy(intent, !!oneri);
+    if (nezaket) return restaurantStep(nezaket);
+    if (intent === "affirm" && semtSoruluyor) {
+      session.districtConfirmed = true;
+      return restaurantStep(`Teşekkürler — ${a.district} olarak aldım.`);
+    }
+    if (intent === "affirm" && toplam) return decisionResponse(toplam, "restaurant");
     if (a.needsClarification || !session.districtConfirmed) {
       const carpan = DISTRICT_MULTIPLIERS[normalize(text)];
       if (carpan !== undefined) {
@@ -433,6 +598,10 @@ export async function demoChat(input: {
 
   if (session.scenario === "vehicle" && session.vehicle) {
     const a = session.vehicle;
+    // Araç akışında onaylanacak tek bir öneri yok: fiyat sorulur, sıfır/2. el
+    // hızlı yanıt düğmeleriyle seçilir.
+    const nezaket = courtesy(intent, false);
+    if (nezaket) return { ...vehicleStep(), message: nezaket };
     if (a.needsClarification) {
       a.brand = text;
       a.model = "3 Series";
@@ -454,6 +623,8 @@ export async function demoChat(input: {
   }
 
   // Genel sohbet
+  if (intent === "impulse") return base(IMPULSE_MESSAGE);
+  if (intent === "thanks") return base(THANKS_MESSAGE);
   if (intent === "limit_question") {
     // Rakamlar personadan türetilir; elle yazıldığında persona değişince
     // sessizce eskiyordu.
