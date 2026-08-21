@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limitini Konuştur — Kapanış Sunumu</title>
+
+<!-- Tipografi: Bricolage Grotesque (başlık, karakterli grotesk),
+     Instrument Sans (gövde), IBM Plex Mono (kod/prompt alıntıları).
+     Üçü de latin-ext alt kümesiyle Türkçe karakterleri taşıyor. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES
+   =========================================== */
+
+/* 1. Lock html/body to viewport */
+html, body {
+    height: 100%;
+    overflow-x: hidden;
+}
+
+html {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+}
+
+/* 2. Each slide = exact viewport height */
+.slide {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+/* 3. Content container with flex for centering */
+.slide-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-height: 100%;
+    overflow: hidden;
+    padding: var(--slide-padding);
+}
+
+/* 4. ALL typography uses clamp() for responsive scaling */
+:root {
+    --title-size: clamp(1.5rem, 5vw, 4rem);
+    --h2-size: clamp(1.25rem, 3.5vw, 2.5rem);
+    --h3-size: clamp(1rem, 2.5vw, 1.75rem);
+
+    --body-size: clamp(0.75rem, 1.5vw, 1.125rem);
+    --small-size: clamp(0.65rem, 1vw, 0.875rem);
+
+    --slide-padding: clamp(1rem, 4vw, 4rem);
+    --content-gap: clamp(0.5rem, 2vw, 2rem);
+    --element-gap: clamp(0.25rem, 1vw, 1rem);
+}
+
+/* 5. Cards/containers use viewport-relative max sizes */
+.card, .container, .content-box {
+    max-width: min(90vw, 1000px);
+    max-height: min(80vh, 700px);
+}
+
+/* 6. Lists auto-scale with viewport */
+.feature-list, .bullet-list {
+    gap: clamp(0.4rem, 1vh, 1rem);
+}
+
+.feature-list li, .bullet-list li {
+    font-size: var(--body-size);
+    line-height: 1.4;
+}
+
+/* 7. Grids adapt to available space */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: clamp(0.5rem, 1.5vw, 1rem);
+}
+
+/* 8. Images constrained to viewport */
+img, .image-container {
+    max-width: 100%;
+    max-height: min(50vh, 400px);
+    object-fit: contain;
+}
+
+/* === RESPONSIVE BREAKPOINTS === */
+@media (max-height: 700px) {
+    :root {
+        --slide-padding: clamp(0.75rem, 3vw, 2rem);
+        --content-gap: clamp(0.4rem, 1.5vw, 1rem);
+        --title-size: clamp(1.25rem, 4.5vw, 2.5rem);
+        --h2-size: clamp(1rem, 3vw, 1.75rem);
+    }
+}
+
+@media (max-height: 600px) {
+    :root {
+        --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem);
+        --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+        --title-size: clamp(1.1rem, 4vw, 2rem);
+        --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
+    }
+    .nav-dots, .keyboard-hint, .decorative {
+        display: none;
+    }
+}
+
+/* Kısa ekranda diyagramı sıkıştır: kutu dolgusu, ok yüksekliği ve
+   satır aralığı küçülür. 560px yükseklikte 3px taşma buradan çözülüyor. */
+@media (max-height: 680px) {
+    .diagram { gap: 1px; }
+    .dbox { padding: .26rem .45rem; }
+    .dbox h4 { font-size: .72rem; margin-bottom: .1em; }
+    .dbox p { font-size: .6rem; line-height: 1.3; }
+    .darrow { height: 8px; }
+    .dnote { display: none; }
+    .lede { margin-bottom: .35rem; font-size: .68rem; line-height: 1.4; }
+    h2 { font-size: 1.05rem; margin-bottom: .3rem; }
+    .eyebrow { margin-bottom: .3rem; }
+}
+
+@media (max-height: 500px) {
+    :root {
+        --slide-padding: clamp(0.4rem, 2vw, 1rem);
+        --title-size: clamp(1rem, 3.5vw, 1.5rem);
+        --h2-size: clamp(0.9rem, 2.5vw, 1.25rem);
+        --body-size: clamp(0.65rem, 1vw, 0.85rem);
+    }
+}
+
+@media (max-width: 600px) {
+    :root {
+        --title-size: clamp(1.25rem, 7vw, 2.5rem);
+    }
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* === REDUCED MOTION === */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+/* ===========================================
+   TEMA — Yapı Kredi kurumsal paleti
+   Lacivert #004587 ve gri #A8A9AC uygulamanın
+   kendi temasından geliyor (frontend/src/index.css).
+   =========================================== */
+:root {
+    --navy:        #004587;
+    --navy-deep:   #002a52;
+    --navy-ink:    #001b36;
+    --grey:        #a8a9ac;
+    --paper:       #f6f5f2;   /* sıcak kırık beyaz — saf beyaz yerine */
+    --paper-2:     #ecebe6;
+    --ink:         #14181d;
+    --ink-soft:    #4a5560;
+    --accent:      #2f81f7;   /* uygulamanın vurgu mavisi */
+    --ok:          #1f7a45;
+    --warn:        #a8720b;
+    --danger:      #b3261e;
+
+    --font-display: "Bricolage Grotesque", Georgia, serif;
+    --font-body:    "Instrument Sans", -apple-system, sans-serif;
+    --font-mono:    "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: var(--font-body);
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* === SLAYT ZEMİNLERİ === */
+
+/* Koyu kapak: lacivert derinlik + ince ışık huzmesi */
+.slide--cover {
+    background:
+        radial-gradient(ellipse 90% 60% at 15% 0%, #005ba8 0%, transparent 60%),
+        linear-gradient(160deg, var(--navy-deep) 0%, var(--navy-ink) 100%);
+    color: #fff;
+}
+
+/* Açık içerik slaytı: kâğıt zemin + çok ince ızgara dokusu */
+.slide--paper {
+    background:
+        linear-gradient(var(--paper), var(--paper)),
+        repeating-linear-gradient(0deg, rgba(0,69,135,.045) 0 1px, transparent 1px 44px),
+        repeating-linear-gradient(90deg, rgba(0,69,135,.045) 0 1px, transparent 1px 44px);
+    background-blend-mode: multiply;
+}
+
+/* === ÜST ETİKET (eyebrow) — bölüm adı === */
+.eyebrow {
+    font-family: var(--font-mono);
+    font-size: clamp(.6rem, .95vw, .8rem);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--navy);
+    display: flex;
+    align-items: center;
+    gap: .7em;
+    margin: 0 0 clamp(.5rem, 1.4vh, 1.1rem);
+}
+.eyebrow::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(0,69,135,.4), transparent);
+}
+.slide--cover .eyebrow { color: #8fc0f0; }
+.slide--cover .eyebrow::after { background: linear-gradient(90deg, rgba(143,192,240,.5), transparent); }
+
+/* === BAŞLIKLAR === */
+h1, h2, h3 { font-family: var(--font-display); font-weight: 800; margin: 0; }
+
+h1 {
+    font-size: clamp(2.2rem, 7vw, 5.5rem);
+    line-height: .95;
+    letter-spacing: -.035em;
+}
+
+h2 {
+    font-size: clamp(1.4rem, 3.4vw, 2.6rem);
+    line-height: 1.05;
+    letter-spacing: -.025em;
+    color: var(--navy);
+    margin-bottom: clamp(.4rem, 1.2vh, .9rem);
+}
+
+.lede {
+    font-size: clamp(.85rem, 1.55vw, 1.15rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 62ch;
+    margin: 0 0 clamp(.6rem, 1.8vh, 1.4rem);
+}
+
+/* === KAPAK === */
+.cover-grid {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    gap: clamp(.8rem, 2.5vh, 2rem);
+}
+
+.cover-mark {
+    display: flex;
+    align-items: center;
+    gap: clamp(.6rem, 1.4vw, 1rem);
+}
+.cover-mark svg {
+    width: clamp(46px, 6.5vw, 92px);
+    height: auto;
+    color: #fff;
+    flex: none;
+}
+.cover-mark span {
+    font-family: var(--font-mono);
+    font-size: clamp(.6rem, .95vw, .8rem);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: #8fc0f0;
+    line-height: 1.5;
+}
+
+.cover-title { max-width: 20ch; }
+
+.cover-sub {
+    font-size: clamp(.95rem, 1.9vw, 1.5rem);
+    line-height: 1.35;
+    color: #cfe0f2;
+    max-width: 34ch;
+    margin-top: clamp(.6rem, 1.6vh, 1.2rem);
+    font-weight: 400;
+}
+
+.cover-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(.5rem, 2vw, 2.2rem);
+    align-items: baseline;
+    border-top: 1px solid rgba(255,255,255,.18);
+    padding-top: clamp(.6rem, 1.6vh, 1.2rem);
+}
+.cover-meta div { display: flex; flex-direction: column; gap: .2em; }
+.cover-meta dt {
+    font-family: var(--font-mono);
+    font-size: clamp(.55rem, .85vw, .72rem);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: #7ea9d0;
+}
+.cover-meta dd {
+    margin: 0;
+    font-size: clamp(.78rem, 1.25vw, 1rem);
+    color: #eaf2fa;
+    font-weight: 500;
+}
+.cover-meta a { color: #9fcaf5; text-decoration: none; border-bottom: 1px solid rgba(159,202,245,.4); }
+
+/* Filigran amblem — kapağın sağ altında, çok soluk */
+.cover-watermark {
+    position: absolute;
+    right: -6%;
+    bottom: -14%;
+    width: min(52vw, 620px);
+    color: #fff;
+    opacity: .05;
+    pointer-events: none;
+}
+.cover-watermark svg { width: 100%; height: auto; }
+
+/* === METRİK KARTLARI === */
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    gap: clamp(.4rem, 1.1vw, .9rem);
+    margin: clamp(.5rem, 1.5vh, 1.2rem) 0;
+}
+.metric {
+    background: #fff;
+    border: 1px solid rgba(0,69,135,.16);
+    border-left: 3px solid var(--navy);
+    padding: clamp(.5rem, 1.3vw, .95rem);
+    display: flex;
+    flex-direction: column;
+    gap: .15em;
+}
+.metric b {
+    font-family: var(--font-display);
+    font-size: clamp(1.3rem, 3.1vw, 3rem);
+    line-height: 1;
+    color: var(--navy);
+    letter-spacing: -.03em;
+}
+.metric span {
+    font-size: clamp(.62rem, .95vw, .92rem);
+    color: var(--ink-soft);
+    line-height: 1.3;
+}
+
+/* === TABLO === */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: clamp(.68rem, 1.15vw, 1.12rem);
+}
+thead th {
+    font-family: var(--font-mono);
+    font-size: clamp(.55rem, .85vw, .72rem);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--navy);
+    text-align: left;
+    padding: 0 .7em .45em;
+    border-bottom: 2px solid var(--navy);
+    font-weight: 500;
+}
+tbody td {
+    padding: clamp(.32rem, .85vh, .6rem) .7em;
+    border-bottom: 1px solid rgba(0,69,135,.12);
+    vertical-align: top;
+    line-height: 1.35;
+}
+tbody tr:last-child td { border-bottom: none; }
+td strong { font-weight: 600; }
+
+.pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: clamp(.55rem, .82vw, .7rem);
+    padding: .18em .6em;
+    border-radius: 2px;
+    white-space: nowrap;
+    letter-spacing: .04em;
+}
+.pill--done { background: rgba(31,122,69,.13); color: var(--ok); }
+.pill--part { background: rgba(168,114,11,.14); color: var(--warn); }
+.pill--none { background: rgba(179,38,30,.11); color: var(--danger); }
+
+/* === DİYAGRAM (HTML/CSS ile çizilir — resim değil) === */
+.diagram {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: clamp(.25rem, .8vh, .55rem);
+    font-size: clamp(.6rem, 1vw, .98rem);
+    max-width: min(94vw, 1400px);
+    margin: 0 auto;
+    width: 100%;
+}
+
+.dbox {
+    border: 1px solid rgba(0,69,135,.3);
+    background: #fff;
+    padding: clamp(.4rem, 1vw, 1.05rem) clamp(.5rem, 1.2vw, 1.35rem);
+    position: relative;
+}
+.dbox--tint { background: rgba(0,69,135,.055); }
+.dbox--navy { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+.dbox h4 {
+    margin: 0 0 .25em;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(.7rem, 1.15vw, 1.15rem);
+    letter-spacing: -.01em;
+    color: var(--navy);
+}
+.dbox--navy h4 { color: #fff; }
+
+.dbox p {
+    margin: 0;
+    color: var(--ink-soft);
+    line-height: 1.45;
+    font-size: clamp(.58rem, .95vw, .92rem);
+}
+.dbox--navy p { color: #bcd8f2; }
+
+.dbox code {
+    font-family: var(--font-mono);
+    font-size: .92em;
+    color: var(--navy);
+    background: rgba(0,69,135,.08);
+    padding: .05em .3em;
+}
+.dbox--navy code { color: #cfe6ff; background: rgba(255,255,255,.14); }
+
+/* Dikey ok — kutular arası bağlantı */
+.darrow {
+    height: clamp(12px, 2.2vh, 24px);
+    position: relative;
+    flex: none;
+}
+.darrow::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 5px;
+    width: 1px;
+    background: rgba(0,69,135,.45);
+}
+.darrow::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 6px;
+    height: 6px;
+    border-right: 1px solid rgba(0,69,135,.6);
+    border-bottom: 1px solid rgba(0,69,135,.6);
+    transform: translateX(-50%) rotate(45deg);
+}
+.darrow span {
+    position: absolute;
+    left: calc(50% + 12px);
+    top: 50%;
+    transform: translateY(-60%);
+    font-family: var(--font-mono);
+    font-size: clamp(.5rem, .8vw, .8rem);
+    color: var(--ink-soft);
+    white-space: nowrap;
+}
+
+/* Servis şeridi — alt katman kutuları */
+.dservices {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: clamp(.25rem, .7vw, .5rem);
+}
+@media (max-width: 760px) {
+    .dservices { grid-template-columns: repeat(2, 1fr); }
+}
+.dservices .dbox { text-align: left; }
+
+.dnote {
+    font-family: var(--font-mono);
+    font-size: clamp(.55rem, .85vw, .7rem);
+    color: var(--ink-soft);
+    text-align: center;
+    margin-top: .2em;
+}
+
+/* === SLAYT ALTLIĞI === */
+.slide-footer {
+    position: absolute;
+    left: var(--slide-padding);
+    right: var(--slide-padding);
+    bottom: clamp(.5rem, 1.6vh, 1.1rem);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    font-family: var(--font-mono);
+    font-size: clamp(.53rem, .8vw, .68rem);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--grey);
+    pointer-events: none;
+}
+.slide--cover .slide-footer { color: #6d94ba; }
+.slide-footer .tag { color: var(--navy); }
+.slide--cover .slide-footer .tag { color: #8fc0f0; }
+
+/* === GİRİŞ ANİMASYONU — kademeli açılma === */
+.reveal {
+    opacity: 0;
+    transform: translateY(14px);
+}
+.slide.is-active .reveal {
+    animation: rise .62s cubic-bezier(.22,.68,.36,1) forwards;
+}
+.slide.is-active .reveal:nth-child(1) { animation-delay: .05s; }
+.slide.is-active .reveal:nth-child(2) { animation-delay: .13s; }
+.slide.is-active .reveal:nth-child(3) { animation-delay: .21s; }
+.slide.is-active .reveal:nth-child(4) { animation-delay: .29s; }
+.slide.is-active .reveal:nth-child(5) { animation-delay: .37s; }
+.slide.is-active .reveal:nth-child(6) { animation-delay: .45s; }
+
+@keyframes rise {
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* === GEZİNME NOKTALARI === */
+.nav-dots {
+    position: fixed;
+    right: clamp(.5rem, 1.4vw, 1.2rem);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    z-index: 50;
+}
+.nav-dots button {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--navy);
+    background: transparent;
+    cursor: pointer;
+    transition: background .25s, transform .25s;
+}
+.nav-dots button[aria-current="true"] {
+    background: var(--navy);
+    transform: scale(1.45);
+}
+
+/* === YAZDIRMA / PDF === */
+@media print {
+    html { scroll-snap-type: none; }
+    .nav-dots { display: none; }
+    .slide {
+        height: 100vh;
+        page-break-after: always;
+        break-after: page;
+    }
+    .reveal { opacity: 1 !important; transform: none !important; animation: none !important; }
+    .slide--paper { background: #fff; }
+}
+
+/* ===========================================
+   AÇIKLAYICI DÜZENLER
+   Slaytların çoğu "iddia + gerekçe" kalıbında:
+   kalın bir cümle, altında onu açan normal metin.
+   =========================================== */
+
+/* İki sütun — öncesi/sonrası, metin+görsel */
+.two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(.7rem, 2vw, 2rem);
+    align-items: start;
+}
+@media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+
+/* Kart ızgarası — 2, 3 veya 4 sütun */
+.cards {
+    display: grid;
+    gap: clamp(.5rem, 1.2vw, 1rem);
+}
+.cards--2 { grid-template-columns: repeat(2, 1fr); }
+.cards--3 { grid-template-columns: repeat(3, 1fr); }
+.cards--4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 820px) {
+    .cards--3, .cards--4 { grid-template-columns: repeat(2, 1fr); }
+}
+
+.card-x {
+    background: #fff;
+    border: 1px solid rgba(0,69,135,.16);
+    border-top: 3px solid var(--navy);
+    padding: clamp(.55rem, 1.3vw, 1.1rem);
+    display: flex;
+    flex-direction: column;
+    gap: .35em;
+}
+.card-x h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(.78rem, 1.35vw, 1.2rem);
+    color: var(--navy);
+    letter-spacing: -.015em;
+    line-height: 1.15;
+}
+.card-x p {
+    margin: 0;
+    font-size: clamp(.63rem, 1.02vw, .95rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+}
+.card-x .tagline {
+    font-family: var(--font-mono);
+    font-size: clamp(.53rem, .8vw, .7rem);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--grey);
+}
+
+/* Renk varyantları */
+.card-x--ok     { border-top-color: var(--ok); }
+.card-x--ok h3  { color: var(--ok); }
+.card-x--warn   { border-top-color: var(--warn); }
+.card-x--warn h3{ color: var(--warn); }
+.card-x--bad    { border-top-color: var(--danger); }
+.card-x--bad h3 { color: var(--danger); }
+
+/* Panel — öncesi/sonrası bloğu */
+.panel {
+    background: #fff;
+    border: 1px solid rgba(0,69,135,.16);
+    padding: clamp(.6rem, 1.4vw, 1.2rem);
+    height: 100%;
+}
+.panel--muted { background: rgba(0,0,0,.03); border-style: dashed; }
+.panel h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(.8rem, 1.4vw, 1.25rem);
+    color: var(--navy);
+    margin-bottom: .4em;
+    letter-spacing: -.015em;
+}
+.panel--muted h3 { color: var(--ink-soft); }
+.panel p {
+    margin: 0 0 .5em;
+    font-size: clamp(.65rem, 1.05vw, .98rem);
+    line-height: 1.55;
+    color: var(--ink-soft);
+}
+.panel p:last-child { margin-bottom: 0; }
+
+/* Madde listesi — açıklamalı */
+.explain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(.35rem, .95vh, .8rem);
+}
+.explain li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .6em;
+    align-items: baseline;
+    font-size: clamp(.66rem, 1.08vw, 1rem);
+    line-height: 1.5;
+    color: var(--ink-soft);
+}
+.explain li b {
+    color: var(--navy);
+    font-weight: 600;
+}
+.explain .num {
+    font-family: var(--font-mono);
+    font-size: .82em;
+    color: #fff;
+    background: var(--navy);
+    width: 1.75em;
+    height: 1.75em;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+}
+
+/* Alıntı bloğu — gerçek kod / prompt satırı */
+.quote {
+    background: var(--navy-ink);
+    color: #dbe9f7;
+    padding: clamp(.6rem, 1.3vw, 1.1rem) clamp(.7rem, 1.6vw, 1.3rem);
+    font-family: var(--font-mono);
+    font-size: clamp(.6rem, 1vw, .92rem);
+    line-height: 1.65;
+    border-left: 3px solid var(--accent);
+    white-space: pre-wrap;
+    overflow: hidden;
+}
+.quote em { color: #86b9ee; font-style: normal; }
+.quote b  { color: #fff; font-weight: 500; }
+
+.source {
+    font-family: var(--font-mono);
+    font-size: clamp(.52rem, .8vw, .68rem);
+    color: var(--grey);
+    letter-spacing: .06em;
+    margin-top: .35em;
+}
+
+/* Vurgu cümlesi — slaydın "asıl mesajı" */
+.punch {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(.82rem, 1.5vw, 1.35rem);
+    line-height: 1.35;
+    color: var(--navy);
+    border-left: 3px solid var(--navy);
+    padding-left: .7em;
+    margin: clamp(.4rem, 1.2vh, .9rem) 0 0;
+    letter-spacing: -.015em;
+}
+
+/* Telefon çerçevesi — ekran görüntüsü yer tutucusu */
+.phones {
+    display: flex;
+    gap: clamp(.5rem, 1.6vw, 1.4rem);
+    justify-content: center;
+    align-items: stretch;
+}
+.phone {
+    flex: 1 1 0;
+    max-width: 210px;
+    display: flex;
+    flex-direction: column;
+    gap: .4em;
+}
+.phone-screen {
+    flex: 1;
+    aspect-ratio: 9 / 17;
+    max-height: min(46vh, 400px);
+    border: 2px solid var(--navy);
+    border-radius: clamp(10px, 1.6vw, 18px);
+    background:
+        repeating-linear-gradient(135deg, rgba(0,69,135,.05) 0 6px, transparent 6px 12px),
+        #fff;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: clamp(.4rem, 1vw, .9rem);
+    position: relative;
+}
+.phone-screen::before {
+    content: "";
+    position: absolute;
+    top: 6px; left: 50%;
+    transform: translateX(-50%);
+    width: 32%;
+    height: 4px;
+    border-radius: 3px;
+    background: var(--navy);
+    opacity: .35;
+}
+.phone-screen span {
+    font-family: var(--font-mono);
+    font-size: clamp(.5rem, .82vw, .68rem);
+    line-height: 1.5;
+    color: var(--navy);
+    letter-spacing: .04em;
+}
+.phone-cap {
+    font-size: clamp(.58rem, .92vw, .82rem);
+    line-height: 1.4;
+    color: var(--ink-soft);
+    text-align: center;
+}
+.phone-cap b { color: var(--navy); font-weight: 600; }
+
+/* Ekran görüntüsü geldiğinde: <img class="phone-shot"> ile değiştirilir */
+.phone-shot {
+    width: 100%;
+    aspect-ratio: 9 / 17;
+    max-height: min(46vh, 400px);
+    object-fit: cover;
+    object-position: top;
+    border: 2px solid var(--navy);
+    border-radius: clamp(10px, 1.6vw, 18px);
+}
+
+/* Kapanış slaytı — koyu */
+.slide--close {
+    background: linear-gradient(155deg, var(--navy-deep) 0%, var(--navy-ink) 100%);
+    color: #fff;
+}
+.slide--close h2 { color: #fff; }
+.slide--close .lede { color: #bcd8f2; }
+.slide--close .card-x {
+    background: rgba(255,255,255,.05);
+    border-color: rgba(255,255,255,.14);
+    border-top-color: #6ea8dd;
+}
+.slide--close .card-x h3 { color: #fff; }
+.slide--close .card-x p { color: #b6cfe6; }
+.slide--close .card-x .tagline { color: #7ea9d0; }
+
+/* Kısa ekranda kartları ve listeyi de sıkıştır */
+@media (max-height: 680px) {
+    .card-x { padding: .4rem .55rem; gap: .2em; }
+    .card-x h3 { font-size: .76rem; }
+    .card-x p  { font-size: .6rem; line-height: 1.35; }
+    .explain li { font-size: .64rem; line-height: 1.35; }
+    .quote { font-size: .58rem; line-height: 1.45; padding: .45rem .6rem; }
+    .panel { padding: .45rem .6rem; }
+    .panel p { font-size: .62rem; line-height: 1.4; }
+    .punch { font-size: .8rem; }
+    .phone-screen { max-height: 30vh; }
+}
+</style>
+</head>
+<body>
+
+<!-- Amblem SVG'si bir kez tanımlanır, <use> ile tekrar kullanılır.
+     Vektör bankanın resmî logo dosyasından alınmıştır (bkz.
+     frontend/src/components/YapiKrediMark.tsx) — elle çizilmedi. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="yk-mark" viewBox="0 0 66.238 33.555">
+    <path fill="currentColor" d="M65.46 10.928C61.861.6 51.571.029 50.515 0a18.918 18.918 0 0 0-13.557 5.295 24.157 24.157 0 0 0-3.843 4.773 24.089 24.089 0 0 0-3.834-4.773A18.936 18.936 0 0 0 15.715 0C14.662.029 4.371.6.782 10.928a15.679 15.679 0 0 0 .919 12c1.9 4.059 6.426 7.369 11.2 7.034a9.8 9.8 0 0 0 8.657-5.838 8.442 8.442 0 0 0-1.9-9.3 3.388 3.388 0 0 1-.587 2.545 3.763 3.763 0 0 1-4.6 1.24 3.057 3.057 0 0 1-2-3.356 3.574 3.574 0 0 1 2.21-2.748c2.093-.906 4.02-.446 5.908 1.351 3.08 3.448 3.442 8.673 4.909 12.639 1.038 3.264 2.682 6.1 6.279 6.915a5.88 5.88 0 0 0 1.341.145 5.785 5.785 0 0 0 1.339-.145c3.6-.812 5.243-3.651 6.281-6.915 1.466-3.966 1.828-9.191 4.919-12.639 1.878-1.8 3.805-2.257 5.9-1.351a3.571 3.571 0 0 1 2.21 2.748 3.045 3.045 0 0 1-2.006 3.356 3.768 3.768 0 0 1-4.6-1.24 3.382 3.382 0 0 1-.587-2.545 8.476 8.476 0 0 0-1.9 9.3 9.8 9.8 0 0 0 8.656 5.838c4.774.335 9.3-2.975 11.2-7.034a15.685 15.685 0 0 0 .931-12m-7.268 12.321a7.027 7.027 0 0 1-7.453 1.419 5.064 5.064 0 0 1-2.769-3.2c1.986 1.974 5.565 2.982 8.853-.479 0 0 3.072-2.848 1.33-8.214-.87-2.655-4.118-4.863-6.828-5.137a10.327 10.327 0 0 0-10.474 4.416c-3.11 4.8-3.5 10.14-5.752 15.478a2.222 2.222 0 0 1-3.969 0c-2.249-5.338-2.641-10.681-5.75-15.478A10.322 10.322 0 0 0 14.9 7.637c-2.7.274-5.955 2.482-6.828 5.137-1.74 5.366 1.331 8.214 1.331 8.214 3.287 3.462 6.866 2.453 8.862.479a5.1 5.1 0 0 1-2.779 3.2 7.026 7.026 0 0 1-7.452-1.419A10.342 10.342 0 0 1 5.6 12.165c1.55-4.591 6.194-6.895 9.891-7.185 4.372-.385 10.407 2.3 12.823 6.872.558 1.057 1.741 3.785 1.741 3.785h6.132s1.174-2.728 1.74-3.785C40.332 7.278 46.367 4.6 50.74 4.98c3.7.29 8.342 2.594 9.885 7.185a10.322 10.322 0 0 1-2.433 11.084"/>
+  </symbol>
+</svg>
+
+<!-- ============================================ 1 — KAPAK ============================================ -->
+<section class="slide slide--cover" id="s1">
+  <div class="cover-watermark" aria-hidden="true">
+    <svg viewBox="0 0 66.238 33.555"><use href="#yk-mark"/></svg>
+  </div>
+  <div class="slide-content">
+    <div class="cover-grid">
+      <div class="cover-mark reveal">
+        <svg viewBox="0 0 66.238 33.555" role="img" aria-label="Yapı Kredi"><use href="#yk-mark"/></svg>
+        <span>Yapı Kredi<br>Staj Projesi</span>
+      </div>
+      <div>
+        <p class="eyebrow reveal">Kapanış Sunumu · Ağustos 2026</p>
+        <h1 class="cover-title reveal">Limitini<br>Konuştur</h1>
+        <p class="cover-sub reveal">
+          Mobil bankacılıktaki statik “Hazır Limitim” ekranını, fotoğraf ve metinle
+          konuşulabilen bir alabilirlik asistanına dönüştürdük.
+        </p>
+      </div>
+      <dl class="cover-meta reveal">
+        <div><dt>Ekip</dt><dd>4 kişilik staj ekibi</dd></div>
+        <div><dt>Süre</dt><dd>4 hafta</dd></div>
+        <div><dt>Senaryo</dt><dd>Ürün · Restoran · Araç</dd></div>
+        <div><dt>Canlı</dt><dd><a href="https://proje-xi-five.vercel.app">proje-xi-five.vercel.app</a></dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Staj Projesi — resmî banka materyali değildir</span><span>01</span></div>
+</section>
+
+<!-- ============================================ 2 — PROBLEM ============================================ -->
+<section class="slide slide--paper" id="s2">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Başlangıç noktası</p>
+    <h2 class="reveal">Ekran bir sayı gösteriyor, kullanıcı başka bir şey soruyor</h2>
+    <p class="lede reveal">
+      Mobil bankacılıkta “Hazır Limitim” ekranı size bir rakam söyler: 32.000 TL.
+      Ama kullanıcının kafasındaki soru bu değildir. Kullanıcı “şu ayakkabıyı alabilir miyim?”
+      diye düşünür. Rakamla soru arasındaki mesafeyi bugün kullanıcı kendi kapatmak zorunda.
+    </p>
+
+    <div class="two-col reveal">
+      <div class="panel panel--muted">
+        <h3>Bugün nasıl</h3>
+        <p>Ekranda tek bir sayı var. Kullanıcı ürünün fiyatını kendi bulacak,
+        bütçesine uyup uymadığını kendi hesaplayacak, hangi ödeme seçeneğinin
+        uygun olduğuna kendi karar verecek.</p>
+        <p>Banka bu adımların hiçbirinde yanında değil — sadece limiti gösteriyor.</p>
+      </div>
+      <div class="panel">
+        <h3>Bizim yaptığımız</h3>
+        <p>Kullanıcı ürünün fotoğrafını çekip gönderiyor. Asistan ne olduğunu tanıyor,
+        tahmini fiyatını söylüyor, fiyatı kullanıcıya doğrulatıyor ve gelir-gider
+        dengesine bakarak <b>gerekçeli</b> bir cevap veriyor.</p>
+        <p>Cevap olumluysa ödeme seçenekleri sunuluyor; olumsuzsa bu dürüstçe
+        söyleniyor ve borç yerine birikim planı öneriliyor.</p>
+      </div>
+    </div>
+
+    <p class="punch reveal">Kısacası: limit bir sayı olmaktan çıkıp bir sohbete dönüşüyor.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>02</span></div>
+</section>
+
+<!-- ============================================ 3 — ÜÇ SENARYO ============================================ -->
+<section class="slide slide--paper" id="s3">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 1 · Çalışan prototip</p>
+    <h2 class="reveal">Üç farklı senaryo, tek bir sohbet penceresi</h2>
+    <p class="lede reveal">
+      Brief üç referans senaryo tanımlıyordu ve bunları öncelik sırasına koymuştu.
+      Üçünü de bitirdik. Önemli olan şu: kullanıcı hangi senaryoda olduğunu bize söylemiyor —
+      asistan fotoğrafa ve yazılana bakıp kendisi anlıyor.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x">
+        <span class="tagline">Senaryo A · Must</span>
+        <h3>Ürün</h3>
+        <p>Mağazada beğenilen bir ayakkabı, saat ya da elektronik ürünün fotoğrafı.
+        Asistan ürünü tanıyor, fiyat aralığı tahmin ediyor, kullanıcıya doğrulatıyor
+        ve alabilirlik kararını veriyor.</p>
+      </div>
+      <div class="card-x">
+        <span class="tagline">Senaryo B · Should</span>
+        <h3>Restoran</h3>
+        <p>Oturulan mekânın fotoğrafı. Asistan mekân tipini ve semti tahmin ediyor,
+        semti mutlaka doğrulatıyor, kişi sayısıyla çarpıp toplam hesabı buluyor.</p>
+      </div>
+      <div class="card-x">
+        <span class="tagline">Senaryo C · Could</span>
+        <h3>Araç</h3>
+        <p>Bir otomobilin fotoğrafı. Asistan marka ve modeli tahmin ediyor,
+        sıfır ve ikinci el fiyat aralıklarını gösteriyor, peşinat ve vadeye göre
+        taşıt kredisi taksitini hesaplıyor.</p>
+      </div>
+    </div>
+
+    <div class="metrics reveal">
+      <div class="metric"><b>3/3</b><span>senaryo uçtan uca çalışıyor</span></div>
+      <div class="metric"><b>408</b><span>otomatik test (364 backend + 44 arayüz)</span></div>
+      <div class="metric"><b>53</b><span>commit</span></div>
+      <div class="metric"><b>4</b><span>hafta</span></div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>03</span></div>
+</section>
+
+<!-- ============================================ 4 — DEMO A ============================================ -->
+<section class="slide slide--paper" id="s4">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 1 · Demo — Senaryo A</p>
+    <h2 class="reveal">Ürün: fotoğraftan gerekçeli karara</h2>
+
+    <div class="two-col reveal" style="align-items:center">
+      <div class="phones">
+        <div class="phone">
+          <div class="phone-screen"><span>EKRAN GÖRÜNTÜSÜ<br>ürün tanıma kartı</span></div>
+          <p class="phone-cap"><b>1.</b> Tanıma ve fiyat aralığı</p>
+        </div>
+        <div class="phone">
+          <div class="phone-screen"><span>EKRAN GÖRÜNTÜSÜ<br>karar + teklifler</span></div>
+          <p class="phone-cap"><b>2.</b> Karar kartı ve ödeme seçenekleri</p>
+        </div>
+      </div>
+
+      <ol class="explain">
+        <li><span class="num">1</span><span><b>Fotoğraf yüklenir.</b> Görsel dil modeli ürünü tanır ve
+          gözlemlediği özellikleri (renk, malzeme, form) kullanıcıya geri gösterir — böylece
+          neye bakarak karar verdiği görünür olur.</span></li>
+        <li><span class="num">2</span><span><b>Fiyat aralık olarak verilir</b>, tek bir sayı olarak değil.
+          Model 4.000–5.200 TL der; bu bir tahmindir ve öyle sunulur.</span></li>
+        <li><span class="num">3</span><span><b>Fiyat kullanıcıya doğrulatılır.</b> Model kendinden emin olsa
+          bile “yaklaşık 4.600 TL, doğru mu?” diye sorulur. Hesap, modelin tahminiyle değil
+          kullanıcının onayladığı fiyatla yapılır.</span></li>
+        <li><span class="num">4</span><span><b>Karar gerekçeleriyle döner.</b> Gelir, gider, kalan bütçe payı
+          ve taksit/gelir oranı tek tek yazılır. Kullanıcı neden öyle olduğunu görebilir.</span></li>
+        <li><span class="num">5</span><span><b>Teklif sunulur ve kabul/ret kaydedilir.</b> Kullanıcı
+          “ilgilenmiyorum” derse ısrar edilmez.</span></li>
+      </ol>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>04</span></div>
+</section>
+
+<!-- ============================================ 5 — DEMO B ============================================ -->
+<section class="slide slide--paper" id="s5">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 1 · Demo — Senaryo B</p>
+    <h2 class="reveal">Restoran: yanlış semt, yanlış fiyat demektir</h2>
+    <p class="lede reveal">
+      Bu senaryonun diğerlerinden farkı, modelin bir <b>konum</b> tahmin etmesi.
+      Aynı yemek Bebek'te ve Üsküdar'da iki farklı fiyattır. Semt yanlış tahmin edilirse
+      kullanıcıya baştan sona yanlış bir rakam gösterilir — bu yüzden semt her zaman doğrulatılır.
+    </p>
+
+    <div class="two-col reveal" style="align-items:center">
+      <div class="phones">
+        <div class="phone">
+          <div class="phone-screen"><span>EKRAN GÖRÜNTÜSÜ<br>mekân kartı + semt sorusu</span></div>
+          <p class="phone-cap"><b>1.</b> Mekân tanıma ve semt doğrulaması</p>
+        </div>
+        <div class="phone">
+          <div class="phone-screen"><span>EKRAN GÖRÜNTÜSÜ<br>hesap onayı + karar</span></div>
+          <p class="phone-cap"><b>2.</b> Toplam hesap ve karar</p>
+        </div>
+      </div>
+
+      <ol class="explain">
+        <li><span class="num">1</span><span><b>Mekân tipi ve segment tahmin edilir</b> — restoran mı kafe mi,
+          ekonomik mi lüks mü. Model bunu tabeladan, menüden, masa düzeninden çıkarır.</span></li>
+        <li><span class="num">2</span><span><b>Semt sorulur.</b> Kullanıcı yazabilir ya da “Konumumu kullan”
+          diyebilir; o zaman tarayıcı izniyle alınan koordinat ilçeye çevrilir. Semt çıkarılamazsa
+          uydurulmaz, kullanıcıya sorulur.</span></li>
+        <li><span class="num">3</span><span><b>Kişi sayısı sorulur.</b> Dış cepheden çekilmiş bir fotoğrafta
+          masadaki kişi sayısı görünmez; bunu bilmeden toplam hesap çıkarılamaz.</span></li>
+        <li><span class="num">4</span><span><b>Kişi başı tahmin × kişi sayısı</b> ile toplam bulunur ve
+          bu da kullanıcıya doğrulatılır.</span></li>
+        <li><span class="num">5</span><span><b>Bu akışta ihtiyaç kredisi teklif edilmez.</b> Akşam yemeği için
+          kullanıcıyı borçlandırmayı doğru bulmuyoruz — bu bilinçli bir kısıt.</span></li>
+      </ol>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>05</span></div>
+</section>
+
+<!-- ============================================ 6 — DEMO C ============================================ -->
+<section class="slide slide--paper" id="s6">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 1 · Demo — Senaryo C</p>
+    <h2 class="reveal">Araç: fiyat aralığından taksit simülasyonuna</h2>
+    <p class="lede reveal">
+      Araç, tutarların en büyük olduğu senaryo. Burada tek bir “alabilir misin” cevabı yetmiyor;
+      kullanıcının peşinatı ve vadeyi denemesi, taksitin nasıl değiştiğini görmesi gerekiyor.
+    </p>
+
+    <div class="two-col reveal" style="align-items:center">
+      <div class="phones">
+        <div class="phone">
+          <div class="phone-screen"><span>EKRAN GÖRÜNTÜSÜ<br>araç kartı, sıfır / 2. el</span></div>
+          <p class="phone-cap"><b>1.</b> Marka-model tahmini ve iki fiyat bandı</p>
+        </div>
+        <div class="phone">
+          <div class="phone-screen"><span>EKRAN GÖRÜNTÜSÜ<br>kredi simülatörü + vade eğrisi</span></div>
+          <p class="phone-cap"><b>2.</b> Peşinat, vade ve taksit</p>
+        </div>
+      </div>
+
+      <ol class="explain">
+        <li><span class="num">1</span><span><b>Marka ve model tahmin edilir.</b> Model okunamıyorsa uydurulmaz;
+          “BMW olduğundan eminim, 3 Serisi mi 4 Serisi mi?” gibi seçenekli bir soru sorulur.</span></li>
+        <li><span class="num">2</span><span><b>Sıfır ve ikinci el ayrı gösterilir.</b> Bu ayrım brief'te bonus
+          olarak geçiyordu; gerçek ilan verisinden ürettiğimiz tabloyla karşılıyoruz.</span></li>
+        <li><span class="num">3</span><span><b>Sıfır mı ikinci el mi</b> sorusu ayrı bir adım olarak sorulur.
+          Bu soru modelin işi değildir — fotoğraftan kilometre ya da hasar güvenilir okunamaz.</span></li>
+        <li><span class="num">4</span><span><b>Vade eğrisi gösterilir:</b> vade uzadıkça taksit düşer ama
+          toplam faiz artar. Kullanıcı bu ödünleşimi grafikte görür.</span></li>
+        <li><span class="num">5</span><span><b>Bütçe yetmiyorsa daha uzun vade önerilmez.</b> Bunun yerine
+          “şu kadar peşinatla uyar” ya da “şu fiyat bandındaki araçlar bütçene uyuyor” denir.</span></li>
+      </ol>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>06</span></div>
+</section>
+
+<!-- ============================================ 7 — PERSONALAR ============================================ -->
+<section class="slide slide--paper" id="s7">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 1 · Demo — karar motoru canlı</p>
+    <h2 class="reveal">Aynı ürün, farklı kullanıcı, farklı cevap</h2>
+    <p class="lede reveal">
+      Kararın gerçekten hesaplandığını göstermenin en net yolu, aynı tutarı farklı finansal
+      profillerde denemek. Demo için yedi persona tanımladık; sunumda üçünü göstereceğiz.
+      Profil değiştiğinde ekrandaki her rakam ve verilen karar da değişiyor.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x card-x--bad">
+        <span class="tagline">Dar Bütçe (Öğrenci)</span>
+        <h3>Alamazsın — ve nedeni</h3>
+        <p>Aylık 28.000 TL gelir, 8.000 TL kullanılabilir limit. Nefes payı dar olduğu için
+        orta ölçekli bir alışverişte bile dürüst ret çıkıyor; karşılığında birikim planı öneriliyor.</p>
+      </div>
+      <div class="card-x card-x--warn">
+        <span class="tagline">Yeni Mezun</span>
+        <h3>Bütçe uygun, limit yetersiz</h3>
+        <p>Aylık 32.000 TL gelir ama limit henüz küçük (10.000 TL). Burada kısıt gelir değil,
+        limitin kendisi — o yüzden cevap “alamazsın” değil, “limit artırımıyla olur”.</p>
+      </div>
+      <div class="card-x card-x--ok">
+        <span class="tagline">Orta Gelir</span>
+        <h3>Hazır limitle rahat</h3>
+        <p>Aylık 65.000 TL gelir, 32.000 TL kullanılabilir limit. Aynı alışveriş burada
+        hazır limitin içinde kalıyor ve en kısa vade seçiliyor.</p>
+      </div>
+    </div>
+
+    <p class="punch reveal">Aynı soruya üç farklı cevap — çünkü cevap sabit metin değil, hesaplanan bir sonuç.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>07</span></div>
+</section>
+
+<!-- ============================================ 8 — KARNE ============================================ -->
+<section class="slide slide--paper" id="s8">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 1 · Çalışan prototip</p>
+    <h2 class="reveal">Brief ne istedi, ne teslim ettik</h2>
+    <p class="lede reveal">
+      Brief dört teslim tanımlıyordu. Üçü hazır, dördüncüsü elinizdeki bu sunum.
+      Prototip tarafında hedefin üzerine çıktık: “A senaryosu çalışsın, C mümkünse” deniyordu,
+      üçünü de uçtan uca bitirdik ve canlıya aldık.
+    </p>
+
+    <div class="metrics reveal">
+      <div class="metric"><b>408</b><span>otomatik test, hepsi geçiyor</span></div>
+      <div class="metric"><b>3/3</b><span>senaryo uçtan uca</span></div>
+      <div class="metric"><b>213</b><span>araç modeli, 180'i gerçek ilan verisi</span></div>
+      <div class="metric"><b>7</b><span>demo personası</span></div>
+      <div class="metric"><b>53</b><span>commit</span></div>
+    </div>
+
+    <table class="reveal">
+      <thead><tr><th style="width:24%">Teslim</th><th style="width:13%">Durum</th><th>Ne yapıldı</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Çalışan prototip</strong></td>
+          <td><span class="pill pill--done">Tamam</span></td>
+          <td>Üç senaryo da uçtan uca çalışıyor ve canlı bir adreste yayında. Gerçek bir görsel
+              dil modeli bağlı; mock'tan gerçeğe geçiş tek ayarla yapılıyor.</td>
+        </tr>
+        <tr>
+          <td><strong>Kısa mimari doküman</strong></td>
+          <td><span class="pill pill--done">Tamam</span></td>
+          <td><code>docs/mimari.md</code> — bileşen diyagramı, üç senaryonun veri akışı,
+              model seçimleri ve her birinin gerekçesi.</td>
+        </tr>
+        <tr>
+          <td><strong>Prompt ve akış tasarımı</strong></td>
+          <td><span class="pill pill--done">Tamam</span></td>
+          <td>Dört sistem promptu, netleştirme soru merdivenleri ve teklif sunum dili;
+              28 senaryoluk kontrat test seti.</td>
+        </tr>
+        <tr>
+          <td><strong>Kapanış sunumu</strong></td>
+          <td><span class="pill pill--part">Bu belge</span></td>
+          <td>Demo, mimari, tasarım kararları ve öğrenilenler.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>08</span></div>
+</section>
+
+<!-- ============================================ 9 — BİLEŞEN DİYAGRAMI ============================================ -->
+<section class="slide slide--paper" id="s9">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 2 · Mimari</p>
+    <h2 class="reveal">Bileşen diyagramı</h2>
+    <p class="lede reveal">
+      Dört kişi paralel çalışacaktı ve elimizde henüz gerçek bir model adresi yoktu.
+      Bu yüzden önce ortak JSON sözleşmesini sabitledik: herkes aynı kontrata karşı kod yazdı,
+      kimse diğerini beklemedi. Model sağlayıcısı da tek bir dosyanın arkasında duruyor.
+    </p>
+
+    <div class="diagram reveal">
+      <div class="dbox dbox--tint">
+        <h4>Arayüz — React</h4>
+        <p>Sohbet penceresi, fotoğraf yükleme, karar kartı, teklif listesi, limit halkası,
+           persona seçici ve konum butonu.</p>
+      </div>
+      <div class="darrow"><span>fotoğraf + metin, tek istekte</span></div>
+      <div class="dbox dbox--navy">
+        <h4>Yönlendirici — FastAPI</h4>
+        <p>Kullanıcının hangi senaryoda olduğunu belirler, sıradaki soruyu seçer ve cevabı kurar.
+           Adım mantığı <code>flow.py</code>'de tek kopya hâlinde durur; cümleleri <code>composer.py</code> yazar.</p>
+      </div>
+      <div class="darrow"></div>
+      <div class="dservices">
+        <div class="dbox"><h4>Görsel model</h4><p>Fotoğrafı okur, JSON döndürür. Üç sağlayıcı arasında değiştirilebilir.</p></div>
+        <div class="dbox"><h4>Araç fiyatı</h4><p>Gerçek ilan verisinden önceden üretilmiş tablo. 213 model.</p></div>
+        <div class="dbox"><h4>Restoran fiyatı</h4><p>Semt ve segmente göre kişi başı tahmin. Şimdilik örnek veri.</p></div>
+        <div class="dbox"><h4>Karar motoru</h4><p>Üç eşikle çalışan kural motoru. Skor yok, gerekçe var.</p></div>
+        <div class="dbox"><h4>Konum</h4><p>Koordinatı ilçeye çevirir. Ücretsiz açık harita servisi.</p></div>
+      </div>
+      <div class="darrow"><span>taksit hesabı tek yerden gelir</span></div>
+      <div class="dbox" style="max-width:min(64%,460px);margin:0 auto;text-align:center">
+        <h4>Kredi servisi</h4>
+        <p>Saf Python. Web çatısını, veritabanını, HTTP'yi bilmez — bu yüzden bağımsız test edilebilir.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Kaynak: docs/mimari.md</span><span>09</span></div>
+</section>
+
+<!-- ============================================ 10 — SENARYO SEÇİMİ ============================================ -->
+<section class="slide slide--paper" id="s10">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 2 · Veri akışı</p>
+    <h2 class="reveal">Senaryoyu kullanıcı değil, asistan seçiyor</h2>
+    <p class="lede reveal">
+      İlk sürümde kullanıcı bir menüden “ürün / araç / mekân” seçiyordu. Bu, asistanı kör gösteriyordu:
+      apaçık bir araba fotoğrafına bile “bu nedir?” diye soruyordu. Üç kademeli bir çözüm kurduk —
+      her kademede hedef aynı: uydurmak yerine emin olmak.
+    </p>
+
+    <ol class="explain reveal">
+      <li><span class="num">1</span><span><b>Önce yazılana bakılır.</b> Kullanıcı “araba almak istiyorum”
+        yazmışsa senaryo bellidir, hiçbir model çağrısı yapılmaz. Eşleştirme kelime sınırında yapılır —
+        aksi hâlde “fotoğraf” kelimesinin içindeki “oto” yüzünden mesaj araç senaryosuna düşüyordu.</span></li>
+      <li><span class="num">2</span><span><b>Yazıdan çıkmazsa fotoğrafa bakılır.</b> Ucuz bir ön eleme çağrısı
+        fotoğrafı sınıflandırır. Bu, tam analizden çok daha küçük ve hızlı bir istektir.</span></li>
+      <li><span class="num">3</span><span><b>Model emin değilse kullanıcıya sorulur.</b> “Fotoğrafta ne var —
+        bir ürün mü, araç mı, yoksa bir mekân mı?” Yanlış kategoriye gitmek, sormaktan daha kötüdür:
+        kullanıcı baştan sona yanlış akışa girer.</span></li>
+    </ol>
+
+    <p class="punch reveal">Tasarım kuralı: emin olmadığında tahmin etme, sor. Bu kural üç kademede de aynı.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>10</span></div>
+</section>
+
+<!-- ============================================ 11 — SAĞLAYICI EKSENLERİ ============================================ -->
+<section class="slide slide--paper" id="s11">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 2 · Model seçimleri ve gerekçeleri</p>
+    <h2 class="reveal">İki ayrı model ekseni, ikisi de değiştirilebilir</h2>
+    <p class="lede reveal">
+      Projede iki farklı yerde model kullanılıyor: fotoğrafı okuyan görsel model ve cümleleri
+      yazan sohbet modeli. İkisi de birer ayarla değiştirilebiliyor; kodun geri kalanı bundan etkilenmiyor.
+      Hedef mimari bankanın kendi sunucusundaki model — bu yüzden geçişi baştan kolaylaştırdık.
+    </p>
+
+    <table class="reveal">
+      <thead><tr><th style="width:16%">Eksen</th><th style="width:20%">Seçenekler</th><th style="width:16%">Şu an</th><th>Neden böyle</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Görsel model</strong><br><code>VLM_PROVIDER</code></td>
+          <td>mock · gemini · vLLM</td>
+          <td>Gemini Flash</td>
+          <td>Kontratın gerçek bir modelle çalıştığını kanıtlamak için Gemini bağlı.
+              Banka içi kullanımda bu, kendi sunucudaki Qwen-VL ile değiştirilecek —
+              değişecek tek dosya <code>vlm_client.py</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Sohbet modeli</strong><br><code>TEXT_PROVIDER</code></td>
+          <td>template · gemini · vLLM</td>
+          <td>template</td>
+          <td>Varsayılan, dış çağrı yapmayan kalıp metinler. Demo tekrarlanabilir ve testler
+              sabit kalıyor. Gerçek modele geçiş tek ayar.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="cards cards--3 reveal" style="margin-top:.6rem">
+      <div class="card-x">
+        <h3>Neden serbest metin değil, JSON</h3>
+        <p>Modelden cümle değil, şemaya uyan bir nesne isteniyor. Böylece geçersiz bir kategori
+        ya da eksik alan üretmesi engelleniyor ve çıktı doğrudan koda giriyor.</p>
+      </div>
+      <div class="card-x">
+        <h3>Neden düşük sıcaklık</h3>
+        <p><code>temperature=0.1</code> — burada yaratıcılık istemiyoruz. Aynı fotoğrafa her
+        seferinde aynı cevabın gelmesi, tutarlılık açısından daha değerli.</p>
+      </div>
+      <div class="card-x">
+        <h3>Neden banka dışına çıkmamalı</h3>
+        <p>Gemini fotoğrafları dışarı gönderir. Bu yüzden sağlık kontrolünde
+        <code>sendsDataOutsideBank</code> alanı var — durum her an açıkça görünüyor.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>11</span></div>
+</section>
+
+<!-- ============================================ 12 — COMPOSER ============================================ -->
+<section class="slide slide--paper" id="s12">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 2 · Mimari kararı</p>
+    <h2 class="reveal">Gerçekler kuraldan gelir, cümleler modelden</h2>
+    <p class="lede reveal">
+      Sohbeti bir dil modeline yazdırmak istiyorduk — kalıp cümleler asistanı “dinlemiyor” gibi
+      gösteriyordu. Ama tutarları da modele emanet edemezdik. Çözüm ikisini ayırmak oldu:
+      model yalnızca <b>ifadeyi</b> yazıyor, <b>gerçekleri</b> kural motoru üretiyor.
+    </p>
+
+    <div class="two-col reveal">
+      <div>
+        <div class="quote">Model bir tutarı değiştirirse
+çıktı <b>reddedilir</b> ve kalıp
+metne düşülür. Böylece
+"halüsinasyon yönetimi" iddiası
+modele emanet edilmemiş olur.</div>
+        <p class="source">backend/app/services/composer.py</p>
+      </div>
+      <ol class="explain">
+        <li><span class="num">1</span><span><b>Kural motoru gerçekleri üretir:</b> tutar, oran, vade, karar.</span></li>
+        <li><span class="num">2</span><span><b>Bunlar modele brief olarak verilir</b> ve “değiştirme,
+          yenisini uydurma” denir.</span></li>
+        <li><span class="num">3</span><span><b>Model yalnızca yeniden ifade eder</b> — kullanıcının yazdığına
+          değen, daha doğal bir Türkçeyle.</span></li>
+        <li><span class="num">4</span><span><b>Çıktı denetlenir:</b> gerçeklerde geçmeyen bir sayı belirirse
+          metin reddedilir ve kalıp cümleye dönülür.</span></li>
+      </ol>
+    </div>
+
+    <p class="punch reveal">Sonuç: model kapalıyken de sohbet çalışır — sadece daha kalıp konuşur.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>12</span></div>
+</section>
+
+<!-- ============================================ 13 — KARAR MOTORU ============================================ -->
+<section class="slide slide--paper" id="s13">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 2 · Karar motoru</p>
+    <h2 class="reveal">Üç eşik ve bir ürün merdiveni</h2>
+    <p class="lede reveal">
+      Brief “basit ve açıklanabilir” bir karar istiyordu, bu yüzden makine öğrenmesi modeli değil
+      kural motoru kurduk. Üç eşik var; her karar bu eşiklerle birlikte, gerekçe listesi hâlinde dönüyor.
+      Kullanıcı hangi kuralın devreye girdiğini görebiliyor.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x"><h3>Taksit / gelir ≤ %30</h3><p>Aylık taksit, gelirin üçte birini geçmemeli.</p></div>
+      <div class="card-x"><h3>Toplam borç / gelir ≤ %50</h3><p>Mevcut taksitler de dâhil, borç yükü gelirin yarısını aşmamalı.</p></div>
+      <div class="card-x"><h3>Nefes payı &gt; 0</h3><p>Taksit ödendikten sonra ay sonunda para kalmalı.</p></div>
+    </div>
+
+    <p class="lede reveal" style="margin-top:.7rem;margin-bottom:.4rem">
+      Eşikler tutuyorsa sıra ürün seçmeye gelir. Merdiven şu sırayla denenir ve
+      <b>bütçeye uyan en kısa vade</b> seçilir — kullanıcıyı gereksiz faize itmemek için:
+    </p>
+
+    <div class="cards cards--4 reveal">
+      <div class="card-x"><span class="tagline">1. basamak</span><h3>Hazır limit</h3><p>Tutar mevcut limitin içindeyse en basit çözüm budur.</p></div>
+      <div class="card-x"><span class="tagline">2. basamak</span><h3>Limit artırımı</h3><p>Bütçe uygun ama limit yetmiyorsa ön onaylı artırım önerilir.</p></div>
+      <div class="card-x"><span class="tagline">3. basamak</span><h3>İhtiyaç kredisi</h3><p>Limit ürünleri yetmiyorsa cevap “alamazsın” değil, “bu ürünle olur”.</p></div>
+      <div class="card-x card-x--warn"><span class="tagline">Hiçbiri yetmezse</span><h3>Birikim planı</h3><p>Borç büyütülmez. “Ayda şu kadar koyarsan şu ayda alırsın — faiz ödemeden.”</p></div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>13</span></div>
+</section>
+
+<!-- ============================================ 14 — PROMPTLAR ============================================ -->
+<section class="slide slide--paper" id="s14">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 3 · Prompt tasarımı</p>
+    <h2 class="reveal">Dört sistem promptu, tek bir ortak disiplin</h2>
+    <p class="lede reveal">
+      Her senaryonun kendi uzman promptu var, bir de fotoğrafı sınıflandıran ucuz bir ön eleme promptu.
+      Promptlar kodun içinde değil, <code>contracts/prompts/</code> altında markdown dosyalarında yaşıyor —
+      backend çalışma anında oradan okuyor. Yani sunulan doküman ile çalışan prompt aynı şey.
+    </p>
+
+    <div class="cards cards--4 reveal">
+      <div class="card-x"><h3>Ürün</h3><p>Ürünü tanır <b>ve fiyat aralığı verir</b>. Halüsinasyona en açık prompt bu, en sıkı kurallar burada.</p></div>
+      <div class="card-x"><h3>Araç</h3><p>Marka, model, gövde tipi. Fiyat vermez, sıfır/2. el ayrımı yapmaz — o orchestrator'ın işi.</p></div>
+      <div class="card-x"><h3>Restoran</h3><p>Mekân tipi, segment, semt ve kişi sayısı. Semt tahmini yalnızca somut ipucu varsa yapılır.</p></div>
+      <div class="card-x"><h3>Sahne ön elemesi</h3><p>Tek alanlı en küçük prompt: fotoğraf ürün mü, araç mı, mekân mı?</p></div>
+    </div>
+
+    <div class="two-col reveal" style="margin-top:.7rem">
+      <div>
+        <div class="quote">"Emin olmadığın bir bilgiyi <b>UYDURMA</b>.
+Emin değilsen ilgili alanı null bırak
+ve needsClarification=true yap."</div>
+        <p class="source">contracts/prompts/vehicle_analysis_v1.md</p>
+      </div>
+      <div>
+        <div class="quote">"Fiyatı <b>ASLA</b> tek bir sayı olarak verme.
+Her zaman bir ARALIK ver. Üst sınır alt
+sınırın en fazla 2 katı olsun; daha geniş
+veriyorsan confidence='low' demektir."</div>
+        <p class="source">contracts/prompts/product_analysis_v1.md</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>14</span></div>
+</section>
+
+<!-- ============================================ 15 — CLARIFICATION ============================================ -->
+<section class="slide slide--paper" id="s15">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 3 · Akış tasarımı</p>
+    <h2 class="reveal">Netleştirme akışları: hangi soru, hangi sırayla</h2>
+    <p class="lede reveal">
+      Her senaryoda sorulacak sorular bir merdiven hâlinde sıralı. Önce modelin kendi sorusu gelir;
+      sonra o senaryoya özgü zorunlu doğrulamalar. Sıra önemli — eksik bilgiyle ilerlemek,
+      sonraki adımda yanlış rakam üretir.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x">
+        <h3>Ürün</h3>
+        <p><b>1.</b> Modelin sorusu varsa o sorulur.<br>
+        <b>2.</b> Ardından <b>her zaman</b> fiyat doğrulaması gelir — model emin olsa bile.</p>
+        <p style="margin-top:.4em">Model fiyattan emin değilse hiçbir tutar önerilmez;
+        kullanıcıya “evet doğru” dedirtmek yanıltıcı olurdu. Fiyat serbest yazdırılır.</p>
+      </div>
+      <div class="card-x">
+        <h3>Restoran</h3>
+        <p><b>1.</b> Modelin sorusu.<br>
+        <b>2.</b> Semt doğrulaması — model emin olsa bile.<br>
+        <b>3.</b> Kişi sayısı.<br>
+        <b>4.</b> Toplam hesap onayı.</p>
+        <p style="margin-top:.4em">Semt yanıtı fiyatı yeniden hesaplatır; doğrulama süs değil.</p>
+      </div>
+      <div class="card-x">
+        <h3>Araç</h3>
+        <p><b>1.</b> Modelin sorusu.<br>
+        <b>2.</b> Fiyat aralığı gösterildiyse sıfır/2. el tercihi.</p>
+        <p style="margin-top:.4em">Bu ikinci soru bilinçli olarak modele sorulmaz:
+        fotoğraftan kilometre veya hasar güvenilir şekilde okunamaz.</p>
+      </div>
+    </div>
+
+    <p class="punch reveal">Soru sormak bir kusur değil, tasarımın kendisi — asistan bilmediğini söylüyor.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>15</span></div>
+</section>
+
+<!-- ============================================ 16 — HALÜSİNASYON ============================================ -->
+<section class="slide slide--paper" id="s16">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 3 · Halüsinasyon yönetimi</p>
+    <h2 class="reveal">Modelin uydurmasını dört ayrı katmanda engelliyoruz</h2>
+    <p class="lede reveal">
+      Fiyat, bir bankacılık asistanında yanlış olduğunda en pahalı alan. Tek bir önleme
+      güvenmek yerine dört bağımsız katman kurduk; biri kaçırsa diğeri yakalıyor.
+    </p>
+
+    <ol class="explain reveal">
+      <li><span class="num">1</span><span><b>Şema kısıtı.</b> Model serbest metin değil, şemaya uyan bir
+        JSON döndürmek zorunda. Geçersiz bir kategori ya da eksik alan üretemiyor.</span></li>
+      <li><span class="num">2</span><span><b>Aralık zorunluluğu.</b> Fiyat tek sayı olarak istenmiyor.
+        Aralık iki katından genişse bu, modelin emin olmadığı anlamına geliyor ve öyle işaretleniyor.</span></li>
+      <li><span class="num">3</span><span><b>Kullanıcı doğrulaması.</b> Alabilirlik hesabı hiçbir zaman modelin
+        tahminiyle yapılmıyor — her zaman kullanıcının onayladığı fiyatla yapılıyor.</span></li>
+      <li><span class="num">4</span><span><b>Güvenli geri dönüş.</b> Model bozuk çıktı verirse marka ya da fiyat
+        uydurulmuyor; soru soran bir yanıta düşülüyor.</span></li>
+    </ol>
+
+    <div class="two-col reveal" style="margin-top:.6rem">
+      <div class="panel panel--muted">
+        <h3>Ama bir tuzak vardı</h3>
+        <p>Güvenli geri dönüş, gerçek altyapı hatalarını da “model anlamadı” gibi gösteriyordu.
+        Model yanıtı token sınırına takılıp kesildiğinde JSON bozuluyor, sistem sessizce geri dönüşe düşüyordu.</p>
+      </div>
+      <div class="panel">
+        <h3>Nasıl çözdük</h3>
+        <p>Artık kesilme ayrıca tespit ediliyor ve açık bir hata olarak yükseliyor.
+        Böylece “model emin değil” ile “bizim boruhattımız bozuldu” birbirinden ayrılıyor.
+        Bu hata canlıda iki kez, iki farklı biçimde ısırdı.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>16</span></div>
+</section>
+
+<!-- ============================================ 17 — TEKLİF DİLİ ============================================ -->
+<section class="slide slide--paper" id="s17">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 3 · Teklif sunum dili</p>
+    <h2 class="reveal">Cevap olumsuzken nasıl konuşuyoruz</h2>
+    <p class="lede reveal">
+      Bir bankacılık asistanının en kritik anı, cevabın “hayır” olduğu andır. Burada iki tuzak var:
+      kullanıcıyı yargılamak ve onu daha büyük bir borca itmek. İkisinden de kaçınacak bir dil kurduk.
+    </p>
+
+    <div class="two-col reveal">
+      <div>
+        <div class="quote">"Bu alışverişi şu an rahat
+ödeyebileceğini <b>söyleyemem</b>."
+
+<em>— "alamazsın" değil. Banka
+kullanıcıyı yargılamıyor, kendi
+iddiasını geri çekiyor.</em></div>
+      </div>
+      <div>
+        <div class="quote">"Seni zorlayacak bir teklif
+sunmayı <b>doğru bulmuyorum</b>."
+
+<em>— ret gerekçesinin son satırı.
+Üç olumsuz akışın üçünde de
+kelimesi kelimesine aynı.</em></div>
+      </div>
+    </div>
+
+    <div class="cards cards--3 reveal" style="margin-top:.7rem">
+      <div class="card-x">
+        <h3>Eşik açıkça söylenir</h3>
+        <p>“Taksit/gelir oranı %24 (eşiğimiz %30)” — kullanıcı hangi kurala göre değerlendirildiğini görür.</p>
+      </div>
+      <div class="card-x">
+        <h3>Bağlayan kural adlandırılır</h3>
+        <p>Geliri iyi ama borcu çok olan kullanıcıya “kısıt gelirin değil, üzerindeki borç yükü” denir.</p>
+      </div>
+      <div class="card-x card-x--ok">
+        <h3>Alternatif borç değildir</h3>
+        <p>Ret durumunda daha uzun vade değil, birikim planı önerilir: “faiz ödemeden”.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>17</span></div>
+</section>
+
+<!-- ============================================ 18 — HAYIR DEDİĞİNDE ============================================ -->
+<section class="slide slide--paper" id="s18">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 3 · Sorumlu bankacılık</p>
+    <h2 class="reveal">Kullanıcı “hayır” dediğinde ne oluyor</h2>
+    <p class="lede reveal">
+      Bir alışveriş asistanının en kolay hatası, her mesajı bir satış fırsatı sanmaktır.
+      Eşleşmeyen her mesaj başlangıçta “ne almak istediğini yazabilirsin”e düşüyordu — yani asistan,
+      almak istemediğini söyleyen kullanıcıyı bile alışverişe davet ediyordu. Üç niyet ekledik.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x card-x--warn">
+        <span class="tagline">Parasal zorluk</span>
+        <h3>“Borçlarıma zor yetişiyorum”</h3>
+        <p>Bu mesaj her şeyin önüne geçer. Hiçbir ürün, araç ya da harcama önerilmez, fotoğraf istenmez.
+        Önce duyulduğu belli edilir, sonra borç büyütmeyen seçeneklerden bahsedilir.</p>
+      </div>
+      <div class="card-x card-x--warn">
+        <span class="tagline">İtiraz</span>
+        <h3>“Beni almaya zorluyorsun”</h3>
+        <p>Asistan geri çekilir: “Haklısın, öyle görünmüş olabilir — amacım bir şey aldırmak değil.
+        Bir şey almak zorunda değilsin.”</p>
+      </div>
+      <div class="card-x card-x--warn">
+        <span class="tagline">Ret</span>
+        <h3>“Bir şey almak istemiyorum”</h3>
+        <p>Yeniden alışverişe davet edilmez, “ama şuna da bakabilirsin” denmez.
+        Kullanıcının hayırı hayırdır.</p>
+      </div>
+    </div>
+
+    <div class="two-col reveal" style="margin-top:.7rem">
+      <div class="panel">
+        <h3>Restoranda kredi teklif edilmez</h3>
+        <p>Akşam yemeği faturası için ihtiyaç kredisi önerilmiyor. Günlük harcama borçlandırmayla değil,
+        ya savunulabilir bir taksitle ya da dürüst retle çözülür. Bu, kodda açık bir kısıt olarak duruyor.</p>
+      </div>
+      <div class="panel">
+        <h3>Kart avantajı yalnızca olumlu kararda</h3>
+        <p>Ödeme seçeneği sunulduğunda kısa bir kart avantajı satırı ekleniyor.
+        Cevap olumsuzken bu satır hiç görünmüyor — ret anında kart kullanımına yönlendirmek yanlış olurdu.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>18</span></div>
+</section>
+
+<!-- ============================================ 19 — VERİ ============================================ -->
+<section class="slide slide--paper" id="s19">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Veri</p>
+    <h2 class="reveal">Fiyat verisi nereden geliyor</h2>
+    <p class="lede reveal">
+      Fiyat tahmini bu projenin en zayıf halkasıydı: başta elle yazılmış 13 satırlık bir tablo vardı.
+      Araç tarafında bunu gerçek ilan verisiyle değiştirdik. Tablo <b>önceden</b> üretiliyor —
+      çalışma anında hiçbir web ya da model çağrısı yapılmıyor.
+    </p>
+
+    <div class="metrics reveal">
+      <div class="metric"><b>53.514</b><span>ilan işlendi (Nisan 2026 veri seti)</span></div>
+      <div class="metric"><b>180</b><span>model gerçek ilan verisinden</span></div>
+      <div class="metric"><b>40</b><span>marka için yedek aralık</span></div>
+      <div class="metric"><b>1,31×</b><span>aralık genişliği medyanı</span></div>
+    </div>
+
+    <div class="cards cards--2 reveal" style="margin-top:.5rem">
+      <div class="card-x">
+        <h3>Neden yüzdelik dilim, neden “en düşük–en yüksek” değil</h3>
+        <p>Uç ilanlar (hasarlı araç, hatalı fiyat) aralığı anlamsız biçimde genişletiyor.
+        25.–75. dilim dar ve temsili bir bant veriyor: tipik ikinci el aralığı, alt sınırın
+        yalnızca %31 üstünde bitiyor.</p>
+      </div>
+      <div class="card-x">
+        <h3>Restoranda neden aynı yöntem işlemiyor</h3>
+        <p>Türkiye'de satılan araç modeli birkaç yüz — hepsi bir tabloya sığıyor.
+        Restoran ise yüz binlerce. Gerçek üründe doğru kaynak bankanın kendi kart ve
+        POS verisidir; banka o işyerinde ortalama ne harcandığını zaten biliyor.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>19</span></div>
+</section>
+
+<!-- ============================================ 20 — YAKALANAN HATALAR ============================================ -->
+<section class="slide slide--paper" id="s20">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 4 · Öğrenilenler</p>
+    <h2 class="reveal">Testlerin yakalayamadığı üç hata</h2>
+    <p class="lede reveal">
+      Öğrendiğimiz en değerli şey, yeşil testlerin “doğru çalışıyor” anlamına gelmediği oldu.
+      Aşağıdaki üç hatanın üçünde de test paketi tamamen yeşildi.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x card-x--bad">
+        <span class="tagline">1 · En öğretici olan</span>
+        <h3>İki test paketi, zıt iki doğru</h3>
+        <p>Arayüzün kendi karar motoru kopyası, backend'den farklı cevap veriyordu:
+        350.000 TL için biri “uygun, ihtiyaç kredisiyle olur” derken diğeri “alamazsın” diyordu.</p>
+        <p><b>Neden görünmedi:</b> arayüz testi <b>yanlış davranışı doğruluyordu</b>.
+        İki paket de yeşildi, ikisi de aynı soruya zıt cevap veriyordu.</p>
+      </div>
+      <div class="card-x card-x--bad">
+        <span class="tagline">2 · Sessiz maskeleme</span>
+        <h3>Altyapı hatası, model hatası gibi göründü</h3>
+        <p>Gerçek bir restoran fotoğrafı analiz edilemiyordu. Sebep model değil, token
+        sınırıydı: yanıt kesiliyor, JSON bozuluyor, sistem “anlayamadım”a düşüyordu.</p>
+        <p><b>Ders:</b> güvenli geri dönüş mekanizmaları gerçek arızaları gizleyebilir.
+        Kesilmeyi ayrıca tespit etmek gerekti.</p>
+      </div>
+      <div class="card-x card-x--bad">
+        <span class="tagline">3 · Yanlış teşhis</span>
+        <h3>Veri vardı, script atıyordu</h3>
+        <p>Tofaş Murat 131 milyonlarca TL görünüyordu. İlk teşhisim “veri sette yok” oldu — yanlıştı.
+        687 ilan sette duruyordu; üretici script iki ayrı filtreyle eliyordu.</p>
+        <p><b>Sonuç:</b> düzeltince gerçek veriden gelen model sayısı <b>18'den 180'e</b> çıktı.</p>
+      </div>
+    </div>
+
+    <p class="punch reveal">Test yazmak yetmiyor — testin neyi doğruladığını da sorgulamak gerekiyor.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>20</span></div>
+</section>
+
+<!-- ============================================ 21 — YAPMADIKLARIMIZ ============================================ -->
+<section class="slide slide--paper" id="s21">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 4 · Öğrenilenler</p>
+    <h2 class="reveal">Yapmadıklarımız ve nedenleri</h2>
+    <p class="lede reveal">
+      Bir prototipte neyi yapmadığınız, yaptıklarınız kadar anlamlı. Üç yerde bilinçli olarak
+      daha basit ya da daha sınırlı olanı seçtik.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x">
+        <span class="tagline">Yapmadık</span>
+        <h3>Site tarama (scraping)</h3>
+        <p>İlan sitelerinden otomatik veri çekmedik: kullanım şartları bunu yasaklıyor ve
+        ölçekli tarama hukuki risk demek. Yerine, zaten toplanmış ve yeniden dağıtılabilir
+        bir veri seti kullandık.</p>
+      </div>
+      <div class="card-x">
+        <span class="tagline">Kapalı bıraktık</span>
+        <h3>Modelin internete bağlanması</h3>
+        <p>Model her fiyat sorusunda web araması yapabilirdi. Kapalı bıraktık: her çağrı ek
+        maliyet ve gecikme demek, sorgular dışarı gider ve banka içi modelde böyle bir
+        yetenek olmayacak.</p>
+      </div>
+      <div class="card-x">
+        <span class="tagline">Kurduk, sonra sildik</span>
+        <h3>Yaşa göre değer kaybı eğrisi</h3>
+        <p>Eski veriyi düzeltmek için ayrıntılı bir model kurmuştuk. Daha güncel bir veri
+        seti bulununca gereksiz kaldı ve tamamen kaldırdık.</p>
+        <p><b>Ders:</b> veri yeterince güncelse, basit yaklaşım karmaşık olandan daha sağlamdır.</p>
+      </div>
+    </div>
+
+    <p class="punch reveal">Karmaşıklık bedava değil — her katman bakım, hata yüzeyi ve açıklama borcu getiriyor.</p>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>21</span></div>
+</section>
+
+<!-- ============================================ 22 — SINIRLAR ============================================ -->
+<section class="slide slide--paper" id="s22">
+  <div class="slide-content">
+    <p class="eyebrow reveal">Teslim 4 · Dürüst değerlendirme</p>
+    <h2 class="reveal">Bilinen sınırlar</h2>
+    <p class="lede reveal">
+      Bu bir prototip; üretime hazır bir ürün değil. Aşağıdakiler bilinen ve kabul edilmiş sınırlar —
+      her biri için ne yapılması gerektiğini de biliyoruz.
+    </p>
+
+    <table class="reveal">
+      <thead><tr><th style="width:22%">Konu</th><th style="width:15%">Durum</th><th>Ne anlama geliyor</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Oturum saklama</strong></td><td><span class="pill pill--none">Eksik</span></td>
+            <td>Oturumlar sunucu belleğinde tutuluyor. Bulut ortamında istekler farklı örneklere düşebildiği için
+                sohbet arada kopabiliyor. Kod hazır; tek eksik paylaşımlı bir bellek servisi bağlamak.</td></tr>
+        <tr><td><strong>Restoran fiyatı</strong></td><td><span class="pill pill--part">Örnek veri</span></td>
+            <td>Semt ve segmente göre kaba tahmin. Gerçek üründe doğru kaynak bankanın kart ve POS verisidir.</td></tr>
+        <tr><td><strong>Sıfır araç fiyatı</strong></td><td><span class="pill pill--part">Kısmi</span></td>
+            <td>Kaynak bir ikinci el ilan seti olduğu için 155 modelde sıfır fiyatı yok. Doğru kaynak
+                üretici fiyat listeleri ya da bankanın eksper servisi.</td></tr>
+        <tr><td><strong>Faiz hesabı</strong></td><td><span class="pill pill--part">Basitleştirilmiş</span></td>
+            <td>Sabit aylık oran kullanılıyor; vergiler (KKDF, BSMV) hesaba katılmıyor.</td></tr>
+        <tr><td><strong>Kullanıcı profili</strong></td><td><span class="pill pill--part">Demo</span></td>
+            <td>Yedi örnek profil var; gerçek üründe bu bilgi çekirdek bankacılıktan gelir.</td></tr>
+        <tr><td><strong>Veri gizliliği</strong></td><td><span class="pill pill--part">Dikkat</span></td>
+            <td>Şu anki görsel model fotoğrafları banka dışına gönderiyor. Bu yüzden yalnızca demo
+                fotoğraflarıyla kullanılıyor ve durum sağlık kontrolünde açıkça raporlanıyor.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="slide-footer"><span class="tag">Limitini Konuştur · Staj Projesi</span><span>22</span></div>
+</section>
+
+<!-- ============================================ 23 — KAPANIŞ ============================================ -->
+<section class="slide slide--close" id="s23">
+  <div class="cover-watermark" aria-hidden="true">
+    <svg viewBox="0 0 66.238 33.555"><use href="#yk-mark"/></svg>
+  </div>
+  <div class="slide-content">
+    <p class="eyebrow reveal">Kapanış</p>
+    <h2 class="reveal">Sırada ne var</h2>
+    <p class="lede reveal">
+      Prototip brief'in istediği her şeyi karşılıyor. Buradan sonrası, onu üretime yaklaştıracak
+      üç somut adım — üçü de tanımlı ve kısa işler.
+    </p>
+
+    <div class="cards cards--3 reveal">
+      <div class="card-x">
+        <span class="tagline">1 · En öncelikli</span>
+        <h3>Paylaşımlı oturum saklama</h3>
+        <p>Bulut ortamındaki oturum kopmalarını bitirir. Kod tarafı hazır, yalnızca bağlanması gerekiyor.</p>
+      </div>
+      <div class="card-x">
+        <span class="tagline">2</span>
+        <h3>Sohbet modelini açmak</h3>
+        <p>Cümleleri gerçek bir dil modeline yazdırmak. Altyapı ve koruma mekanizması hazır,
+        gerçek modelle bir kez koşulması gerekiyor.</p>
+      </div>
+      <div class="card-x">
+        <span class="tagline">3</span>
+        <h3>Değerlendirme koşusu</h3>
+        <p>28 test senaryosunu gerçek fotoğraflarla çalıştırıp “kaçını doğru tanıdı” tablosu çıkarmak.</p>
+      </div>
+    </div>
+
+    <p class="punch reveal" style="border-color:#6ea8dd;color:#fff">
+      Sonuçta yaptığımız şey basit: limiti bir sayı olmaktan çıkarıp, gerekçesini söyleyen bir cevaba dönüştürmek.
+    </p>
+  </div>
+  <div class="slide-footer"><span class="tag">Teşekkürler · Staj Projesi</span><span>23</span></div>
+</section>
+
+<!-- Gezinme noktaları -->
+<nav class="nav-dots" aria-label="Slayt gezinme"></nav>
+
+<script>
+/* ============================================
+   SLAYT GEZİNMESİ
+   Ok tuşları / Space / PageUp-Down ile geçiş,
+   IntersectionObserver ile aktif slayt tespiti,
+   dokunmatik için kaydırma desteği.
+   ============================================ */
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dots = document.querySelector('.nav-dots');
+
+  // Nokta düğmeleri. Önce temizlenir: dosya bir kez kaydedilip tekrar
+  // açılırsa üstüne ikinci bir set eklenmesin.
+  dots.innerHTML = '';
+  slides.forEach((slide, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Slayt ${i + 1}`);
+    b.addEventListener('click', () => slide.scrollIntoView({ behavior: 'smooth' }));
+    dots.appendChild(b);
+  });
+
+  // Aktif slayt: görünürlüğü %55'i geçen slayt aktif sayılır.
+  // is-active sınıfı, o slayttaki .reveal öğelerinin animasyonunu tetikler.
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) {
+        const i = slides.indexOf(e.target);
+        e.target.classList.add('is-active');
+        Array.from(dots.children).forEach((d, j) =>
+          d.setAttribute('aria-current', String(j === i)));
+      }
+    });
+  }, { threshold: 0.55 });
+
+  slides.forEach((s) => io.observe(s));
+
+  function go(delta) {
+    const current = slides.findIndex((s) => s.classList.contains('is-active'));
+    const next = slides[Math.min(Math.max(current + delta, 0), slides.length - 1)];
+    if (next) next.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  document.addEventListener('keydown', (ev) => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(ev.key)) {
+      ev.preventDefault(); go(1);
+    } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(ev.key)) {
+      ev.preventDefault(); go(-1);
+    } else if (ev.key === 'Home') {
+      ev.preventDefault(); slides[0].scrollIntoView({ behavior: 'smooth' });
+    } else if (ev.key === 'End') {
+      ev.preventDefault(); slides[slides.length - 1].scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+
+  // Dokunmatik: dikey kaydırma zaten scroll-snap ile çalışıyor,
+  // yatay kaydırma da slayt değiştirsin.
+  let touchX = null;
+  document.addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
+    touchX = null;
+  }, { passive: true });
+
+  slides[0].classList.add('is-active');
+})();
+</script>
+</body>
+</html>

@@ -198,7 +198,7 @@ def _chat(
         return _handle_image(image, message, sessionId, scenario, intent, settings, profileId)
 
     trace.step("Metin mesajı")
-    return _handle_text(message or "", sessionId, intent, settings)
+    return _handle_text(message or "", sessionId, intent, settings, profileId)
 
 
 @router.post("/chat/location", response_model=ChatResponse)
@@ -407,16 +407,28 @@ def _handle_text(
     session_id: str | None,
     intent: Intent | None,
     settings: Settings | None = None,
+    profile_id: str | None = None,
 ) -> ChatResponse:
-    turn = _Turn(settings=settings or get_settings(), user_message=message, intent=intent)
+    session = session_store.get(session_id) if session_id else None
+
+    # Persona: istekte gelen açık seçim önce, yoksa oturuma yazılmış olan.
+    # Metin yanıtları da ("limitim ne kadar", parasal zorluk) kullanıcının
+    # seçtiği profille konuşmalı — yoksa "Dar Bütçe" seçili kullanıcıya
+    # "Orta Gelir"in 65.000 TL geliri okunuyordu.
+    etkin_profil = profile_id or (session.profile_id if session is not None else None)
+
+    turn = _Turn(
+        settings=settings or get_settings(),
+        user_message=message,
+        intent=intent,
+        profile_id=etkin_profil,
+    )
 
     # Bekleyen soruyu geçen mesajlar: "borçlarıma zor yetişiyorum" diyen
     # kullanıcıya "Tutarı sayı olarak yazar mısın?" denmemeli — "kartım çalındı"
     # diyene hiç denmemeli.
     if intent in intent_service.INTERRUPTING:
         return _interrupt(intent, turn, session_id)
-
-    session = session_store.get(session_id) if session_id else None
 
     # Bekleyen bir soru varsa metin onun yanıtıdır.
     if session is not None:
@@ -425,7 +437,7 @@ def _handle_text(
             return yanit
 
     if intent is Intent.LIMIT_QUESTION:
-        return _plain(_limit_summary(), turn, session_id)
+        return _plain(_limit_summary(turn.profile_id), turn, session_id)
 
     if intent is Intent.GREETING:
         return _plain(
@@ -488,7 +500,9 @@ def _interrupt(intent: Intent, turn: _Turn, session_id: str | None) -> ChatRespo
         facts = conversation.build_agent_request_message()
     elif intent is Intent.FINANCIAL_STRESS:
         logger.info("Kullanıcı parasal zorluk bildirdi; alışveriş önerilmiyor.")
-        facts = conversation.build_financial_stress_message(user_profile.get_profile())
+        facts = conversation.build_financial_stress_message(
+            user_profile.get_profile(turn.profile_id)
+        )
     elif intent is Intent.GAMBLING:
         logger.info("Kumar harcaması talebi; finansman planlanmıyor.")
         facts = conversation.build_gambling_message()
@@ -497,7 +511,7 @@ def _interrupt(intent: Intent, turn: _Turn, session_id: str | None) -> ChatRespo
         logger.info("Mesajda küfür/hakaret tespit edildi; sınır konuluyor.")
         facts = conversation.build_profanity_message()
     elif intent is Intent.DEBT_HELP:
-        facts = conversation.build_debt_help_message(user_profile.get_profile())
+        facts = conversation.build_debt_help_message(user_profile.get_profile(turn.profile_id))
     elif intent is Intent.LOAN_QUESTION:
         facts = _loan_answer(turn.user_message or "", turn.settings)
     elif intent is Intent.PRIVACY_QUESTION:
@@ -674,8 +688,8 @@ def _vehicle_clarify(session: VehicleSession, field: str, value: str):
     )
 
 
-def _limit_summary() -> str:
-    p = user_profile.get_profile()
+def _limit_summary(profile_id: str | None = None) -> str:
+    p = user_profile.get_profile(profile_id)
     return (
         f"Kullanılabilir hazır limitin {conversation.format_try(p.available_limit)} "
         f"(toplam {conversation.format_try(p.total_limit)}).\n"

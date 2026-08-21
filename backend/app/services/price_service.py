@@ -149,7 +149,24 @@ _MODEL_ALIASES: dict[str, str] = {
     "chr": "c-hr",
 }
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+def _resolve_table_path(yol_ayari: str) -> Path:
+    """Fiyat tablosunun yolunu çözer — `CONTRACTS_DIR` kaçış kapısına saygı duyarak.
+
+    Burada eskiden sabit `parents[3]` vardı; `config._find_contracts_dir()` tam
+    olarak bunu ortadan kaldırmak için yazılmıştı (backend tek başına
+    paketlenince depo düzeni kayboluyor). İki kök ayrı ayrı hesaplanınca
+    promptlar bulunuyor ama fiyat tablosu sessizce bulunamıyordu: hata değil,
+    yalnızca bir `logger.info` ve 14 satırlık çekirdek tabloya düşüş.
+    """
+    from app.config import CONTRACTS_DIR
+
+    yol = Path(yol_ayari)
+    if yol.is_absolute():
+        return yol
+    # Ayar "contracts/..." ile başlıyorsa kökü CONTRACTS_DIR'in üstünden alırız.
+    if yol.parts and yol.parts[0] == CONTRACTS_DIR.name:
+        return CONTRACTS_DIR.parent / yol
+    return CONTRACTS_DIR / yol
 
 
 def _norm(value: str | None) -> str:
@@ -182,9 +199,7 @@ def _model_prices() -> dict[tuple[str, str], ModelPrice]:
     if not yol_ayari:
         return tablo
 
-    yol = Path(yol_ayari)
-    if not yol.is_absolute():
-        yol = _REPO_ROOT / yol
+    yol = _resolve_table_path(yol_ayari)
     if not yol.is_file():
         logger.info("Üretilmiş fiyat tablosu yok (%s); koddaki çekirdek kullanılıyor.", yol)
         return tablo
@@ -227,9 +242,7 @@ def _brand_ranges() -> dict[str, tuple[float, float]]:
     yol_ayari = get_settings().vehicle_price_table_path
     if not yol_ayari:
         return {}
-    yol = Path(yol_ayari)
-    if not yol.is_absolute():
-        yol = _REPO_ROOT / yol
+    yol = _resolve_table_path(yol_ayari)
     if not yol.is_file():
         return {}
     try:

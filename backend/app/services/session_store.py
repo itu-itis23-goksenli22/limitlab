@@ -22,6 +22,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
+from app.config import DEFAULT_PERSONA_ID
 from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
@@ -48,7 +49,7 @@ class VehicleSession:
     """Kullanıcının doğruladığı araç fiyatı. Elimizde gerçek veri olmadığında
     kredi hesabı tahmin üzerinden değil, bu tutar üzerinden yapılır."""
     condition: VehicleCondition | None = None
-    profile_id: str = "orta"
+    profile_id: str = DEFAULT_PERSONA_ID
     """Demo personası — karar motoru bu profille çalışır."""
     history: list[str] = field(default_factory=list)
 
@@ -63,7 +64,7 @@ class ProductSession:
     """'accept' / 'reject' / None (yanıtsız bırakıldı)."""
     notified: bool = False
     """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
-    profile_id: str = "orta"
+    profile_id: str = DEFAULT_PERSONA_ID
     history: list[str] = field(default_factory=list)
 
 
@@ -77,7 +78,7 @@ class RestaurantSession:
     offer_outcome: str | None = None
     notified: bool = False
     """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
-    profile_id: str = "orta"
+    profile_id: str = DEFAULT_PERSONA_ID
     history: list[str] = field(default_factory=list)
 
 

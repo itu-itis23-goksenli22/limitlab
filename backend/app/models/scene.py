@@ -62,12 +62,3 @@ class SceneTriage(BaseModel):
         if self.needsClarification or self.scene is Scene.UNKNOWN:
             return None
         return self.scene
-
-    @property
-    def distinct_candidate_scenes(self) -> list[Scene]:
-        """Adaylarda geçen farklı senaryolar, ilk görülme sırasında."""
-        gorulen: list[Scene] = []
-        for aday in self.candidates:
-            if aday.scene not in gorulen:
-                gorulen.append(aday.scene)
-        return gorulen

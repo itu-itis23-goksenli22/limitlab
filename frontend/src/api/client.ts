@@ -15,6 +15,7 @@ import type {
   UserProfile,
   VehicleEvaluateResponse,
 } from "../types/contract";
+import rules from "@contracts/decision-rules.json";
 import { demoChat } from "./demoChat";
 import {
   mockDecideOffer,
@@ -42,7 +43,7 @@ const PROFILE_KEY = "limitini.profileId";
 
 /** Demo personası. Gerçek üründe profil bankadan gelir, seçilmez. */
 export const getActiveProfileId = (): string =>
-  localStorage.getItem(PROFILE_KEY) ?? "orta";
+  localStorage.getItem(PROFILE_KEY) ?? rules.defaultPersonaId;
 
 export const setActiveProfileId = (id: string): void =>
   localStorage.setItem(PROFILE_KEY, id);

@@ -21,7 +21,7 @@ import { annuity } from "../finance";
 
 const MONTHLY_RATE = rules.loan.monthlyRate;
 const RETAIL_TERMS = rules.loan.retailTermOptions;
-const LOAN_TERMS = rules.loan.termOptions;
+const PERSONAL_LOAN_TERMS = rules.loan.personalLoanTermOptions;
 const DTI_LIMIT = rules.thresholds.dtiLimit;
 const INSTALLMENT_TO_INCOME_LIMIT = rules.thresholds.installmentToIncomeLimit;
 const SAVINGS_RATE = rules.thresholds.savingsRate;
@@ -111,12 +111,123 @@ function savingsOffer(amount: number): Offer {
   };
 }
 
-/** Perakende alabilirlik — hazır limit / limit artırımı / birikim planı. */
-export function evaluateAffordability(amount: number): Decision {
-  const all = RETAIL_TERMS.map((t) => fits(amount, t)).filter(Boolean) as TermFit[];
-  const best = all[0] ?? null;
+/**
+ * Reddi hangi kuralın doğurduğunu söyler (`decision_service._binding_reason`).
+ *
+ * Üç eşik de "bütçe yetmiyor" der ama kullanıcının yapabileceği şey farklıdır:
+ * gelir azsa vade/tutar, mevcut borç çoksa önce o borçlar.
+ */
+function bindingReason(amount: number, longestTerm: number): string {
+  const p = DEMO_PROFILE;
+  const payment = round2(annuity(amount, MONTHLY_RATE, longestTerm));
+  const income = p.monthlyIncome;
+
+  if (income <= 0) return "Gelir bilgin olmadan taksit önermek doğru olmaz.";
+
+  if (payment / income > INSTALLMENT_TO_INCOME_LIMIT) {
+    return (
+      `En uzun vadede bile aylık taksit ${tl(payment)} oluyor; bu tek başına ` +
+      `gelirinin ${pct(INSTALLMENT_TO_INCOME_LIMIT)} eşiğinin üstünde.`
+    );
+  }
+
+  if (p.existingMonthlyDebt > 0 && (p.existingMonthlyDebt + payment) / income > DTI_LIMIT) {
+    return (
+      `Taksitin kendisi (${tl(payment)}) sınırların içinde, ama mevcut aylık ` +
+      `${tl(p.existingMonthlyDebt)} borcunla toplanınca gelirinin ` +
+      `${pct(DTI_LIMIT)} sınırını aşıyor. Kısıt gelirin değil, üzerindeki borç yükü.`
+    );
+  }
+
+  return (
+    `En uzun vadede bile aylık ${tl(payment)} taksit çıkıyor; gider ve mevcut ` +
+    `taksitler sonrası kalan ${tl(p.disposableIncome)} bunu kaldırmıyor.`
+  );
+}
+
+/**
+ * Hazır limit + artırım kapasitesi yetmeyen tutarlar için ihtiyaç kredisi dener
+ * (`decision_service._evaluate_personal_loan`).
+ *
+ * Bulunursa onaylı + ihtiyaç kredisi teklifi; bulunamazsa dürüst ret + birikim
+ * planı. `personalLoanTerms` boş verilirse basamak tamamen atlanır — restoran
+ * hesabı için ihtiyaç kredisi ASLA teklif edilmez (sorumlu bankacılık kuralı).
+ */
+function evaluatePersonalLoan(amount: number, personalLoanTerms: number[]): Decision {
   const p = DEMO_PROFILE;
   const capacity = p.availableLimit + p.maxLimitIncrease;
+  const terms = [...personalLoanTerms].sort((a, b) => a - b);
+  const okFits = terms.map((t) => fits(amount, t)).filter(Boolean) as TermFit[];
+  const best = okFits[0] ?? null;
+
+  if (!best) {
+    return {
+      verdict: "not_affordable",
+      headline: "Bu alışverişi şu an rahat ödeyebileceğini söyleyemem.",
+      reasons: [
+        BUDGET_LINE,
+        `Kullanılabilir limitin ${tl(p.availableLimit)}, ön onaylı artırımla birlikte ${tl(capacity)}'ye çıkıyor.`,
+        // Basamak kapalıysa o basamak hakkında cümle kurulmaz; olmayan bir
+        // seçeneği reddetmiş gibi görünürdü.
+        ...(terms.length ? [bindingReason(amount, terms[terms.length - 1])] : []),
+        "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
+      ],
+      metrics: metrics(amount, null),
+      offers: [savingsOffer(amount)],
+    };
+  }
+
+  return {
+    verdict: "affordable",
+    headline: "Hazır limitin yetmiyor ama ihtiyaç kredisiyle alabilirsin.",
+    reasons: [
+      BUDGET_LINE,
+      `Limit ürünlerin en fazla ${tl(capacity)}'ye kadar çıkıyor; talep edilen tutar ${tl(amount)}.`,
+      `İhtiyaç kredisiyle ${best.term} ay vadede aylık ${tl(best.payment)} taksit; ` +
+        `taksit/gelir oranı ${pct(best.installmentToIncome)} (eşiğimiz ${pct(INSTALLMENT_TO_INCOME_LIMIT)}).`,
+    ],
+    metrics: metrics(amount, best),
+    offers: [
+      {
+        type: "personal_loan",
+        title: `İhtiyaç kredisi · ${best.term} ay`,
+        description: `${tl(amount)} kredi, aylık ${tl(best.payment)}`,
+        amount, termMonths: best.term, monthlyPayment: best.payment,
+      },
+      ...okFits.map((f): Offer => ({
+        type: "installment",
+        title: `${f.term} ay vade`,
+        description: `Aylık ${tl(f.payment)}`,
+        amount, termMonths: f.term, monthlyPayment: f.payment,
+      })),
+    ],
+  };
+}
+
+/**
+ * Perakende alabilirlik — hazır limit / limit artırımı / ihtiyaç kredisi / birikim planı.
+ *
+ * `personalLoanTerms` boş dizi verilirse ihtiyaç kredisi basamağı atlanır
+ * (restoran akışı böyle çağırır).
+ */
+export function evaluateAffordability(
+  amount: number,
+  personalLoanTerms: number[] = PERSONAL_LOAN_TERMS,
+): Decision {
+  const p = DEMO_PROFILE;
+  const capacity = p.availableLimit + p.maxLimitIncrease;
+
+  // ÖNEMLİ SIRA: bu kontrol perakende vade denemesinden ÖNCE yapılır. Aksi halde
+  // büyük bir tutar kısa perakende vadelerinde (3-12 ay) yüksek taksit ürettiği
+  // için "best is None" dalına düşer ve ihtiyaç kredisi hiç denenmeden dürüst ret
+  // dönerdi. Backend'de yakalanıp düzeltilen hata buydu; bu dosya uzun süre eski
+  // (hatalı) sırayı taşıdı ve demo yapısı backend'den farklı cevap verdi.
+  if (amount > capacity) {
+    return evaluatePersonalLoan(amount, personalLoanTerms);
+  }
+
+  const all = RETAIL_TERMS.map((t) => fits(amount, t)).filter(Boolean) as TermFit[];
+  const best = all[0] ?? null;
 
   if (!best) {
     return {
@@ -128,20 +239,6 @@ export function evaluateAffordability(amount: number): Decision {
         "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
       ],
       metrics: metrics(amount, null),
-      offers: [savingsOffer(amount)],
-    };
-  }
-
-  if (amount > capacity) {
-    return {
-      verdict: "not_affordable",
-      headline: "Bütçen uygun ama limitin bu tutara yetmiyor.",
-      reasons: [
-        BUDGET_LINE,
-        `Kullanılabilir limitin ${tl(p.availableLimit)}, ön onaylı artırımla birlikte ${tl(capacity)}'ye çıkıyor.`,
-        `Talep edilen tutar ${tl(amount)}.`,
-      ],
-      metrics: metrics(amount, best),
       offers: [savingsOffer(amount)],
     };
   }
@@ -405,4 +502,4 @@ export function detectIntent(text: string): Intent | null {
   return PRIORITY.find((i) => matched.has(i)) ?? null;
 }
 
-export { tl, range, annuity, round2, MONTHLY_RATE, RETAIL_TERMS, LOAN_TERMS, INSTALLMENT_TO_INCOME_LIMIT, DTI_LIMIT };
+export { tl, range, annuity, round2, MONTHLY_RATE, RETAIL_TERMS, PERSONAL_LOAN_TERMS, INSTALLMENT_TO_INCOME_LIMIT, DTI_LIMIT };
