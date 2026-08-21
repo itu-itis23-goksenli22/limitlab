@@ -5,8 +5,22 @@ Neden şekil, neden resim değil: şekiller her çözünürlükte keskin kalır,
 seçilebilir/aranabilir olur ve ekip sunumdan önce doğrudan PowerPoint'te
 düzeltebilir. Resim gömseydik bunların üçü de kaybolurdu.
 
-Her fonksiyon bir "güvenli dikdörtgen" alır (şablonun mavi şekillerinin
-olmadığı boş alan) ve içine çizer.
+## Görsel sistem
+
+İlk sürüm ince mavi çerçeveli beyaz kutulardan oluşuyordu; slaytlar solgun
+ve tarihsiz duruyordu. Üç kural değişti:
+
+1. **Hakimiyet.** Ana kutular DOLU mavi, metin beyaz. Mavi artık bir çizgi
+   rengi değil, slaydın hakim rengi. İkincil kutular açık mavi tint; çerçeve
+   yok, ayrım dolgudan geliyor.
+2. **Kenar şeridi yok.** Kutunun bir kenarına atılan ince renkli şerit
+   "AI yapımı" görüntüsünün en bilinen işareti. Ayrım için dolgu ve daire
+   kullanılıyor.
+3. **Boyut kontrastı.** Rakamlar 60pt+, başlıklar 36pt+, gövde 12-13pt.
+   Ortada punto kalabalığı yok.
+
+Motif: **dolu daire içinde numara**. Akışta, katmanlarda ve merdivende aynı
+öge tekrar ediyor.
 """
 
 from __future__ import annotations
@@ -16,17 +30,20 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
-MAVI = RGBColor(0x0C, 0x65, 0xFF)      # kurumsal mavi
-MAVI_KOYU = RGBColor(0x06, 0x3E, 0xA8)
-MAVI_ACIK = RGBColor(0xE3, 0xEE, 0xFF)  # dolgu için çok açık ton
-GRI = RGBColor(0x5A, 0x63, 0x70)
+MAVI = RGBColor(0x0C, 0x65, 0xFF)       # kurumsal mavi — hakim renk
+MAVI_KOYU = RGBColor(0x06, 0x33, 0x8C)
+MAVI_TINT = RGBColor(0xE8, 0xF1, 0xFF)  # açık dolgu
+MAVI_SOLUK = RGBColor(0xB9, 0xD4, 0xFF)  # koyu zeminde ikincil metin
+GRI = RGBColor(0x53, 0x5C, 0x6A)
 BEYAZ = RGBColor(0xFF, 0xFF, 0xFF)
-YESIL = RGBColor(0x1F, 0x7A, 0x45)
-AMBER = RGBColor(0xA8, 0x72, 0x0B)
-KIRMIZI = RGBColor(0xB3, 0x26, 0x1E)
+YESIL = RGBColor(0x14, 0x6B, 0x3A)
+AMBER = RGBColor(0x9A, 0x66, 0x00)
+KIRMIZI = RGBColor(0xA8, 0x1F, 0x18)
 
 RENKLER = {"mavi": MAVI, "yesil": YESIL, "amber": AMBER, "kirmizi": KIRMIZI}
 
+
+# --------------------------------------------------------------- temel ögeler
 
 def _kutu(slayt, x, y, w, h, *, dolgu=None, cizgi=None, yuvarlak=True):
     sekil = slayt.shapes.add_shape(
@@ -34,7 +51,7 @@ def _kutu(slayt, x, y, w, h, *, dolgu=None, cizgi=None, yuvarlak=True):
         Inches(x), Inches(y), Inches(w), Inches(h),
     )
     if yuvarlak:
-        sekil.adjustments[0] = 0.08
+        sekil.adjustments[0] = 0.06
     if dolgu is None:
         sekil.fill.background()
     else:
@@ -49,17 +66,18 @@ def _kutu(slayt, x, y, w, h, *, dolgu=None, cizgi=None, yuvarlak=True):
     return sekil
 
 
-def _yazi(sekil, satirlar, *, hiza=PP_ALIGN.LEFT, dikey=MSO_ANCHOR.TOP):
+def _yazi(sekil, satirlar, *, hiza=PP_ALIGN.LEFT, dikey=MSO_ANCHOR.TOP,
+          dolgu_sol=0.14):
     """satirlar: [(metin, punto, renk, kalın)]"""
     tf = sekil.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = dikey
-    tf.margin_left = tf.margin_right = Inches(0.12)
+    tf.margin_left = tf.margin_right = Inches(dolgu_sol)
     tf.margin_top = tf.margin_bottom = Inches(0.06)
     for i, (metin, punto, renk, kalin) in enumerate(satirlar):
         para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         para.alignment = hiza
-        para.space_after = Pt(2)
+        para.space_after = Pt(3)
         r = para.add_run()
         r.text = metin
         r.font.size = Pt(punto)
@@ -68,31 +86,43 @@ def _yazi(sekil, satirlar, *, hiza=PP_ALIGN.LEFT, dikey=MSO_ANCHOR.TOP):
         r.font.name = "Tahoma"
 
 
-def _serbest_yazi(slayt, x, y, w, h, satirlar, *, hiza=PP_ALIGN.LEFT,
-                  dikey=MSO_ANCHOR.TOP):
+def _metin(slayt, x, y, w, h, satirlar, *, hiza=PP_ALIGN.LEFT,
+           dikey=MSO_ANCHOR.TOP):
     kutu = slayt.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
-    _yazi(kutu, satirlar, hiza=hiza, dikey=dikey)
+    # Kutu kenarıyla hizalanabilsin diye iç dolgu sıfırlanır.
+    kutu.text_frame.margin_left = kutu.text_frame.margin_right = 0
+    _yazi(kutu, satirlar, hiza=hiza, dikey=dikey, dolgu_sol=0)
     return kutu
 
 
-def _ok_sag(slayt, x, y, uzunluk, kalinlik=0.055):
-    ok = slayt.shapes.add_shape(
-        MSO_SHAPE.RIGHT_ARROW, Inches(x), Inches(y),
-        Inches(uzunluk), Inches(kalinlik * 4),
-    )
+def _daire(slayt, x, y, cap, metin, *, dolgu=MAVI, yazi_renk=BEYAZ, punto=13):
+    """Motif: dolu daire içinde numara."""
+    d = slayt.shapes.add_shape(MSO_SHAPE.OVAL, Inches(x), Inches(y),
+                               Inches(cap), Inches(cap))
+    d.fill.solid()
+    d.fill.fore_color.rgb = dolgu
+    d.line.fill.background()
+    d.shadow.inherit = False
+    _yazi(d, [(metin, punto, yazi_renk, True)], hiza=PP_ALIGN.CENTER,
+          dikey=MSO_ANCHOR.MIDDLE, dolgu_sol=0)
+    return d
+
+
+def _ok_sag(slayt, x, y, uzunluk, renk=None):
+    ok = slayt.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x), Inches(y),
+                                Inches(uzunluk), Inches(0.2))
     ok.fill.solid()
-    ok.fill.fore_color.rgb = RGBColor(0xBB, 0xD2, 0xF5)
+    ok.fill.fore_color.rgb = renk or MAVI_SOLUK
     ok.line.fill.background()
     ok.shadow.inherit = False
     return ok
 
 
-def _ok_asagi(slayt, x, y, uzunluk):
-    ok = slayt.shapes.add_shape(
-        MSO_SHAPE.DOWN_ARROW, Inches(x), Inches(y), Inches(0.22), Inches(uzunluk)
-    )
+def _ok_asagi(slayt, x, y, uzunluk, renk=None):
+    ok = slayt.shapes.add_shape(MSO_SHAPE.DOWN_ARROW, Inches(x), Inches(y),
+                                Inches(0.2), Inches(uzunluk))
     ok.fill.solid()
-    ok.fill.fore_color.rgb = RGBColor(0xBB, 0xD2, 0xF5)
+    ok.fill.fore_color.rgb = renk or MAVI_SOLUK
     ok.line.fill.background()
     ok.shadow.inherit = False
     return ok
@@ -100,29 +130,28 @@ def _ok_asagi(slayt, x, y, uzunluk):
 
 # ---------------------------------------------------------------- kartlar
 
-def kartlar(slayt, r, ogeler, *, numarali=False):
-    """Yan yana kartlar. ogeler: [(başlık, açıklama, renk_adı)]"""
+def kartlar(slayt, r, ogeler, *, dolu=True):
+    """Yan yana kartlar. ogeler: [(başlık, açıklama, renk_adı)]
+
+    dolu=True  -> kart rengiyle DOLU, metin beyaz (hakim görünüm)
+    dolu=False -> açık tint dolgu, metin renkli (ikincil)
+    """
     n = len(ogeler)
-    bosluk = 0.22
+    bosluk = 0.24
     w = (r["w"] - bosluk * (n - 1)) / n
     for i, (bas, acik, renk_ad) in enumerate(ogeler):
         renk = RENKLER.get(renk_ad, MAVI)
         x = r["x"] + i * (w + bosluk)
-        _kutu(slayt, x, r["y"], w, r["h"], dolgu=BEYAZ, cizgi=RGBColor(0xD3, 0xDF, 0xF2))
-        ust = r["y"] + 0.16
-        if numarali:
-            d = slayt.shapes.add_shape(
-                MSO_SHAPE.OVAL, Inches(x + 0.18), Inches(ust), Inches(0.34), Inches(0.34)
-            )
-            d.fill.solid(); d.fill.fore_color.rgb = renk
-            d.line.fill.background(); d.shadow.inherit = False
-            _yazi(d, [(str(i + 1), 12, BEYAZ, True)], hiza=PP_ALIGN.CENTER,
-                  dikey=MSO_ANCHOR.MIDDLE)
-            ust += 0.44
-        _serbest_yazi(slayt, x + 0.06, ust, w - 0.12, 0.42,
-                      [(bas, 14, renk, True)])
-        _serbest_yazi(slayt, x + 0.06, ust + 0.46, w - 0.12, r["h"] - (ust - r["y"]) - 0.5,
-                      [(acik, 11, GRI, False)])
+        if dolu:
+            _kutu(slayt, x, r["y"], w, r["h"], dolgu=renk)
+            bas_renk, acik_renk = BEYAZ, MAVI_SOLUK if renk is MAVI else BEYAZ
+        else:
+            _kutu(slayt, x, r["y"], w, r["h"], dolgu=MAVI_TINT)
+            bas_renk, acik_renk = renk, GRI
+        _metin(slayt, x + 0.22, r["y"] + 0.22, w - 0.44, 0.5,
+               [(bas, 17, bas_renk, True)])
+        _metin(slayt, x + 0.22, r["y"] + 0.78, w - 0.44, r["h"] - 1.0,
+               [(acik, 12.5, acik_renk, False)])
 
 
 # ------------------------------------------------------------------ akış
@@ -130,90 +159,99 @@ def kartlar(slayt, r, ogeler, *, numarali=False):
 def akis(slayt, r, adimlar):
     """Soldan sağa numaralı akış. adimlar: [(başlık, açıklama)]"""
     n = len(adimlar)
-    ok_g = 0.42
+    ok_g = 0.5
     w = (r["w"] - ok_g * (n - 1)) / n
     for i, (bas, acik) in enumerate(adimlar):
         x = r["x"] + i * (w + ok_g)
-        _kutu(slayt, x, r["y"], w, r["h"], dolgu=MAVI_ACIK)
-        d = slayt.shapes.add_shape(
-            MSO_SHAPE.OVAL, Inches(x + w / 2 - 0.19), Inches(r["y"] + 0.16),
-            Inches(0.38), Inches(0.38),
-        )
-        d.fill.solid(); d.fill.fore_color.rgb = MAVI
-        d.line.fill.background(); d.shadow.inherit = False
-        _yazi(d, [(str(i + 1), 13, BEYAZ, True)], hiza=PP_ALIGN.CENTER,
-              dikey=MSO_ANCHOR.MIDDLE)
-        _serbest_yazi(slayt, x + 0.08, r["y"] + 0.62, w - 0.16, 0.4,
-                      [(bas, 13, MAVI_KOYU, True)], hiza=PP_ALIGN.CENTER)
-        _serbest_yazi(slayt, x + 0.08, r["y"] + 1.04, w - 0.16, r["h"] - 1.1,
-                      [(acik, 10.5, GRI, False)], hiza=PP_ALIGN.CENTER)
+        _kutu(slayt, x, r["y"], w, r["h"], dolgu=MAVI_TINT)
+        _daire(slayt, x + w / 2 - 0.22, r["y"] + 0.22, 0.44, str(i + 1))
+        _metin(slayt, x + 0.18, r["y"] + 0.8, w - 0.36, 0.42,
+               [(bas, 14, MAVI_KOYU, True)], hiza=PP_ALIGN.CENTER)
+        _metin(slayt, x + 0.18, r["y"] + 1.26, w - 0.36, r["h"] - 1.4,
+               [(acik, 12, GRI, False)], hiza=PP_ALIGN.CENTER)
         if i < n - 1:
-            _ok_sag(slayt, x + w + 0.06, r["y"] + r["h"] / 2 - 0.11, ok_g - 0.12)
+            _ok_sag(slayt, x + w + 0.1, r["y"] + r["h"] / 2 - 0.1, ok_g - 0.2)
 
 
 # -------------------------------------------------------------- merdiven
 
-def merdiven(slayt, r, basamaklar):
-    """Yükselen basamaklar. basamaklar: [(başlık, açıklama, renk_adı)]"""
+def merdiven(slayt, r, basamaklar, *, koyu=False):
+    """Yükselen basamaklar. basamaklar: [(başlık, açıklama, renk_adı)]
+
+    Kenar şeridi YOK — ayrım dolgu renginden ve yükseklikten geliyor.
+    Son basamak (birikim planı) kasıtlı olarak farklı renkte: merdivenin
+    sonu borç değil, birikim.
+    """
     n = len(basamaklar)
-    bosluk = 0.16
+    bosluk = 0.22
     w = (r["w"] - bosluk * (n - 1)) / n
     taban = r["y"] + r["h"]
     for i, (bas, acik, renk_ad) in enumerate(basamaklar):
         renk = RENKLER.get(renk_ad, MAVI)
-        h = r["h"] * (0.46 + 0.18 * i / max(n - 1, 1))
+        h = r["h"] * (0.55 + 0.15 * i / max(n - 1, 1))
         x = r["x"] + i * (w + bosluk)
         y = taban - h
-        _kutu(slayt, x, y, w, h, dolgu=BEYAZ, cizgi=renk)
-        serit = _kutu(slayt, x, y, w, 0.09, dolgu=renk, yuvarlak=False)
-        serit.line.fill.background()
-        _serbest_yazi(slayt, x + 0.05, y + 0.18, w - 0.1, 0.42,
-                      [(bas, 13, renk, True)])
-        _serbest_yazi(slayt, x + 0.05, y + 0.6, w - 0.1, h - 0.66,
-                      [(acik, 10.5, GRI, False)])
+        if koyu:
+            _kutu(slayt, x, y, w, h, dolgu=BEYAZ)
+            bas_renk, acik_renk = renk, GRI
+        else:
+            _kutu(slayt, x, y, w, h, dolgu=renk)
+            bas_renk = BEYAZ
+            acik_renk = MAVI_SOLUK if renk is MAVI else BEYAZ
+        _daire(slayt, x + 0.22, y + 0.24, 0.4, str(i + 1),
+               dolgu=BEYAZ if not koyu else renk,
+               yazi_renk=renk if not koyu else BEYAZ, punto=12)
+        _metin(slayt, x + 0.22, y + 0.78, w - 0.44, 0.46,
+               [(bas, 15, bas_renk, True)])
+        _metin(slayt, x + 0.22, y + 1.26, w - 0.44, h - 1.44,
+               [(acik, 12, acik_renk, False)])
 
 
 # -------------------------------------------------------------- katmanlar
 
 def katmanlar(slayt, r, ogeler):
-    """Üst üste yatay bantlar — sıralı savunma katmanları için.
-
-    ogeler: [(numara, başlık, açıklama)]
-    """
+    """Üst üste yatay bantlar. ogeler: [(numara, başlık, açıklama)]"""
     n = len(ogeler)
-    bosluk = 0.12
+    bosluk = 0.14
     h = (r["h"] - bosluk * (n - 1)) / n
     for i, (num, bas, acik) in enumerate(ogeler):
         y = r["y"] + i * (h + bosluk)
-        _kutu(slayt, r["x"], y, r["w"], h, dolgu=MAVI_ACIK)
-        d = slayt.shapes.add_shape(
-            MSO_SHAPE.OVAL, Inches(r["x"] + 0.14), Inches(y + h / 2 - 0.16),
-            Inches(0.32), Inches(0.32),
-        )
-        d.fill.solid(); d.fill.fore_color.rgb = MAVI
-        d.line.fill.background(); d.shadow.inherit = False
-        _yazi(d, [(str(num), 12, BEYAZ, True)], hiza=PP_ALIGN.CENTER,
-              dikey=MSO_ANCHOR.MIDDLE)
-        _serbest_yazi(slayt, r["x"] + 0.58, y + 0.04, 2.5, h - 0.08,
-                      [(bas, 12.5, MAVI_KOYU, True)], dikey=MSO_ANCHOR.MIDDLE)
-        _serbest_yazi(slayt, r["x"] + 3.15, y + 0.04, r["w"] - 3.3, h - 0.08,
-                      [(acik, 11, GRI, False)], dikey=MSO_ANCHOR.MIDDLE)
+        _kutu(slayt, r["x"], y, r["w"], h, dolgu=MAVI_TINT)
+        _daire(slayt, r["x"] + 0.2, y + h / 2 - 0.19, 0.38, str(num), punto=13)
+        _metin(slayt, r["x"] + 0.78, y, 2.9, h,
+               [(bas, 14, MAVI_KOYU, True)], dikey=MSO_ANCHOR.MIDDLE)
+        _metin(slayt, r["x"] + 3.75, y, r["w"] - 3.95, h,
+               [(acik, 12.5, GRI, False)], dikey=MSO_ANCHOR.MIDDLE)
 
 
 # -------------------------------------------------------------- metrikler
 
-def metrikler(slayt, r, ogeler):
-    """Büyük rakam + küçük etiket. ogeler: [(rakam, etiket)]"""
+def metrikler(slayt, r, ogeler, *, koyu=False):
+    """Büyük rakam + küçük etiket. ogeler: [(rakam, etiket)]
+
+    Rakamlar 60pt: skill'in "large stat callouts" kuralı. İlk sürümde 30pt'ydi
+    ve gövde metninden ayrışmıyordu.
+    """
     n = len(ogeler)
-    bosluk = 0.18
+    bosluk = 0.22
     w = (r["w"] - bosluk * (n - 1)) / n
     for i, (rakam, etiket) in enumerate(ogeler):
         x = r["x"] + i * (w + bosluk)
-        _kutu(slayt, x, r["y"], w, r["h"], dolgu=BEYAZ, cizgi=RGBColor(0xD3, 0xDF, 0xF2))
-        _serbest_yazi(slayt, x + 0.04, r["y"] + 0.16, w - 0.08, 0.7,
-                      [(rakam, 30, MAVI, True)], hiza=PP_ALIGN.CENTER)
-        _serbest_yazi(slayt, x + 0.04, r["y"] + 0.88, w - 0.08, r["h"] - 0.94,
-                      [(etiket, 10.5, GRI, False)], hiza=PP_ALIGN.CENTER)
+        if koyu:
+            _kutu(slayt, x, r["y"], w, r["h"], dolgu=RGBColor(0x0A, 0x4A, 0xB8))
+            sayi_renk, etiket_renk = BEYAZ, MAVI_SOLUK
+        else:
+            _kutu(slayt, x, r["y"], w, r["h"], dolgu=MAVI_TINT)
+            sayi_renk, etiket_renk = MAVI, GRI
+        # Rakam kutuya sığmalı: "53" ile "53.514" aynı puntoda durmaz.
+        # Kaba ama güvenilir ölçüt: karakter başına ~0.62 x punto/72 inç.
+        punto = 40
+        while punto > 20 and len(rakam) * punto * 0.62 / 72 > w - 0.3:
+            punto -= 2
+        _metin(slayt, x + 0.1, r["y"] + 0.16, w - 0.2, 0.86,
+               [(rakam, punto, sayi_renk, True)], hiza=PP_ALIGN.CENTER)
+        _metin(slayt, x + 0.1, r["y"] + 1.02, w - 0.2, r["h"] - 1.12,
+               [(etiket, 11.5, etiket_renk, False)], hiza=PP_ALIGN.CENTER)
 
 
 # ---------------------------------------------------------------- mimari
@@ -222,20 +260,21 @@ def mimari(slayt, r):
     """Üç katmanlı bileşen diyagramı: arayüz -> yönlendirici -> servisler."""
     x, y, w = r["x"], r["y"], r["w"]
 
-    ust = _kutu(slayt, x, y, w, 0.62, dolgu=MAVI_ACIK)
-    _yazi(ust, [("Arayüz — React", 12.5, MAVI_KOYU, True),
-                ("Sohbet · fotoğraf yükleme · karar kartı · teklif listesi", 10.5, GRI, False)],
-          dikey=MSO_ANCHOR.MIDDLE)
+    ust = _kutu(slayt, x, y, w, 0.78, dolgu=MAVI_TINT)
+    _yazi(ust, [("Arayüz — React", 14, MAVI_KOYU, True),
+                ("Sohbet · fotoğraf yükleme · karar kartı · teklif listesi",
+                 12, GRI, False)],
+          dikey=MSO_ANCHOR.MIDDLE, dolgu_sol=0.24)
 
-    _ok_asagi(slayt, x + w / 2 - 0.11, y + 0.68, 0.26)
+    _ok_asagi(slayt, x + w / 2 - 0.1, y + 0.86, 0.3)
 
-    orta = _kutu(slayt, x, y + 1.00, w, 0.72, dolgu=MAVI)
-    _yazi(orta, [("Yönlendirici — FastAPI", 12.5, BEYAZ, True),
+    orta = _kutu(slayt, x, y + 1.22, w, 0.9, dolgu=MAVI)
+    _yazi(orta, [("Yönlendirici — FastAPI", 15, BEYAZ, True),
                  ("Senaryoyu seçer · sıradaki soruyu belirler · cevabı kurar",
-                  10.5, RGBColor(0xC9, 0xDE, 0xFF), False)],
-          dikey=MSO_ANCHOR.MIDDLE)
+                  12, MAVI_SOLUK, False)],
+          dikey=MSO_ANCHOR.MIDDLE, dolgu_sol=0.24)
 
-    _ok_asagi(slayt, x + w / 2 - 0.11, y + 1.78, 0.26)
+    _ok_asagi(slayt, x + w / 2 - 0.1, y + 2.2, 0.3)
 
     servisler = [
         ("Görsel model", "fotoğrafı okur"),
@@ -243,13 +282,13 @@ def mimari(slayt, r):
         ("Karar motoru", "üç eşik"),
         ("Kredi servisi", "saf Python"),
     ]
-    bosluk = 0.16
+    bosluk = 0.22
     sw = (w - bosluk * (len(servisler) - 1)) / len(servisler)
     for i, (bas, acik) in enumerate(servisler):
-        k = _kutu(slayt, x + i * (sw + bosluk), y + 2.10, sw, 0.68,
-                  dolgu=BEYAZ, cizgi=RGBColor(0xB9, 0xCE, 0xEE))
-        _yazi(k, [(bas, 11.5, MAVI_KOYU, True), (acik, 10, GRI, False)],
-              hiza=PP_ALIGN.CENTER, dikey=MSO_ANCHOR.MIDDLE)
+        k = _kutu(slayt, x + i * (sw + bosluk), y + 2.58, sw, 0.82,
+                  dolgu=MAVI_TINT)
+        _yazi(k, [(bas, 13, MAVI_KOYU, True), (acik, 11.5, GRI, False)],
+              hiza=PP_ALIGN.CENTER, dikey=MSO_ANCHOR.MIDDLE, dolgu_sol=0.1)
 
 
 # ------------------------------------------------------------ öncesi/sonrası
@@ -258,51 +297,42 @@ def oncesi_sonrasi(slayt, r):
     """İki panel: bugünkü ekran vs bizim akış.
 
     Bilerek şematik çizim — gerçek banka uygulamasının ekran görüntüsü
-    kullanılmıyor. Amaç bilgi yoğunluğu farkını göstermek: solda tek sayı,
-    sağda bir akış.
+    kullanılmıyor. Sağ panel DOLU mavi: farkı renk hakimiyetiyle anlatıyor.
     """
-    bosluk = 0.4
+    bosluk = 0.45
     w = (r["w"] - bosluk) / 2
     h = r["h"]
 
-    # --- Bugün ---
-    _kutu(slayt, r["x"], r["y"], w, h, dolgu=RGBColor(0xF2, 0xF3, 0xF5),
-          cizgi=RGBColor(0xD8, 0xDC, 0xE2))
-    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 0.2, w - 0.5, 0.34,
-                  [("BUGÜN", 11, GRI, True)])
-    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 0.62, w - 0.5, 0.4,
-                  [("Hazır Limitim", 13, GRI, False)])
-    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 1.0, w - 0.5, 0.9,
-                  [("32.000 TL", 40, RGBColor(0x8A, 0x93, 0x9E), True)])
-    _serbest_yazi(slayt, r["x"] + 0.25, r["y"] + 1.95, w - 0.5, h - 2.1,
-                  [("Ekranda bu kadar var. Ürünün fiyatını bulmak, bütçeye "
-                    "uyup uymadığını hesaplamak ve hangi ödeme seçeneğinin "
-                    "doğru olduğuna karar vermek kullanıcıya kalıyor.",
-                    11, GRI, False)])
+    # --- Bugün: solgun, tek bilgi ---
+    _kutu(slayt, r["x"], r["y"], w, h, dolgu=RGBColor(0xEF, 0xF1, 0xF4))
+    _metin(slayt, r["x"] + 0.3, r["y"] + 0.26, w - 0.6, 0.3,
+           [("BUGÜN", 12, GRI, True)])
+    _metin(slayt, r["x"] + 0.3, r["y"] + 0.68, w - 0.6, 0.34,
+           [("Hazır Limitim", 13, GRI, False)])
+    _metin(slayt, r["x"] + 0.3, r["y"] + 1.04, w - 0.6, 1.0,
+           [("32.000 TL", 46, RGBColor(0x9A, 0xA3, 0xAF), True)])
+    _metin(slayt, r["x"] + 0.3, r["y"] + 2.1, w - 0.6, h - 2.35,
+           [("Ekranda bu kadar var. Ürünün fiyatını bulmak, bütçeye uyup "
+             "uymadığını hesaplamak ve hangi ödeme seçeneğinin doğru olduğuna "
+             "karar vermek kullanıcıya kalıyor.", 12, GRI, False)])
 
-    # --- Bizim akış ---
+    # --- Bizim akış: dolu mavi ---
     x2 = r["x"] + w + bosluk
-    _kutu(slayt, x2, r["y"], w, h, dolgu=BEYAZ, cizgi=MAVI)
-    _serbest_yazi(slayt, x2 + 0.25, r["y"] + 0.2, w - 0.5, 0.34,
-                  [("LİMİTİNİ KONUŞTUR", 11, MAVI, True)])
+    _kutu(slayt, x2, r["y"], w, h, dolgu=MAVI)
+    _metin(slayt, x2 + 0.3, r["y"] + 0.26, w - 0.6, 0.3,
+           [("LİMİTİNİ KONUŞTUR", 12, BEYAZ, True)])
 
     adimlar = [
         ("Fotoğraf", "kullanıcı gördüğü şeyi gönderir"),
         ("Tanıma", "ne olduğu ve tahmini fiyatı"),
         ("Doğrulama", "fiyatı kullanıcı onaylar"),
-        ("Gerekçeli karar", "eşiklerle birlikte, teklifle birlikte"),
+        ("Gerekçeli karar", "eşiklerle ve teklifle birlikte"),
     ]
-    ust = r["y"] + 0.62
-    satir_h = (h - 0.85) / len(adimlar)
+    ust = r["y"] + 0.74
+    satir_h = (h - 0.95) / len(adimlar)
     for i, (bas, acik) in enumerate(adimlar):
         y = ust + i * satir_h
-        d = slayt.shapes.add_shape(
-            MSO_SHAPE.OVAL, Inches(x2 + 0.25), Inches(y + 0.04),
-            Inches(0.26), Inches(0.26),
-        )
-        d.fill.solid(); d.fill.fore_color.rgb = MAVI
-        d.line.fill.background(); d.shadow.inherit = False
-        _yazi(d, [(str(i + 1), 10, BEYAZ, True)], hiza=PP_ALIGN.CENTER,
-              dikey=MSO_ANCHOR.MIDDLE)
-        _serbest_yazi(slayt, x2 + 0.6, y, w - 0.85, satir_h,
-                      [(bas, 12.5, MAVI_KOYU, True), (acik, 10.5, GRI, False)])
+        _daire(slayt, x2 + 0.3, y + 0.06, 0.3, str(i + 1),
+               dolgu=BEYAZ, yazi_renk=MAVI, punto=11)
+        _metin(slayt, x2 + 0.72, y, w - 1.0, satir_h,
+               [(bas, 14, BEYAZ, True), (acik, 11.5, MAVI_SOLUK, False)])

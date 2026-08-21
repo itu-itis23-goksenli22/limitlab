@@ -362,11 +362,22 @@ def yerlesimi_duzelt() -> None:
 #: Şablonun mavi şekillerinin OLMADIĞI boş alan (inç). Her düzen için ayrı,
 #: çünkü lekeler her slaytta farklı köşede duruyor.
 GUVENLI_ALAN = {
+    2: dict(x=0.90, y=2.40, w=11.50, h=3.60),  # tam mavi zemin, leke yok
     4: dict(x=0.48, y=2.85, w=7.70, h=3.45),   # sağda mavi panel var
     5: dict(x=0.70, y=2.60, w=8.20, h=3.30),   # sağ üst + sol alt leke
     6: dict(x=0.51, y=2.78, w=8.60, h=3.45),   # sağ alt leke
     7: dict(x=1.20, y=2.62, w=9.10, h=3.30),   # sol üst + sağ alt leke
 }
+
+#: Tam mavi zeminli slaytlarda şablonun başlığı ortada duruyor; diyagram
+#: gelince yukarı alınıp beyaza çevrilmesi gerekiyor.
+KOYU_SLAYTLAR = {8}
+
+#: Şablonun mavi lekelerinin başladığı sağ sınır (inç). Diyagram bunu aşmamalı.
+SAG_SINIR = {2: 12.45, 4: 8.30, 5: 8.95, 6: 9.45, 7: 10.35}
+
+#: Başlık ile diyagram arasındaki nefes payı.
+BASLIK_BOSLUGU = 0.5
 
 
 def _diyagram_tanimlari():
@@ -381,7 +392,7 @@ def _diyagram_tanimlari():
     return {
         2: lambda sl, r: D.oncesi_sonrasi(sl, dict(r, y=2.95, h=3.25)),
         3: lambda sl, r: (
-            D.kartlar(sl, dict(r, y=2.30, h=1.95), [
+            D.kartlar(sl, dict(r, y=2.25, h=2.15), [
                 ("Ürün · Must", "Mağazadaki ürünün fotoğrafı. Tanıma, fiyat "
                                 "doğrulaması ve alabilirlik kararı.", "mavi"),
                 ("Restoran · Should", "Mekân ve semt tahmini. Kişi başı "
@@ -389,7 +400,7 @@ def _diyagram_tanimlari():
                 ("Araç · Could", "Marka-model tahmini. Sıfır/2. el fiyat ve "
                                  "taşıt kredisi taksiti.", "mavi"),
             ]),
-            D.metrikler(sl, dict(r, y=4.55, h=1.35), [
+            D.metrikler(sl, dict(r, y=4.72, h=1.45), [
                 ("3/3", "senaryo uçtan uca"),
                 ("408", "otomatik test"),
                 ("213", "araç modeli"),
@@ -398,14 +409,14 @@ def _diyagram_tanimlari():
             ]),
         ),
         7: lambda sl, r: D.mimari(sl, dict(r, y=2.55)),
-        8: lambda sl, r: D.merdiven(sl, dict(r, y=2.95, h=3.15), [
+        8: lambda sl, r: D.merdiven(sl, dict(r, x=0.9, y=2.55, w=11.5, h=3.6), koyu=True, basamaklar=[
             ("Hazır limit", "Tutar mevcut limitin içindeyse en basit çözüm.", "yesil"),
             ("Limit artırımı", "Bütçe uygun ama limit yetmiyorsa.", "mavi"),
             ("İhtiyaç kredisi", "Limit ürünleri yetmiyorsa cevap "
                                 "\u201calamazsın\u201d değil.", "mavi"),
             ("Birikim planı", "Hiçbiri yetmezse borç büyütülmez — faiz ödemeden.", "amber"),
         ]),
-        9: lambda sl, r: D.kartlar(sl, dict(r, y=2.85, h=3.25), [
+        9: lambda sl, r: D.kartlar(sl, dict(r, y=2.75, h=3.2), dolu=False, ogeler=[
             ("İki paket, zıt doğru", "Arayüz ve backend aynı tutara farklı cevap "
                                      "veriyordu. İkisinin de testi yeşildi, çünkü "
                                      "arayüz testi yanlış davranışı doğruluyordu.", "kirmizi"),
@@ -423,6 +434,7 @@ def diyagramlari_ciz() -> None:
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
     from pptx import Presentation
+    from pptx.util import Emu, Inches
 
     tanimlar = _diyagram_tanimlari()
     p = Presentation(CIKTI)
@@ -437,9 +449,45 @@ def diyagramlari_ciz() -> None:
             continue
 
         # Madde listesini kaldır — yerine diyagram geliyor.
-        _, govde = _kutular(slayt)
+        baslik, govde = _kutular(slayt)
         if govde is not None:
             govde._element.getparent().remove(govde._element)
+
+        # Tam mavi zeminde şablonun başlığı slaydın ortasında ve sola hizasız;
+        # diyagrama yer açmak için yukarı alınıp beyaza çevriliyor.
+        if i in KOYU_SLAYTLAR and baslik is not None:
+            from pptx.dml.color import RGBColor
+            from pptx.enum.text import PP_ALIGN
+            baslik.left, baslik.top = Inches(0.9), Inches(1.15)
+            baslik.width, baslik.height = Inches(11.5), Inches(0.9)
+            for para in baslik.text_frame.paragraphs:
+                para.alignment = PP_ALIGN.LEFT
+                for run in para.runs:
+                    run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+        # Diyagramı BAŞLIĞA hizala. Şablon her düzende başlığı farklı x'e
+        # koyuyor (7 numarada 3.66", 6 numarada 0.51"); sabit bir güvenli alan
+        # kullanılınca başlıkla içerik hizasız kalıyordu. Ayrıca başlığın hemen
+        # altına yapışmasın diye sabit bir boşluk bırakılıyor.
+        if baslik is not None:
+            # Şablon bazı düzenlerde başlığı sağa koyuyor (7 numarada 3.66").
+            # Diyagramı oraya hizalayınca kalan genişlik 5 metrik kutusuna
+            # yetmiyor ve rakamlar satır atlıyordu. Alan darsa başlığı sola
+            # kaydırıyoruz — hizalama korunuyor, yer açılıyor.
+            asgari_genislik = 9.4
+            sag_sinir = SAG_SINIR.get(s["sablon"], 9.4)
+            if sag_sinir - Emu(baslik.left).inches < asgari_genislik:
+                baslik.left = Inches(max(sag_sinir - asgari_genislik, 0.6))
+
+            sol = Emu(baslik.left).inches
+            ust = Emu(baslik.top).inches + Emu(baslik.height).inches + BASLIK_BOSLUGU
+            sag = SAG_SINIR.get(s["sablon"], 9.4)
+            alan = dict(alan, x=sol, w=max(sag - sol, 4.0))
+            # Diyagramın kendi y'si varsa (elle ayarlanmış) ona dokunma;
+            # yoksa başlığın altından başlat.
+            alan["y"] = max(alan.get("y", ust), ust)
+            alt_sinir = 6.9
+            alan["h"] = min(alan.get("h", 3.4), alt_sinir - alan["y"])
 
         tanimlar[i](slayt, dict(alan))
         cizilen += 1

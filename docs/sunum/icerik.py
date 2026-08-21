@@ -118,7 +118,7 @@ sohbet modeli. Şu an görsel için Gemini bağlı, cümleler kalıp metin.""",
     ),
     # ---------------------------------------------------------------- 8
     dict(
-        tip="icerik", sablon=5,
+        tip="icerik", sablon=2,
         baslik="Sorumlu bankacılık — “hayır” diyebilmek",
         not_="""Bir bankacılık asistanının en kritik anı, cevabın hayır olduğu andır.
 İki tuzak var: kullanıcıyı yargılamak ve onu daha büyük bir borca itmek.
