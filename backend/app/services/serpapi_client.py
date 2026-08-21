@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from app.config import Settings
+from app.models.trace import PromptCall
 from app.services import trace
 
 logger = logging.getLogger(__name__)
@@ -116,9 +117,16 @@ def search_prices(
     """
     query = (query or "").strip()
     if not query:
+        _atlandi("Arama sorgusu üretilemedi", "sorgu yok")
         return None
     if not settings.serpapi_api_key:
+        # İzleyiciye MUTLAKA yazılır. Eskiden burada yalnızca logger.info vardı:
+        # anahtar yokken panelde hiçbir iz görünmüyor, adım hiç yokmuş gibi
+        # duruyordu. Canlıda bu, "SerpAPI bağlı ama fiyat bulamıyor" gibi
+        # okundu; oysa arama hiç yapılmamıştı (çalışan sunucu .env'i yeniden
+        # okumamıştı). Atlanan adım da bir adımdır.
         logger.info("SERPAPI_API_KEY yok; emsal araması atlandı.")
+        _atlandi("SERPAPI_API_KEY tanımlı değil", "anahtar yok", query)
         return None
 
     anahtar = normalize_query(query)
@@ -138,6 +146,26 @@ def search_prices(
 
     _cache_put(anahtar, sonuc, settings.serpapi_cache_size)
     return sonuc
+
+
+def _atlandi(sebep: str, detay: str, query: str | None = None) -> None:
+    """Yapılmayan aramayı izleyiciye "gönderilmedi" olarak kaydeder.
+
+    `MockVLMClient._record` ile aynı desen: adımın atlandığı, atlanmadığı kadar
+    görünür olmalı. Aksi hâlde eksik yapılandırma "model bulamadı" gibi okunuyor.
+    """
+    trace.step("Emsal fiyat araması", f"atlandı — {detay}")
+    trace.record(
+        PromptCall(
+            step="price_lookup",
+            label="Emsal fiyat araması",
+            provider="serpapi",
+            model="google_shopping",
+            sent=False,
+            userPrompt=query,
+            note=f"Arama yapılmadı: {sebep}. Fiyat kullanıcıya sorulacak.",
+        )
+    )
 
 
 def _search(

@@ -50,8 +50,14 @@ Fotoğraf ──▶ Orchestrator ──▶ Sahne ön elemesi ──▶ ürün? a
 **1) Backend**
 
 ```bash
-cd backend && uv sync && uv run uvicorn app.main:app --reload --port 8000
+cd backend && uv sync && uv run uvicorn app.main:app --reload --reload-include .env --port 8000
 ```
+
+> `--reload-include .env` olmadan **çalışan sunucu `.env` değişikliklerini görmez**:
+> `--reload` yalnızca `*.py` izler ve ayarlar süreç başına bir kez okunur
+> (`get_settings()` `lru_cache`li). Anahtar ekleyip "neden hâlâ çalışmıyor" diye
+> bakarken bir tur kaybedildi — sunucu, anahtar eklenmeden önce açılmış bir
+> worker ile yanıt veriyordu.
 
 **2) Frontend**
 
@@ -100,6 +106,12 @@ model çıktısının formatı en baştan sabitlendi — serbest metin yok, sade
 - [`contracts/test-cases/scene_cases.json`](contracts/test-cases/scene_cases.json) — 6 senaryo
   (mock istemcilerin dosya adı eşleşme tablosu da burada; backend ve frontend demo
   motoru aynı tabloyu okur)
+
+**Gerçek fotoğraf seti — kurgusal senaryoların dışı**
+- [`test_data/dataset.json`](test_data/dataset.json) — 8 gerçek fotoğraf (6 araç, 2 ürün);
+  kaynak URL'si, doğrulanmış gerçeği ve *o kadrajda* beklenen doğru davranış. Yukarıdaki
+  senaryolar `MockVLMClient`ı doğrular, bu set gerçek VLM'i ölçer. Biçim, kapsam boşlukları
+  ve fotoğrafların dağıtım kısıtı: [`test_data/README.md`](test_data/README.md).
 
 **Karar kuralları — her iki taraf da buradan okur**
 - [`contracts/decision-rules.json`](contracts/decision-rules.json) — faiz oranı, vadeler,

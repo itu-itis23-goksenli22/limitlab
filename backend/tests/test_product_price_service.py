@@ -279,3 +279,35 @@ def test_emsal_yoksa_statik_tabloya_dusulur(monkeypatch):
     fiyat = pps.resolve(analiz(brand="BOA", confidence="medium"), ayarlar())
 
     assert fiyat.basis is ProductPriceBasis.BRAND
+
+
+# --- Atlanan arama izleyicide görünür mü ------------------------------
+# Canlı kayıtta (logs/limitini-sohbet-20260821-1133.json) anahtar okunamadığı
+# için arama hiç yapılmadı ama panelde HİÇBİR iz yoktu: adım yokmuş gibi
+# duruyordu ve eksik yapılandırma "model fiyat bulamadı" diye okundu.
+
+
+def test_anahtar_yokken_atlanan_arama_ize_yazilir():
+    from app.services import trace
+
+    with trace.turn(enabled=True, text_provider="template", vlm_provider="mock"):
+        serpapi_client.search_prices("spor ayakkabı", Settings(serpapi_api_key=""), None)
+        iz = trace.current()
+
+    adimlar = [f"{s.label}|{s.detail}" for s in iz.steps]
+    assert any("atlandı" in a for a in adimlar), adimlar
+
+    kayit = [p for p in iz.prompts if p.step == "price_lookup"]
+    assert kayit, "atlanan arama da bir çağrı kaydı bırakmalı"
+    assert kayit[0].sent is False
+    assert "SERPAPI_API_KEY" in (kayit[0].note or "")
+
+
+def test_sorgu_uretilemezse_de_iz_birakir():
+    from app.services import trace
+
+    with trace.turn(enabled=True, text_provider="template", vlm_provider="mock"):
+        serpapi_client.search_prices("", Settings(serpapi_api_key="test-anahtar"), None)
+        iz = trace.current()
+
+    assert [p for p in iz.prompts if p.step == "price_lookup"]

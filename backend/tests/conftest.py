@@ -15,12 +15,17 @@ os.environ["GEMINI_API_KEY"] = ""
 os.environ["VLM_BASE_URL"] = ""
 # Testler koddaki çekirdek tabloyla koşar; üretilmiş JSON sayıları değiştirebilir.
 os.environ["VEHICLE_PRICE_TABLE_PATH"] = ""
+# Emsal fiyat araması kapalı: anahtar tanımlıyken paket gerçek SerpAPI'yi
+# çağırıyor, kota harcıyor ve sonuçlar piyasayla birlikte değiştiği için testler
+# oynak hâle geliyor. Aramanın kendisi test_product_price_service.py içinde
+# httpx.MockTransport ile ayrıca sınanıyor.
+os.environ["SERPAPI_API_KEY"] = ""
 os.environ["TEXT_BASE_URL"] = ""
 
 import pytest  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.services import composer, price_service, vlm_client  # noqa: E402
+from app.services import composer, price_service, serpapi_client, vlm_client  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -32,7 +37,9 @@ def _reset_vlm_client():
     composer.reset_composer()
     # Fiyat tablosu lru_cache'li; ayar değişen testler arasında sızmasın.
     price_service.reset_price_table()
+    serpapi_client.reset_cache()
     yield
     vlm_client.reset_vlm_client()
     composer.reset_composer()
     price_service.reset_price_table()
+    serpapi_client.reset_cache()
