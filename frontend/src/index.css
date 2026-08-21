@@ -1056,16 +1056,13 @@ input[type="text"], input[type="number"] {
    çerçeve, küçük tipografi. Sunumda ekrana bakan biri neyin ürün, neyin
    demo kolu olduğunu bir bakışta ayırt etsin. */
 .lab {
-  flex: 0 0 clamp(210px, 19vw, 258px);
+  flex: 0 0 clamp(188px, 18vw, 258px);
   height: 100%;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  /* Kenar rayları ürünün yanında sesini yükseltmesin. */
-  opacity: 0.92;
 }
-.lab:hover, .lab:focus-within { opacity: 1; }
 
 .lab__panel {
   padding: 14px 15px 15px;
@@ -1204,10 +1201,11 @@ input[type="text"], input[type="number"] {
 }
 
 /* --- Dar ekran ---------------------------------------------------------
-   Yan raylara yer yok: ürün ekranı doldurur, persona seçici üstte tek
-   satırlık şeride iner. Oturum paneli sunum yardımcısı olduğu için
-   düşer — dar ekranda ürünün önüne geçmesin. */
-@media (max-width: 1120px) {
+   Eşik iki ray (2×188px) + ürün (520px) + boşlukların toplamı: bunun altında
+   yan raylara yer yok, ürün ekranı doldurur ve persona seçici üstte tek
+   satırlık şeride iner. İzleyici paneli sunum yardımcısı olduğu için düşer —
+   dar ekranda ürünün önüne geçmesin. */
+@media (max-width: 1000px) {
   .stage {
     flex-direction: column;
     gap: 0;
@@ -1231,7 +1229,6 @@ input[type="text"], input[type="number"] {
     flex: none;
     height: auto;
     overflow: visible;
-    opacity: 1;
   }
   .lab--right { display: none; }
 
