@@ -28,84 +28,98 @@
     "savingsRate": 0.3
   },
   "defaultPersonaId": "orta",
-  "personasNote": "Gerçek üründe profil çekirdek bankacılıktan gelir ve kullanıcı SEÇMEZ. Personalar karar motorunun farklı sonuçlarını tek demoda gösterebilmek için var; sunumda bu ayrım açıkça söylenmeli. Sıra dar bütçeden geniş bütçeye doğrudur.",
+  "personasNote": "Gerçek üründe profil çekirdek bankacılıktan gelir ve kullanıcı SEÇMEZ. Personalar karar motorunun farklı sonuçlarını tek demoda gösterebilmek için var; sunumda bu ayrım açıkça söylenmeli. Sıra dar bütçeden geniş bütçeye doğrudur. Adlar ve meslekler kurgudur, gerçek müşteri değildir; asistan kullanıcıya `firstName` ile hitap eder (bkz. services/composer.py).",
   "personas": [
     {
       "profileId": "dar",
-      "displayName": "Dar Bütçe (Öğrenci)",
+      "firstName": "Elif",
+      "displayName": "Elif Demir",
+      "segment": "Üniversite öğrencisi",
       "monthlyIncome": 28000,
       "monthlyExpenses": 22000,
       "existingMonthlyDebt": 2500,
       "totalLimit": 15000,
       "availableLimit": 8000,
       "maxLimitIncrease": 5000,
-      "note": "Nefes payı dar; orta ölçekli alışverişte dürüst ret çıkar."
+      "note": "Yarı zamanlı çalışan öğrenci: nefes payı dar, orta ölçekli alışverişte dürüst ret çıkar."
     },
     {
       "profileId": "emekli",
-      "displayName": "Emekli",
+      "firstName": "Mehmet",
+      "displayName": "Mehmet Yıldırım",
+      "segment": "Emekli öğretmen",
       "monthlyIncome": 21000,
       "monthlyExpenses": 15000,
       "existingMonthlyDebt": 0,
       "totalLimit": 25000,
       "availableLimit": 18000,
       "maxLimitIncrease": 3000,
-      "note": "Sabit gelir, borç yok. Limit temkinli: artırım kapasitesi küçük."
+      "note": "Sabit maaş, hiç borç yok. Limit temkinli: artırım kapasitesi küçük."
     },
     {
       "profileId": "yeni_mezun",
-      "displayName": "Yeni Mezun",
+      "firstName": "Can",
+      "displayName": "Can Özkan",
+      "segment": "Yeni mezun · ilk iş",
       "monthlyIncome": 32000,
       "monthlyExpenses": 23000,
       "existingMonthlyDebt": 0,
       "totalLimit": 12000,
       "availableLimit": 10000,
       "maxLimitIncrease": 8000,
-      "note": "Bütçe rahat ama limit yeni ve küçük — kısıt gelir değil, limit."
+      "note": "İlk işinde: bütçesi rahat ama kartı yeni ve limiti küçük — kısıt gelir değil, limit."
     },
     {
       "profileId": "orta",
-      "displayName": "Orta Gelir",
+      "firstName": "Zeynep",
+      "displayName": "Zeynep Aydın",
+      "segment": "Sigorta uzmanı",
       "monthlyIncome": 65000,
       "monthlyExpenses": 38000,
       "existingMonthlyDebt": 6500,
       "totalLimit": 50000,
       "availableLimit": 32000,
       "maxLimitIncrease": 25000,
-      "note": "Varsayılan demo profili; limit merdiveninin her basamağını gösterir."
+      "note": "Varsayılan demo profili; limit merdiveninin her basamağını tek personayla gösterir."
     },
     {
       "profileId": "borclu",
-      "displayName": "Borç Yükü Yüksek",
+      "firstName": "Serkan",
+      "displayName": "Serkan Kaya",
+      "segment": "Satış temsilcisi",
       "monthlyIncome": 60000,
       "monthlyExpenses": 25000,
       "existingMonthlyDebt": 22000,
       "totalLimit": 90000,
       "availableLimit": 15000,
       "maxLimitIncrease": 10000,
-      "note": "Geliri iyi ama mevcut borcu çok: kısıt DTI eşiği, nefes payı değil."
+      "note": "Primli gelir iyi ama üç aktif taksiti var: kısıt DTI eşiği, nefes payı değil."
     },
     {
       "profileId": "serbest",
-      "displayName": "Serbest Çalışan",
+      "firstName": "Deniz",
+      "displayName": "Deniz Arslan",
+      "segment": "Serbest tasarımcı",
       "monthlyIncome": 75000,
       "monthlyExpenses": 40000,
       "existingMonthlyDebt": 11000,
       "totalLimit": 60000,
       "availableLimit": 35000,
       "maxLimitIncrease": 20000,
-      "note": "Geliri düzensiz olduğu için limit gelire göre temkinli kalır."
+      "note": "Faturasını kendi kesiyor; gelir düzensiz olduğu için limit gelire göre temkinli kalır."
     },
     {
       "profileId": "genis",
-      "displayName": "Yüksek Gelir",
+      "firstName": "Ayla",
+      "displayName": "Ayla Korkmaz",
+      "segment": "Şirket ortağı",
       "monthlyIncome": 180000,
       "monthlyExpenses": 90000,
       "existingMonthlyDebt": 15000,
       "totalLimit": 300000,
       "availableLimit": 250000,
       "maxLimitIncrease": 150000,
-      "note": "Çoğu alışveriş doğrudan hazır limitten karşılanır."
+      "note": "Çoğu alışveriş doğrudan hazır limitten karşılanır; ret için üst segment ürün gerekir."
     }
   ]
 }

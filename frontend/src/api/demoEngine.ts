@@ -26,19 +26,58 @@ const DTI_LIMIT = rules.thresholds.dtiLimit;
 const INSTALLMENT_TO_INCOME_LIMIT = rules.thresholds.installmentToIncomeLimit;
 const SAVINGS_RATE = rules.thresholds.savingsRate;
 
-const p0 = rules.personas.find((p) => p.profileId === rules.defaultPersonaId)!;
+/** Sözleşmedeki persona kaydını arayüzün beklediği şekle çevirir. */
+function toProfile(p: (typeof rules.personas)[number]): UserProfile {
+  return {
+    profileId: p.profileId,
+    displayName: p.displayName,
+    firstName: p.firstName,
+    segment: p.segment,
+    monthlyIncome: p.monthlyIncome,
+    monthlyExpenses: p.monthlyExpenses,
+    existingMonthlyDebt: p.existingMonthlyDebt,
+    totalLimit: p.totalLimit,
+    availableLimit: p.availableLimit,
+    maxLimitIncrease: p.maxLimitIncrease,
+    disposableIncome: p.monthlyIncome - p.monthlyExpenses - p.existingMonthlyDebt,
+    note: p.note,
+  };
+}
 
-export const DEMO_PROFILE: UserProfile = {
-  profileId: p0.profileId,
-  displayName: p0.displayName,
-  monthlyIncome: p0.monthlyIncome,
-  monthlyExpenses: p0.monthlyExpenses,
-  existingMonthlyDebt: p0.existingMonthlyDebt,
-  totalLimit: p0.totalLimit,
-  availableLimit: p0.availableLimit,
-  maxLimitIncrease: p0.maxLimitIncrease,
-  disposableIncome: p0.monthlyIncome - p0.monthlyExpenses - p0.existingMonthlyDebt,
-};
+export const DEMO_PROFILES: UserProfile[] = rules.personas.map(toProfile);
+
+const VARSAYILAN =
+  DEMO_PROFILES.find((p) => p.profileId === rules.defaultPersonaId) ?? DEMO_PROFILES[0];
+
+/**
+ * Mock modda "oturumu açan müşteri".
+ *
+ * Sabit bir persona olarak duruyordu; persona seçici canlı modda limitleri ve
+ * kararları değiştirirken mock modda hiçbir şeyi değiştirmiyordu. Asistan
+ * müşteriye adıyla seslenmeye başlayınca bu sessiz fark göze batar hâle geldi:
+ * seçicide "Elif Demir" yazarken sohbette "Merhaba Zeynep" görünüyordu.
+ */
+let aktif: UserProfile = VARSAYILAN;
+
+export const activeProfile = (): UserProfile => aktif;
+
+export function setActiveProfile(profileId: string): void {
+  aktif = DEMO_PROFILES.find((p) => p.profileId === profileId) ?? VARSAYILAN;
+}
+
+/**
+ * Cümleyi müşterinin adıyla açar — backend `conversation.address` karşılığı.
+ *
+ * Baş harfi Türkçe kurallarıyla küçültür ("İstersen" -> "istersen"): JS'in
+ * toLowerCase()'i "I" harfini "i" yapıyor, "İ"yi de birleşik noktalı bırakıyor.
+ * Yalnızca kendi yazdığımız cümlelerde kullanılır; özel adla açılanlarda değil.
+ */
+export function address(sentence: string, name = activeProfile().firstName): string {
+  if (!name) return sentence;
+  const ilk = sentence.slice(0, 1);
+  const kucuk = ilk === "I" ? "ı" : ilk === "İ" ? "i" : ilk.toLocaleLowerCase("tr");
+  return `${name}, ${kucuk}${sentence.slice(1)}`;
+}
 
 const tl = (v: number) => `${Math.round(v).toLocaleString("tr-TR")} TL`;
 const pct = (v: number) => `%${Math.round(v * 100)}`;
@@ -61,7 +100,7 @@ interface TermFit {
 
 function fits(amount: number, term: number): TermFit | null {
   const payment = round2(annuity(amount, MONTHLY_RATE, term));
-  const p = DEMO_PROFILE;
+  const p = activeProfile();
   const installmentToIncome = payment / p.monthlyIncome;
   const dti = (p.existingMonthlyDebt + payment) / p.monthlyIncome;
 
@@ -72,16 +111,16 @@ function fits(amount: number, term: number): TermFit | null {
   return { term, payment, installmentToIncome, dti };
 }
 
-const BUDGET_LINE =
-  `Aylık ${tl(DEMO_PROFILE.monthlyIncome)} gelirin var; gider ve mevcut taksitler ` +
-  `sonrası ${tl(DEMO_PROFILE.disposableIncome)} nefes payı kalıyor.`;
+const budgetLine = () =>
+  `Aylık ${tl(activeProfile().monthlyIncome)} gelirin var; gider ve mevcut taksitler ` +
+  `sonrası ${tl(activeProfile().disposableIncome)} nefes payı kalıyor.`;
 
 function metrics(amount: number, best: TermFit | null) {
   return {
     requestedAmount: amount,
-    monthlyIncome: DEMO_PROFILE.monthlyIncome,
-    disposableIncome: DEMO_PROFILE.disposableIncome,
-    availableLimit: DEMO_PROFILE.availableLimit,
+    monthlyIncome: activeProfile().monthlyIncome,
+    disposableIncome: activeProfile().disposableIncome,
+    availableLimit: activeProfile().availableLimit,
     selectedTermMonths: best?.term ?? null,
     monthlyPayment: best?.payment ?? null,
     installmentToIncome: best?.installmentToIncome ?? null,
@@ -92,7 +131,7 @@ function metrics(amount: number, best: TermFit | null) {
 }
 
 function savingsOffer(amount: number): Offer {
-  const monthly = Math.max(DEMO_PROFILE.disposableIncome, 0) * SAVINGS_RATE;
+  const monthly = Math.max(activeProfile().disposableIncome, 0) * SAVINGS_RATE;
   if (monthly <= 0) {
     return {
       type: "savings_plan",
@@ -118,7 +157,7 @@ function savingsOffer(amount: number): Offer {
  * gelir azsa vade/tutar, mevcut borç çoksa önce o borçlar.
  */
 function bindingReason(amount: number, longestTerm: number): string {
-  const p = DEMO_PROFILE;
+  const p = activeProfile();
   const payment = round2(annuity(amount, MONTHLY_RATE, longestTerm));
   const income = p.monthlyIncome;
 
@@ -154,7 +193,7 @@ function bindingReason(amount: number, longestTerm: number): string {
  * hesabı için ihtiyaç kredisi ASLA teklif edilmez (sorumlu bankacılık kuralı).
  */
 function evaluatePersonalLoan(amount: number, personalLoanTerms: number[]): Decision {
-  const p = DEMO_PROFILE;
+  const p = activeProfile();
   const capacity = p.availableLimit + p.maxLimitIncrease;
   const terms = [...personalLoanTerms].sort((a, b) => a - b);
   const okFits = terms.map((t) => fits(amount, t)).filter(Boolean) as TermFit[];
@@ -165,7 +204,7 @@ function evaluatePersonalLoan(amount: number, personalLoanTerms: number[]): Deci
       verdict: "not_affordable",
       headline: "Bu alışverişi şu an rahat ödeyebileceğini söyleyemem.",
       reasons: [
-        BUDGET_LINE,
+        budgetLine(),
         `Kullanılabilir limitin ${tl(p.availableLimit)}, ön onaylı artırımla birlikte ${tl(capacity)}'ye çıkıyor.`,
         // Basamak kapalıysa o basamak hakkında cümle kurulmaz; olmayan bir
         // seçeneği reddetmiş gibi görünürdü.
@@ -181,7 +220,7 @@ function evaluatePersonalLoan(amount: number, personalLoanTerms: number[]): Deci
     verdict: "affordable",
     headline: "Hazır limitin yetmiyor ama ihtiyaç kredisiyle alabilirsin.",
     reasons: [
-      BUDGET_LINE,
+      budgetLine(),
       `Limit ürünlerin en fazla ${tl(capacity)}'ye kadar çıkıyor; talep edilen tutar ${tl(amount)}.`,
       `İhtiyaç kredisiyle ${best.term} ay vadede aylık ${tl(best.payment)} taksit; ` +
         `taksit/gelir oranı ${pct(best.installmentToIncome)} (eşiğimiz ${pct(INSTALLMENT_TO_INCOME_LIMIT)}).`,
@@ -214,7 +253,7 @@ export function evaluateAffordability(
   amount: number,
   personalLoanTerms: number[] = PERSONAL_LOAN_TERMS,
 ): Decision {
-  const p = DEMO_PROFILE;
+  const p = activeProfile();
   const capacity = p.availableLimit + p.maxLimitIncrease;
 
   // ÖNEMLİ SIRA: bu kontrol perakende vade denemesinden ÖNCE yapılır. Aksi halde
@@ -234,7 +273,7 @@ export function evaluateAffordability(
       verdict: "not_affordable",
       headline: "Bu alışverişi şu an rahat ödeyebileceğini söyleyemem.",
       reasons: [
-        BUDGET_LINE,
+        budgetLine(),
         `En uzun vadede bile taksit/gelir oranı ${pct(INSTALLMENT_TO_INCOME_LIMIT)} eşiğini veya kalan bütçe payını aşıyor.`,
         "Seni zorlayacak bir teklif sunmayı doğru bulmuyorum.",
       ],
@@ -255,7 +294,7 @@ export function evaluateAffordability(
       verdict: "affordable",
       headline: "Bu alışverişi rahatlıkla yapabilirsin.",
       reasons: [
-        BUDGET_LINE,
+        budgetLine(),
         `${tl(amount)} tutarı, ${tl(p.availableLimit)} kullanılabilir hazır limitinin içinde.`,
         `${best.term} ay vadede aylık ${tl(best.payment)} taksit; taksit/gelir oranı ${pct(best.installmentToIncome)} (eşiğimiz ${pct(INSTALLMENT_TO_INCOME_LIMIT)}).`,
       ],
@@ -277,7 +316,7 @@ export function evaluateAffordability(
     verdict: "needs_limit_increase",
     headline: "Bütçen uygun, ama mevcut limitin biraz yetersiz.",
     reasons: [
-      BUDGET_LINE,
+      budgetLine(),
       `Kullanılabilir limitin ${tl(p.availableLimit)}; bu alışveriş için ${tl(needed)} ek limit gerekiyor.`,
       `Ön onaylı artırım kapasiten ${tl(p.maxLimitIncrease)}.`,
       `${best.term} ay vadede aylık ${tl(best.payment)} taksit; taksit/gelir oranı ${pct(best.installmentToIncome)}.`,

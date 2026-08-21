@@ -18,10 +18,12 @@ interface Props {
   profiles: UserProfile[];
   activeId: string;
   disabled: boolean;
+  /** Sohbet başladı: profil bu oturum boyunca sabit (bkz. App.handleNewSession). */
+  locked: boolean;
   onSelect: (profileId: string) => void;
 }
 
-export function PersonaPanel({ profiles, activeId, disabled, onSelect }: Props) {
+export function PersonaPanel({ profiles, activeId, disabled, locked, onSelect }: Props) {
   if (profiles.length === 0) return null;
 
   const secili = profiles.find((p) => p.profileId === activeId) ?? profiles[0];
@@ -29,15 +31,33 @@ export function PersonaPanel({ profiles, activeId, disabled, onSelect }: Props) 
      kalır ama tıklanmaz — çalışıyormuş gibi görünüp hiçbir şeyi
      değiştirmemesi en kötü seçenek. */
   const tekProfil = profiles.length < 2;
+  const secilemez = disabled || tekProfil || locked;
 
   return (
     <section className="lab__panel">
-      <h2 className="lab__title">Müşteri profili</h2>
+      <div className="lab__head">
+        <h2 className="lab__title">Müşteri profili</h2>
+        {locked && (
+          <span className="lab__lock" title="Sohbet başladı; profil bu oturumda sabit">
+            kilitli
+          </span>
+        )}
+      </div>
       <p className="lab__hint">
         {tekProfil
           ? "Mock modda tek persona var; diğerleri backend'den gelir."
           : "Gerçek üründe profil bankadan gelir, seçilmez. Persona yalnızca demo için."}
       </p>
+
+      {/* Oturum ortasında profil değişince ilk turların kararı bir kişiye,
+          sonrakiler başkasına ait oluyordu. Sunucu da aynı kuralı uyguluyor
+          (routers/chat.py): sonradan gelen profileId yok sayılır. */}
+      {locked && (
+        <p className="lab__note">
+          Sohbet başladı, profil bu oturum boyunca sabit. Değiştirmek için sağdaki
+          <strong> Yeni oturum başlat</strong> düğmesini kullan.
+        </p>
+      )}
 
       <ul className="lab__list" role="list">
         {profiles.map((p) => {
@@ -48,13 +68,18 @@ export function PersonaPanel({ profiles, activeId, disabled, onSelect }: Props) 
                 type="button"
                 className={`persona${aktif ? " persona--active" : ""}`}
                 /* Uzun adlar dar rayda kısalıyor; tamamı ve notu üstüne gelince. */
-                title={p.note ? `${p.displayName} — ${p.note}` : p.displayName}
+                title={[p.displayName, p.segment, p.note].filter(Boolean).join(" — ")}
                 aria-pressed={aktif}
-                disabled={disabled || tekProfil}
+                disabled={secilemez}
                 onClick={() => onSelect(p.profileId)}
               >
                 <LimitRing available={p.availableLimit} total={p.totalLimit} />
-                <span className="persona__name">{p.displayName}</span>
+                <span className="persona__who">
+                  <span className="persona__name">{p.displayName}</span>
+                  {/* Ad tek başına kimin ne gösterdiğini anlatmıyor; uzmanlık
+                      etiketi personayı sunumda ayırt edilebilir kılıyor. */}
+                  {p.segment && <span className="persona__segment">{p.segment}</span>}
+                </span>
                 <span className="persona__limit">{formatTL(p.availableLimit)}</span>
               </button>
             </li>

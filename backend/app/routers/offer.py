@@ -12,7 +12,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 
 from app.models.product import OfferDecisionRequest, OfferDecisionResponse
-from app.services import conversation, session_store
+from app.services import conversation, session_store, user_profile
 from app.services.session_store import ProductSession, RestaurantSession
 
 logger = logging.getLogger(__name__)
@@ -45,8 +45,9 @@ def decide_offer(payload: OfferDecisionRequest) -> OfferDecisionResponse:
         session.session_id, payload.offerType, payload.action.value,
     )
 
+    ad = user_profile.get_profile(session.profile_id).first_name
     message = (
-        conversation.build_offer_accepted_message(payload.offerType)
+        conversation.build_offer_accepted_message(payload.offerType, ad)
         if payload.action.value == "accept"
         else conversation.build_offer_rejected_message()
     )

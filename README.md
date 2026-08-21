@@ -170,20 +170,39 @@ Karar motorunun aynı fotoğrafla farklı sonuçlar vermesini gösterebilmek iç
 persona var ([`contracts/decision-rules.json`](contracts/decision-rules.json) →
 `personas`). Seçici ürünün içinde değil, ekranın kenarındaki demo rayındadır
 ([`frontend/src/dev/`](frontend/src/dev/)): ortadaki sütun sevk edilecek arayüzün
-birebir kendisi kalsın, test kolları onunla karışmasın. Seçim oturumla taşınır.
+birebir kendisi kalsın, test kolları onunla karışmasın.
 
-| Persona | Gelir | Nefes payı | Ne gösterir |
-|---|---|---|---|
-| Dar Bütçe (Öğrenci) | 28.000 | 3.500 | Orta ölçekli alışverişte dürüst ret |
-| Emekli | 21.000 | 6.000 | Sabit gelir, borç yok, temkinli limit |
-| Yeni Mezun | 32.000 | 9.000 | Bütçe rahat ama limit küçük — kısıt limit tarafında |
-| Orta Gelir *(varsayılan)* | 65.000 | 20.500 | Limit merdiveninin her basamağı |
-| Borç Yükü Yüksek | 60.000 | 13.000 | Kısıt DTI eşiği; geliri iyi ama borcu çok |
-| Serbest Çalışan | 75.000 | 24.000 | Düzensiz gelir, gelire göre temkinli limit |
-| Yüksek Gelir | 180.000 | 75.000 | Çoğu alışveriş doğrudan hazır limitten |
+**Profil oturum başlayınca kilitlenir.** İlk mesajdan sonra seçici kapanır ve
+sunucu da sonradan gelen `profileId`yi yok sayar ([`routers/chat.py`](backend/app/routers/chat.py));
+değişebildiğinde aynı sohbetin ilk turları bir kişiye, sonrakiler başkasına ait
+oluyordu — "limitin 8.000 TL" dedikten iki mesaj sonra 250.000 TL üzerinden
+taksit hesaplanabiliyordu. Profil değiştirmek için demo rayındaki **Yeni oturum
+başlat** düğmesi kullanılır; seçim yeni oturuma taşınır.
+
+Her personanın bir **adı** ve bir **uzmanlığı** var: rakam yığını yerine tanınabilir
+bir müşteri. Asistan da kullanıcıya bu adla seslenir (aşağı bkz.).
+
+| Müşteri | Uzmanlık | Gelir | Nefes payı | Ne gösterir |
+|---|---|---|---|---|
+| Elif Demir | Üniversite öğrencisi | 28.000 | 3.500 | Orta ölçekli alışverişte dürüst ret |
+| Mehmet Yıldırım | Emekli öğretmen | 21.000 | 6.000 | Sabit gelir, borç yok, temkinli limit |
+| Can Özkan | Yeni mezun · ilk iş | 32.000 | 9.000 | Bütçe rahat ama limit küçük — kısıt limit tarafında |
+| Zeynep Aydın *(varsayılan)* | Sigorta uzmanı | 65.000 | 20.500 | Limit merdiveninin her basamağı |
+| Serkan Kaya | Satış temsilcisi | 60.000 | 13.000 | Kısıt DTI eşiği; geliri iyi ama borcu çok |
+| Deniz Arslan | Serbest tasarımcı | 75.000 | 24.000 | Düzensiz gelir, gelire göre temkinli limit |
+| Ayla Korkmaz | Şirket ortağı | 180.000 | 75.000 | Çoğu alışveriş doğrudan hazır limitten |
 
 > Gerçek üründe profil çekirdek bankacılıktan gelir ve kullanıcı **seçmez**;
 > persona seçici yalnızca demo içindir ve sunumda bu ayrım söylenmelidir.
+> Adlar ve meslekler kurgudur, gerçek müşteri verisi değildir.
+
+**Asistan müşteriye adıyla seslenir.** Ad kural motorunun metnine girer
+(`conversation.address` → "Zeynep, bu alışverişi rahatlıkla yapabilirsin"), yani
+`template` sağlayıcısında da çalışır; model sağlayıcısı seçiliyse ad brief'e
+`MÜŞTERİ ADI` olarak konur ve modelden **yalnızca bir kez**, ad uydurmadan
+kullanması istenir (`services/composer.py`). Hitap sohbetin sayılı anlarında var —
+karşılama, limit özeti, karar cümlesi, teklif kabulü, parasal zorluk/borç yanıtı
+ve veda — her cümlenin başında değil.
 
 ### İzleyici: ajan durumu ve modele giden istem
 
@@ -203,6 +222,14 @@ izleyicide — log'a bakmadan, sohbeti bozmadan.
 de gösterilir — kayıt "çağrı yok" diye işaretlenir, prompt metni
 [`contracts/prompts/`](contracts/prompts/) dosyalarından okunur. Böylece panel
 gerçek kurulumda ne gideceğini demo kurulumda da gösterir.
+
+Panelin altındaki iki düğme sunumu toparlar: **sohbet kaydını dışa aktar** ve
+**yeni oturum başlat**. Kayıt iki biçimde iner — `json` eksiksizdir (mesajlar,
+kart verileri, tur izleri ve istemlerin tam metni; hata raporuna eklenir),
+`md` okunur özettir (konuşma + tur başlıkları, istem gövdesi yok). Fotoğrafın
+kendisi taşınmaz, dosya adı yazılır. Yeni oturum sohbeti ve izleri temizler,
+persona seçimini korur; mock modda tarayıcıdaki demo motorunu da sıfırlar
+(yoksa "yeni sohbet" eski akışın bekleyen sorusuyla devam ediyordu).
 
 Kayıt request-scoped tutulur ([`services/trace.py`](backend/app/services/trace.py))
 ve yanıta `trace` alanıyla iliştirilir; `TRACE_ENABLED=false` olduğunda alan boş

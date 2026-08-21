@@ -116,17 +116,19 @@ yetmediğinde çözüm kullanıcıyı daha uzun vadeye itmek değil.""",
         tip="icerik", sablon=5,
         baslik="Aynı ürün, farklı kullanıcı, farklı cevap",
         maddeler=[
-            "Dar Bütçe (28.000 TL gelir) → dürüst ret + birikim planı.",
-            "Yeni Mezun (32.000 TL gelir, küçük limit) → limit artırımı.",
-            "Orta Gelir (65.000 TL gelir) → hazır limitle rahat.",
+            "Elif · öğrenci (28.000 TL gelir) → dürüst ret + birikim planı.",
+            "Can · yeni mezun (32.000 TL gelir, küçük limit) → limit artırımı.",
+            "Zeynep · sigorta uzmanı (65.000 TL gelir) → hazır limitle rahat.",
             "Kısıt her profilde farklı: kimide gelir, kimide limitin kendisi.",
-            "Demo için yedi persona tanımlı; karar hesaplanıyor, sabit metin değil.",
+            "Yedi adlı persona; asistan müşteriye adıyla sesleniyor.",
         ],
         not_="""Kararın gerçekten hesaplandığını göstermenin en net yolu, aynı tutarı farklı
 finansal profillerde denemek. Sunumda canlı olarak persona değiştirip aynı
 ürünü tekrar sorabiliriz — ekrandaki her rakam ve verilen karar değişiyor.
-"Yeni Mezun" özellikle iyi bir örnek: bütçe uygun ama limit henüz küçük, yani
-cevap "alamazsın" değil "limit artırımıyla olur".""",
+"Can" (yeni mezun) özellikle iyi bir örnek: bütçe uygun ama limit henüz küçük,
+yani cevap "alamazsın" değil "limit artırımıyla olur". Personaların adı ve
+uzmanlığı olması sunumda da işe yarıyor: ekranda tablo değil, müşteri var —
+asistan da ona adıyla sesleniyor.""",
     ),
     # ---------------------------------------------------------------- 8
     dict(

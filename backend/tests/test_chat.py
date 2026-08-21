@@ -119,8 +119,9 @@ def test_financial_stress_quotes_the_selected_persona(client: TestClient):
 
 
 def test_help_lists_the_three_scenarios(client: TestClient):
-    mesaj = say(client, "neler yapabilirsin")["message"]
-    for kelime in ("Ürün", "Araç", "Mekân"):
+    """Üç senaryo da anılmalı; metin madde listesi olmak zorunda değil."""
+    mesaj = say(client, "neler yapabilirsin")["message"].casefold()
+    for kelime in ("ürün", "araç", "mekân"):
         assert kelime in mesaj
 
 
@@ -321,8 +322,10 @@ def test_venue_word_is_recognised():
         # "masa" kökü "masaüstü"nün içinde geçiyordu.
         ("masaüstü bilgisayar almak istiyorum", Intent.PRODUCT),
         # "bot" kökü "robot"un, "bar" kökü "bardak"ın içinde geçiyordu.
-        ("bu robot süpürgeyi alabilir miyim", None),
+        ("robotları merak ediyorum", None),
         ("bardak almak istiyorum", None),
+        # Ama gerçek bir ürün adı geçiyorsa eşleşmeli: "süpürge" ürün sözlüğünde.
+        ("bu robot süpürgeyi alabilir miyim", Intent.PRODUCT),
         # Kelime olarak geçtiğinde eşleşmeye devam etmeli.
         ("sifir km oto", Intent.VEHICLE),
         ("kadıköy'de bar", Intent.RESTAURANT),
@@ -333,6 +336,47 @@ def test_venue_word_is_recognised():
 )
 def test_intent_matches_on_word_boundaries(text: str, beklenen):
     assert detect_intent(text) is beklenen
+
+
+@pytest.mark.parametrize(
+    "text,beklenen",
+    [
+        # Fiyat tablosunda 40 marka var; niyet listesinde sekizi vardı.
+        ("Peugeot 3008 alsam mı", Intent.VEHICLE),
+        ("opel corsa bakıyorum", Intent.VEHICLE),
+        ("togg almak istiyorum", Intent.VEHICLE),
+        ("suv bakıyorum", Intent.VEHICLE),
+        # Kullanıcı ürünü kategori adıyla değil kendi adıyla yazıyor.
+        ("kulaklık almak istiyorum", Intent.PRODUCT),
+        ("ps5 alabilir miyim", Intent.PRODUCT),
+        ("iphone 15 alsam mı", Intent.PRODUCT),
+        ("çamaşır makinesi almalıyım", Intent.PRODUCT),
+        ("mont bakıyorum", Intent.PRODUCT),
+        # Mutfak/mekân adları "restoran" kelimesi geçmeden de mekândır.
+        ("ocakbaşına gidelim mi", Intent.RESTAURANT),
+        ("pizza söyleyeceğim", Intent.RESTAURANT),
+        ("brunch yapacağız", Intent.RESTAURANT),
+        ("bakiyem ne kadar", Intent.LIMIT_QUESTION),
+        ("kimsin sen", Intent.HELP),
+        ("naber", Intent.GREETING),
+    ],
+)
+def test_everyday_wording_is_matched(text: str, beklenen):
+    """Bunların hepsi eskiden eşleşmeden "tam anlayamadım"a düşüyordu."""
+    assert detect_intent(text) is beklenen
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "montaj yaptırmak istiyorum",  # "mont" -> "montaj" değil
+        "konsolosluğa gideceğim",  # "konsol" -> "konsolosluk" değil
+        "kahverengi olsun",  # "kahve" -> "kahverengi" değil
+    ],
+)
+def test_new_roots_stay_inside_word_boundaries(text: str):
+    """Genişleyen sözlük masum kelimeleri yakalamamalı."""
+    assert detect_intent(text) is None
 
 
 def test_product_photo_with_a_photo_caption_stays_in_the_product_flow(client: TestClient):
@@ -728,3 +772,61 @@ def test_fallback_does_not_assume_the_user_wants_to_buy(client: TestClient):
 
     assert "ne almak istediğini" not in body["message"]
     assert "bütçene" in body["message"]
+
+
+# --- Ad sorusunun yanıtı ------------------------------------------------
+
+
+def test_a_price_complaint_is_not_recorded_as_the_brand(client: TestClient):
+    """Canlı kayıttan gelen hata: "400e ayakkabı kaldı be" marka olmuştu.
+
+    Ürün adı "400e ayakkabı kaldı be Geleneksel Deri Yemeni" hâline geliyor,
+    metin üretici GERÇEKLER'i değiştiremediği için de aynen geri okunuyordu.
+    """
+    sid = send_photo(client, "generic_shoe_nologo.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "400e ayakkabı kaldı be", sid)
+
+    assert body["productAnalysis"]["brand"] is None
+    assert "400e ayakkabı kaldı be" not in body["message"]
+    assert body["needsClarification"] is True
+    assert body["clarificationField"] == "brand"
+
+
+def test_a_real_brand_answer_is_still_recorded(client: TestClient):
+    sid = send_photo(client, "generic_shoe_nologo.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "Puma", sid)
+
+    assert body["productAnalysis"]["brand"] == "Puma"
+    assert body["clarificationField"] == "price"
+
+
+def test_a_model_name_with_digits_is_not_mistaken_for_a_price(client: TestClient):
+    """"Air Force 1" bir addır; eleme yalnız tutar gibi okunan sayıya bakar."""
+    sid = send_photo(client, "generic_shoe_nologo.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "Nike Air Force 1", sid)
+
+    assert body["productAnalysis"]["brand"] == "Nike Air Force 1"
+
+
+def test_not_knowing_the_brand_moves_on_instead_of_recording_it(client: TestClient):
+    sid = send_photo(client, "generic_shoe_nologo.png", "ayakkabı")["sessionId"]
+
+    body = say(client, "bilmiyorum", sid)
+
+    assert body["productAnalysis"]["brand"] is None
+    assert body["clarificationField"] == "price"  # akış tıkanmadı
+    assert body["productAnalysis"]["confidence"] == "low"  # yeni bir şey öğrenmedik
+
+
+def test_a_second_non_name_answer_drops_the_question(client: TestClient):
+    """Aynı cümlede ısrar eden kullanıcı soruya kilitlenmemeli."""
+    sid = send_photo(client, "generic_shoe_nologo.png", "ayakkabı")["sessionId"]
+
+    say(client, "çok pahalı ya", sid)
+    body = say(client, "çok pahalı ya", sid)
+
+    assert body["productAnalysis"]["brand"] is None
+    assert body["clarificationField"] == "price"

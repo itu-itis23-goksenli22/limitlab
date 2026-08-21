@@ -24,6 +24,13 @@ from app.config import DEFAULT_PERSONA_ID, PERSONA_RULES
 class UserProfile:
     profile_id: str
     display_name: str
+    """Müşterinin adı soyadı — persona seçicide ve dışa aktarılan kayıtta görünür."""
+    first_name: str
+    """Asistanın hitap ettiği ad. Sohbette "Zeynep, ..." diye seslenmek için;
+    soyadıyla hitap etmek bankacılık sohbetinde fazla resmî kaçıyor."""
+    segment: str
+    """Personanın uzmanlığı/hayat durumu (öğrenci, emekli öğretmen, serbest
+    tasarımcı…). Rakamlar tek başına kimin konuştuğunu anlatmıyordu."""
     monthly_income: float
     """Aylık net gelir."""
     monthly_expenses: float
@@ -56,6 +63,10 @@ PROFILES: dict[str, UserProfile] = {
     kayit["profileId"]: UserProfile(
         profile_id=kayit["profileId"],
         display_name=kayit["displayName"],
+        # Ad alanları sözleşmeye sonradan girdi: eski bir decision-rules.json
+        # ile de çalışsın diye ada soyadın ilk parçasından düşülüyor.
+        first_name=kayit.get("firstName") or kayit["displayName"].split()[0],
+        segment=kayit.get("segment", ""),
         monthly_income=kayit["monthlyIncome"],
         monthly_expenses=kayit["monthlyExpenses"],
         existing_monthly_debt=kayit["existingMonthlyDebt"],

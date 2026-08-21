@@ -141,8 +141,10 @@ Her karar bir gerekçe listesiyle döner ve bu liste arayüzde olduğu gibi gös
 **Sorumlu bankacılık:** sonuç olumsuzsa daha büyük bir borç önerilmez; dürüst açıklama +
 birikim planı sunulur ("ayda X TL koyarsan Y ayda alırsın — faiz ödemeden").
 
-Demo için üç persona var (`dar` / `orta` / `geniş`); aynı tutar farklı profillerde farklı
-karar üretir.
+Demo için yedi persona var (`dar` … `genis`, bkz. `contracts/decision-rules.json`); aynı
+tutar farklı profillerde farklı karar üretir. Her personanın adı ve uzmanlığı vardır
+(Elif Demir · üniversite öğrencisi, Mehmet Yıldırım · emekli öğretmen …); asistan
+kullanıcıya bu adla seslenir.
 
 ## Belirsizlik yönetimi
 
@@ -179,6 +181,6 @@ Tüm string ayarlar `field_validator("*", mode="before")` ile trim'lenir —
 | Restoran fiyatı | Mock semt × segment tablosu; gerçek kaynak banka POS verisidir |
 | Araç sıfır fiyatı | 155 modelde null — ikinci el ilan setinden sıfır fiyatı çıkmaz |
 | Faiz | Sabit aylık oran, vergiler (KKDF/BSMV) yok |
-| Kullanıcı profili | 3 mock persona; çekirdek bankacılıktan gelmiyor |
+| Kullanıcı profili | 7 mock persona (adlı); çekirdek bankacılıktan gelmiyor |
 | Bildirim | Mock push: arayüz sunucuyu yokluyor, gerçek push altyapısı yok |
 | Kimlik doğrulama | Tek paylaşımlı token; gerçek kullanıcı kimliği yok |

@@ -1097,7 +1097,7 @@ input[type="text"], input[type="number"] {
   gap: 4px;
 }
 
-/* Persona satırı: halka + ad + kullanılabilir limit. */
+/* Persona satırı: halka + müşteri (ad + uzmanlık) + kullanılabilir limit. */
 .persona {
   width: 100%;
   display: flex;
@@ -1123,13 +1123,27 @@ input[type="text"], input[type="number"] {
 .persona:disabled { cursor: default; }
 .persona:disabled:not(.persona--active) { opacity: 0.65; }
 
-.persona__name {
+/* Ad ile uzmanlık etiketi tek sütunda: halka ve limit hizasını bozmadan
+   iki satır. */
+.persona__who {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.persona__name,
+.persona__segment {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.persona__segment {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--lab-muted);
+}
+.persona--active .persona__segment { color: var(--accent-ink); }
 .persona__limit {
   flex: none;
   font-size: var(--fs-xs);
@@ -1480,4 +1494,66 @@ input[type="text"], input[type="number"] {
   overflow-wrap: anywhere;
   color: var(--text);
   border-top: 1px solid var(--line);
+}
+
+/* --- Demo rayı: sohbet kaydını dışa aktarma ---------------------------
+   Ürünün `.btn` düğmeleri marka lacivertiyle geliyor; rayda o ağırlık
+   yanlış olurdu (kimse test kolunu ürün sanmasın). Kendi küçük düğmesi. */
+.lab__export {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--lab-line);
+  display: grid;
+  gap: 6px;
+}
+.lab__export-row { display: flex; gap: 6px; }
+
+.labbtn {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  background: var(--lab-hover);
+  color: var(--lab-ink);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  cursor: pointer;
+}
+.labbtn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+.labbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.labbtn--primary {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.lab__export-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--lab-muted);
+}
+
+/* Sıfırlama: yıkıcı olduğu için kenarı uyarı renginde, dolgusu değil —
+   rayda kırmızı bir blok ürünün yanında fazla bağırıyordu. */
+.labbtn--danger {
+  color: var(--danger-ink);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+.labbtn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger-ink);
+  background: var(--danger-soft);
+}
+
+/* Kilitli persona seçici: rozet başlığın yanında, liste okunur ama tıklanmaz. */
+.lab__lock {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px dashed var(--lab-line);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--lab-muted);
 }

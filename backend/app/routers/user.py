@@ -17,6 +17,8 @@ def _to_response(p: UserProfile) -> UserProfileResponse:
     return UserProfileResponse(
         profileId=p.profile_id,
         displayName=p.display_name,
+        firstName=p.first_name,
+        segment=p.segment,
         monthlyIncome=p.monthly_income,
         monthlyExpenses=p.monthly_expenses,
         existingMonthlyDebt=p.existing_monthly_debt,

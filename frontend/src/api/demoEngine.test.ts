@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import rules from "@contracts/decision-rules.json";
-import { DEMO_PROFILE, detectIntent, evaluateAffordability, normalize } from "./demoEngine";
+import {
+  activeProfile,
+  address,
+  detectIntent,
+  evaluateAffordability,
+  normalize,
+  setActiveProfile,
+} from "./demoEngine";
 
 /**
  * Demo motoru sunum derlemesinin çalıştırdığı kod. Backend'le aynı kuralları
@@ -105,11 +112,35 @@ describe("ortak karar kuralları", () => {
     // Sürüklenme koruması: backend de aynı dosyayı okuyor.
     const varsayilan = rules.personas.find((p) => p.profileId === rules.defaultPersonaId)!;
 
-    expect(DEMO_PROFILE.monthlyIncome).toBe(varsayilan.monthlyIncome);
-    expect(DEMO_PROFILE.availableLimit).toBe(varsayilan.availableLimit);
-    expect(DEMO_PROFILE.disposableIncome).toBe(
+    expect(activeProfile().monthlyIncome).toBe(varsayilan.monthlyIncome);
+    expect(activeProfile().availableLimit).toBe(varsayilan.availableLimit);
+    expect(activeProfile().disposableIncome).toBe(
       varsayilan.monthlyIncome - varsayilan.monthlyExpenses - varsayilan.existingMonthlyDebt,
     );
+  });
+
+  it("seçilen personayla konuşur", () => {
+    // Persona seçici mock modda da çalışmalı: sabit varsayılan dönerken
+    // seçicide "Elif Demir" yazarken sohbet "Zeynep"in rakamlarını okuyordu.
+    const dar = rules.personas.find((p) => p.profileId === "dar")!;
+    setActiveProfile("dar");
+
+    expect(activeProfile().firstName).toBe(dar.firstName);
+    expect(activeProfile().availableLimit).toBe(dar.availableLimit);
+
+    setActiveProfile("bilinmeyen");
+    expect(activeProfile().profileId).toBe(rules.defaultPersonaId);
+  });
+
+  it("cümleyi müşterinin adıyla açar", () => {
+    setActiveProfile("dar");
+
+    expect(address("Bu alışverişi yapabilirsin.")).toBe("Elif, bu alışverişi yapabilirsin.");
+    // Türkçe küçültme: JS'in toLowerCase()'i "I" harfini "i" yapıyor.
+    expect(address("İstersen bakalım.")).toBe("Elif, istersen bakalım.");
+    expect(address("Irak'a gider.")).toBe("Elif, ırak'a gider.");
+
+    setActiveProfile(rules.defaultPersonaId);
   });
 
   it("kararda kullanılan eşikleri metriklerde taşır", () => {

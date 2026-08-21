@@ -13,6 +13,7 @@ import type {
   VehicleEvaluateResponse,
 } from "../types/contract";
 import { annuity } from "../finance";
+import { DEMO_PROFILES, activeProfile } from "./demoEngine";
 
 // Eşikler ve oran tek kaynaktan: contracts/decision-rules.json. Burası uzun süre
 // kendi kopyasını taşıdı (MOCK_RATE = 0.0329) ve araç simülatörü, aynı oturumdaki
@@ -56,35 +57,19 @@ export async function mockLoanOptions(
 
 // --- Senaryo A: ürün ---------------------------------------------------
 
-/** Sözleşmedeki persona kaydını arayüzün beklediği şekle çevirir. */
-function toProfile(p: (typeof rules.personas)[number]): UserProfile {
-  return {
-    profileId: p.profileId,
-    displayName: p.displayName,
-    monthlyIncome: p.monthlyIncome,
-    monthlyExpenses: p.monthlyExpenses,
-    existingMonthlyDebt: p.existingMonthlyDebt,
-    totalLimit: p.totalLimit,
-    availableLimit: p.availableLimit,
-    maxLimitIncrease: p.maxLimitIncrease,
-    disposableIncome: p.monthlyIncome - p.monthlyExpenses - p.existingMonthlyDebt,
-  };
-}
-
-const MOCK_PROFILES: UserProfile[] = rules.personas.map(toProfile);
-const MOCK_PROFILE: UserProfile =
-  MOCK_PROFILES.find((p) => p.profileId === rules.defaultPersonaId) ?? MOCK_PROFILES[0];
-
 export async function mockProfile(): Promise<UserProfile> {
   await delay(200);
-  return MOCK_PROFILE;
+  // Seçili persona: canlı moddaki `?profileId=` karşılığı. Sabit varsayılanı
+  // dönüyordu, yani mock modda persona seçmek başlıktaki limitleri de sohbetin
+  // hitap ettiği adı da değiştirmiyordu.
+  return activeProfile();
 }
 
 export async function mockProfiles(): Promise<UserProfile[]> {
   await delay(150);
   // Tek elemanlı liste dönüyordu; App.tsx persona seçicisini `profiles.length > 1`
   // şartına bağladığı için personaların tamamı demo yapısında görünmüyordu.
-  return MOCK_PROFILES;
+  return DEMO_PROFILES;
 }
 
 
@@ -107,7 +92,7 @@ export async function mockEvaluateVehicle(
   await delay(300);
   const kredi = vehiclePrice - downPayment;
   const taksit = Math.round(annuity(kredi, MOCK_RATE, 48) * 100) / 100;
-  const uygun = taksit <= MOCK_PROFILE.monthlyIncome * INSTALLMENT_TO_INCOME_LIMIT;
+  const uygun = taksit <= activeProfile().monthlyIncome * INSTALLMENT_TO_INCOME_LIMIT;
 
   return {
     decision: {
@@ -116,21 +101,21 @@ export async function mockEvaluateVehicle(
         ? "Bu araç bütçene uyuyor."
         : "Bu aracı şu an rahat ödeyebileceğini söyleyemem.",
       reasons: [
-        `Aylık ${MOCK_PROFILE.monthlyIncome.toLocaleString("tr-TR")} TL gelirin var.`,
+        `Aylık ${activeProfile().monthlyIncome.toLocaleString("tr-TR")} TL gelirin var.`,
         `Bu araç için ${kredi.toLocaleString("tr-TR")} TL kredi gerekiyor.`,
       ],
       metrics: {
         requestedAmount: kredi,
-        monthlyIncome: MOCK_PROFILE.monthlyIncome,
-        disposableIncome: MOCK_PROFILE.disposableIncome,
-        availableLimit: MOCK_PROFILE.availableLimit,
+        monthlyIncome: activeProfile().monthlyIncome,
+        disposableIncome: activeProfile().disposableIncome,
+        availableLimit: activeProfile().availableLimit,
         selectedTermMonths: uygun ? 48 : null,
         monthlyPayment: uygun ? taksit : null,
-        installmentToIncome: uygun ? taksit / MOCK_PROFILE.monthlyIncome : null,
+        installmentToIncome: uygun ? taksit / activeProfile().monthlyIncome : null,
         dtiLimit: DTI_LIMIT,
         installmentToIncomeLimit: INSTALLMENT_TO_INCOME_LIMIT,
         debtToIncome: uygun
-          ? (MOCK_PROFILE.existingMonthlyDebt + taksit) / MOCK_PROFILE.monthlyIncome
+          ? (activeProfile().existingMonthlyDebt + taksit) / activeProfile().monthlyIncome
           : null,
       },
       offers: uygun

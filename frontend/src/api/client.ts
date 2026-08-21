@@ -16,7 +16,8 @@ import type {
   VehicleEvaluateResponse,
 } from "../types/contract";
 import rules from "@contracts/decision-rules.json";
-import { demoChat } from "./demoChat";
+import { demoChat, resetDemoSession } from "./demoChat";
+import { setActiveProfile } from "./demoEngine";
 import {
   mockDecideOffer,
   mockEvaluateVehicle,
@@ -45,8 +46,14 @@ const PROFILE_KEY = "limitini.profileId";
 export const getActiveProfileId = (): string =>
   localStorage.getItem(PROFILE_KEY) ?? rules.defaultPersonaId;
 
-export const setActiveProfileId = (id: string): void =>
+export const setActiveProfileId = (id: string): void => {
   localStorage.setItem(PROFILE_KEY, id);
+  // Mock modda sunucu yok: seçimi demo motoruna da işlemezsek sohbet eski
+  // personanın rakamlarıyla konuşur ve eski personanın adıyla seslenir.
+  if (USE_MOCK) setActiveProfile(id);
+};
+
+if (USE_MOCK) setActiveProfile(getActiveProfileId());
 
 export const getAccessToken = (): string =>
   localStorage.getItem(TOKEN_KEY) ?? "";
@@ -163,6 +170,18 @@ export async function sendChat(input: {
       method: "POST", body: form, headers: authHeaders(),
     }),
   );
+}
+
+/**
+ * Yeni oturum başlatır.
+ *
+ * Canlı modda sunucuda silinecek bir şey yok: oturum kimliği istemcide
+ * unutulunca sonraki mesaj yeni bir oturum açar, eskisi TTL ile düşer
+ * (bkz. session_store.SESSION_TTL_SECONDS). Mock modda durum tarayıcıda
+ * olduğu için demo motorunun sıfırlanması gerekir.
+ */
+export function startNewSession(): void {
+  if (USE_MOCK) resetDemoSession();
 }
 
 export async function fetchPendingNotification(

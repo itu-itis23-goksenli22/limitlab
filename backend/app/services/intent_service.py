@@ -88,29 +88,68 @@ class Intent(str, Enum):
     """"hayır", "yanlış" — bekleyen sorunun önerisini reddeder."""
 
 
+#: Fiyat tablosundaki araç markaları (contracts/price-data/vehicle_prices.json).
+#: Tabloda 40 markanın fiyatı var ama niyet listesinde sekizi vardı: "Peugeot 3008
+#: alsam mı" yazan kullanıcının mesajı, fiyatı elimizde dururken eşleşmeden düşüyordu.
+#: Tek başına kısa ya da Türkçe bir kelimeye benzeyenler (mini, ds) marka adıyla
+#: değil tamlamayla yazılı.
+_VEHICLE_BRANDS: tuple[str, ...] = (
+    "alfa romeo", "audi", "bmw", "chery", "chevrolet", "chrysler", "citroen",
+    "citroën", "cupra", "dacia", "daewoo", "daihatsu", "fiat", "ford", "geely",
+    "honda", "hyundai", "jaguar", "kia", "lada", "lancia", "mazda", "mercedes",
+    "benz", "mini cooper", "mitsubishi", "nissan", "opel", "peugeot", "proton",
+    "renault", "rover", "seat", "skoda", "subaru", "suzuki", "tata", "tofas",
+    "tofaş", "toyota", "volkswagen", "vw", "volvo", "togg", "tesla",
+)
+
+
 #: Niyet -> tetikleyici kökler. Kelime başına uyan kök eşleşir (ek alabilir).
 _KEYWORDS: dict[Intent, tuple[str, ...]] = {
-    Intent.VEHICLE: (
+    Intent.VEHICLE: _VEHICLE_BRANDS + (
         "araba", "arac", "araç", "otomobil", "oto", "tasit", "taşıt",
-        "bmw", "mercedes", "audi", "toyota", "renault", "volkswagen", "fiat", "honda",
         "sifir km", "sıfır km", "ikinci el", "2. el",
+        # Gövde tipi de konuyu belli eder: "suv bakiyorum" araç akışıdır.
+        "suv", "sedan", "hatchback", "station wagon", "kamyonet", "minivan",
+        "pickup", "motosiklet", "motorsiklet", "galeri", "ehliyet",
     ),
     Intent.RESTAURANT: (
         "restoran", "restaurant", "lokanta", "kafe", "cafe", "yemek", "yemeg", "yemeğ",
         "hesap", "hesabi", "hesabı", "hesaba",
         "aksam yemegi", "akşam yemeği", "kahvalti", "kahvaltı", "menu", "menü",
         "garson", "masa", "rezervasyon", "bar", "mekan", "mekân", "kafeterya",
+        # Mutfak/mekân adları: kullanıcı "restoran" demeden "ocakbaşına gidelim"
+        # yazıyor. "tatlı" bilerek yok — sıfat olarak her yerde geçiyor.
+        "brunch", "iftar", "kahve", "pizza", "burger", "doner", "döner", "kebap",
+        "sushi", "steakhouse", "meyhane", "ocakbasi", "ocakbaşı", "pastane",
+        "bistro", "pub", "pideci", "cigkofte", "çiğköfte", "fast food",
+        "disarida ye", "dışarıda ye", "yemege cik", "yemeğe çık",
     ),
     Intent.PRODUCT: (
         "ayakkabi", "ayakkabı", "sneaker", "spor ayakkabi", "bot", "canta", "çanta",
         "saat", "telefon", "laptop", "bilgisayar", "kiyafet", "kıyafet", "ceket",
         "urun", "ürün", "magaza", "mağaza", "vitrin", "alisveris", "alışveriş",
+        # Kullanıcı ürünü kategori adıyla değil, kendi adıyla yazıyor: "kulaklık
+        # bakıyorum" mesajı eşleşmediğinde "tam anlayamadım"a düşüyordu.
+        "gozluk", "gözlük", "kulaklik", "kulaklık", "tablet", "televizyon", "tv",
+        "buzdolab", "camasir makine", "çamaşır makine", "bulasik makine",
+        "bulaşık makine", "supurge", "süpürge", "mobilya", "koltuk", "elbise",
+        "pantolon", "gomlek", "gömlek", "mont", "kaban", "kazak", "tisort",
+        "tişört", "esofman", "eşofman", "parfum", "parfüm", "kozmetik", "makyaj",
+        "playstation", "ps5", "xbox", "konsol", "airpods", "iphone", "macbook",
+        "samsung", "monitor", "monitör", "klavye", "bisiklet", "yuzuk", "yüzük",
+        "kolye", "bileklik", "valiz", "bavul", "sirt cantasi", "sırt çantası",
+        "oyuncak", "kamera", "drone", "fotograf makine", "fotoğraf makine",
     ),
     Intent.LIMIT_QUESTION: (
         "limit", "butce", "bütçe", "ne kadar param", "harcayabilir", "gelirim",
         "borcum", "taksitim", "odeyebilir", "ödeyebilir", "hesabim", "hesabım",
+        "bakiye", "nakit avans", "param ne kadar", "birikimim", "maasim ne",
+        "maaşım ne", "durumum ne", "ne kadarim var", "ne kadarım var",
     ),
-    Intent.GREETING: ("merhaba", "selam", "gunaydin", "günaydın", "iyi aksamlar", "hey"),
+    Intent.GREETING: (
+        "merhaba", "selam", "gunaydin", "günaydın", "iyi aksamlar", "hey",
+        "iyi sabahlar", "naber", "ne haber", "nasilsin", "nasılsın", "alo",
+    ),
     Intent.FINANCIAL_STRESS: (
         "zor yetis", "zor yetiş", "yetisemiyorum", "yetişemiyorum",
         "odeyemiyorum", "ödeyemiyorum", "gecinemiyorum", "geçinemiyorum",
@@ -129,7 +168,11 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "istemiyorum", "istemem", "almayacagim", "almayacağım", "almam",
         "gerek yok", "vazgectim", "vazgeçtim", "ilgilenmiyorum", "bosver", "boşver",
     ),
-    Intent.HELP: ("yardim", "yardım", "nasil calis", "nasıl çalış", "ne yapabilir", "neler yapabilir"),
+    Intent.HELP: (
+        "yardim", "yardım", "nasil calis", "nasıl çalış", "ne yapabilir",
+        "neler yapabilir", "kimsin", "nesin sen", "sen nesin", "ne ise yara",
+        "ne işe yara", "nasil kullan", "nasıl kullan", "ne yapiyorsun",
+    ),
     # Küfür ve hakaret. Liste bilerek "sik" gibi çıplak köklerden kaçınıyor:
     # normalize edilmiş metinde "şikâyet" -> "sikayet" olduğu için o kök masum
     # cümleleri yakalıyordu. Kısa olanlar (`got`, `bok`, `oc`, `aq`) tam kelime
@@ -230,6 +273,11 @@ _EXACT_ONLY: frozenset[str] = frozenset(
         # değil, "olur" -> "olursa" değil, "yok" -> "yokuş" değil.
         "tamam", "olur", "dogru", "doğru", "tabi", "tabii", "he", "oyle", "öyle",
         "peki", "yok", "hayir", "hayır", "kabul", "tsk",
+        # Yeni köklerin kısa/çok anlamlı olanları: "mont" -> "montaj" değil,
+        # "konsol" -> "konsolosluk" değil, "kahve" -> "kahverengi" değil,
+        # "seat" -> "seattle" değil, "tata" -> "tatava" değil.
+        "tv", "suv", "ps5", "kia", "seat", "tata", "lada", "vw", "benz",
+        "mont", "konsol", "kahve", "pub", "alo",
     }
 )
 

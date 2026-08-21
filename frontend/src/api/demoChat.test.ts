@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { demoChat } from "./demoChat";
+import { afterEach, describe, expect, it } from "vitest";
+import { demoChat, resetDemoSession } from "./demoChat";
+import { setActiveProfile } from "./demoEngine";
 
 /**
  * Sahne ön elemesi: asistan "bu ne?" diye sormadan önce fotoğrafa bakmalı.
@@ -152,5 +153,77 @@ describe("onay ve nezaket", () => {
 
     expect(res.restaurantAnalysis?.district).not.toBe("evet");
     expect(res.clarificationField).not.toBe("district");
+  });
+});
+
+describe("yeni oturum", () => {
+  it("bekleyen soruyu ve senaryoyu temizler", async () => {
+    // Sıfırlanmazsa "yeni sohbet" eski akışın ortasında devam ediyor: kullanıcı
+    // hiç fotoğraf yüklemeden araç akışının bekleyen sorusuyla karşılaşıyordu.
+    const once = await demoChat({ image: foto("bmw_3series.png") });
+    expect(once.needsClarification).toBe(true);
+
+    resetDemoSession();
+    const sonra = await demoChat({ message: "merhaba" });
+
+    expect(sonra.scenario).toBeNull();
+    expect(sonra.needsClarification).toBe(false);
+    expect(sonra.vehicleAnalysis).toBeNull();
+  });
+
+  it("sıfırlamadan sonra yüklenen fotoğraf yeni akışı başlatır", async () => {
+    await demoChat({ image: foto("bmw_3series.png") });
+    resetDemoSession();
+    const res = await demoChat({ image: foto("nike_air_force.png") });
+
+    expect(res.scenario).toBe("product");
+    expect(res.productAnalysis?.brand).toBe("Nike");
+  });
+});
+
+describe("müşteriye adıyla seslenme", () => {
+  // Demo derlemesinde sunucu yok: hitap eden de, personayı bilen de bu motor.
+  afterEach(() => {
+    setActiveProfile("orta");
+    resetDemoSession();
+  });
+
+  it("karşılama ve teşekkür seçili müşterinin adını kullanır", async () => {
+    setActiveProfile("dar");
+
+    expect((await demoChat({ message: "merhaba" })).message).toContain("Elif");
+    expect((await demoChat({ message: "teşekkürler" })).message).toContain("Elif");
+  });
+
+  it("kararı adla açar ama karar kartının başlığına dokunmaz", async () => {
+    setActiveProfile("genis");
+    await demoChat({ image: foto("nike_air_force.png"), message: "ayakkabı" });
+
+    const res = await demoChat({ message: "4500" });
+
+    expect(res.message.startsWith("Ayla,")).toBe(true);
+    expect(res.decision?.headline.startsWith("Ayla")).toBe(false);
+  });
+
+  it("persona değişince eski müşterinin adıyla seslenmez", async () => {
+    setActiveProfile("emekli");
+    const mehmet = await demoChat({ message: "merhaba" });
+
+    setActiveProfile("serbest");
+    const deniz = await demoChat({ message: "merhaba" });
+
+    expect(mehmet.message).toContain("Mehmet");
+    expect(deniz.message).toContain("Deniz");
+    expect(deniz.message).not.toContain("Mehmet");
+  });
+
+  it("limit özeti seçili müşterinin adı ve rakamlarıyla okunur", async () => {
+    setActiveProfile("dar");
+
+    const res = await demoChat({ message: "limitim ne kadar" });
+
+    expect(res.message.startsWith("Elif,")).toBe(true);
+    expect(res.message).toContain("8.000 TL");
+    expect(res.message).not.toContain("32.000 TL");
   });
 });

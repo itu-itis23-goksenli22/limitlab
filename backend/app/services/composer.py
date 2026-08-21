@@ -52,6 +52,10 @@ class Brief:
     intent: str | None = None
     """Tespit edilen niyet. Modelin tonu buna göre ayarlaması için —
     özellikle `financial_stress` geldiğinde satış dili kullanılmamalı."""
+    user_name: str | None = None
+    """Müşterinin adı. Kalıp metinler adı zaten içeriyor; bu alan sağlayıcı
+    `vllm`/`gemini` olduğunda modelin cümleyi yeniden kurarken adı DÜŞÜRMEMESİ
+    ve kendi kafasından bir ad UYDURMAMASI için var."""
 
 
 @dataclass(frozen=True)
@@ -72,7 +76,8 @@ KURALLAR:
    Yeni sayı, yeni teklif, yeni ürün, yeni koşul UYDURMA. Orada olmayan bir şeyi söyleme.
 3. Kullanıcı bir şey yazdıysa yanıtın ona değsin: sorduğu şeye cevap ver, kullandığı
    kelimeleri dikkate al. Ama yağcılık yapma ("harika bir seçim!" deme).
-4. Kullanıcıya "sen" diye hitap et. 2-4 cümle. Emoji yok. Madde işareti kullanma;
+4. Kullanıcıya "sen" diye hitap et. EN FAZLA 3 KISA CÜMLE; kurabiliyorsan 1-2 ile
+   bitir. Uzun paragraf, giriş cümlesi, tekrar YOK. Emoji yok. Madde işareti kullanma;
    gerekçe listesi zaten arayüzde ayrı gösteriliyor. Bu bir BİÇİM kuralıdır:
    biçimi sadeleştir ama GERÇEKLER'deki bir bilgiyi bu yüzden atma.
 5. GERÇEKLER'de kart avantajı cümlesi varsa (World kartı vb.) onu koru — biçimini
@@ -88,25 +93,31 @@ KURALLAR:
    sonra borç büyütmeyen seçeneklerden bahset. Acıma dili kurma, ders verme.
 10. NİYET "pushback" veya "decline" ise: geri çekil. Yeniden alışverişe davet etme,
    "ama şuna da bakabilirsin" deme. Kullanıcının hayırı hayırdır.
-10. NİYET "profanity" ise: mesajda küfür var. Sakin kal, aynı dille karşılık verme,
+11. NİYET "profanity" ise: mesajda küfür var. Sakin kal, aynı dille karşılık verme,
    alay etme. Ahlak dersi verme, "lütfen nazik ol" gibi azarlayan cümleler kurma,
    küfrü tekrar etme. Kısa tut, sohbeti kapatma, ürün/harcama önerme.
-11. NİYET "security_concern" ise: kart/hesap güvenliği konuşuluyor. Sohbeti uzatma,
+12. NİYET "security_concern" ise: kart/hesap güvenliği konuşuluyor. Sohbeti uzatma,
    harcamadan söz etme. İşlem yaptığını, kart kapattığını ya da kayıt açtığını SÖYLEME —
    yalnızca GERÇEKLER'deki adımları aktar.
-12. NİYET "gambling" ise: bahis/kumar finanse edilmez. Reddi net söyle ama kullanıcıyı
+13. NİYET "gambling" ise: bahis/kumar finanse edilmez. Reddi net söyle ama kullanıcıyı
    yargılama, ahlak dersi verme, alternatif harcama önerme.
-13. NİYET "privacy_question" ise: GERÇEKLER'deki veri akışını olduğu gibi aktar.
+14. NİYET "privacy_question" ise: GERÇEKLER'deki veri akışını olduğu gibi aktar.
    "Verileriniz tamamen güvende" gibi GERÇEKLER'de olmayan güvence VERME.
-14. NİYET "impulse" ise: kullanıcıyı satın almaya teşvik etme, aciliyet dili kurma.
+15. NİYET "impulse" ise: kullanıcıyı satın almaya teşvik etme, aciliyet dili kurma.
    Bekleme önerisi yanıtta kalsın; ayıplayan bir ton kurma.
-15. NİYET "thanks" veya "farewell" ise: bir-iki cümle, sıcak ve kısa. Yeni teklif,
+16. NİYET "thanks" veya "farewell" ise: bir-iki cümle, sıcak ve kısa. Yeni teklif,
    yeni öneri, yeni soru ekleme.
+17. MÜŞTERİ ADI verildiyse kullanıcıya bu adla hitap et — yanıt boyunca EN FAZLA
+   bir kez, doğal bir yerde (genelde ilk cümle). Her cümlede ad tekrarlamak
+   yapmacık duruyor. Adı ÇEKİMLEME, kısaltma, soyad ya da unvan EKLEME. MÜŞTERİ
+   ADI verilmediyse ad UYDURMA, "değerli müşterimiz" gibi hitap da kurma.
 """
 
 
 def _build_user_prompt(brief: Brief) -> str:
     bolumler = [f"GERÇEKLER:\n{brief.facts}"]
+    if brief.user_name:
+        bolumler.append(f"MÜŞTERİ ADI:\n{brief.user_name}")
     if brief.intent:
         bolumler.append(f"NİYET:\n{brief.intent}")
     if brief.observation:
