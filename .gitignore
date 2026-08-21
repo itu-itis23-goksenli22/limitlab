@@ -34,3 +34,6 @@ uploads/
 contracts/price-data/raw/
 contracts/price-data/raw2026/
 *.swp
+
+# pptx üretimi sırasında açılan geçici şablon dizini
+docs/sunum/.calisma/
