@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+from datetime import date
 from pathlib import Path
 from typing import Protocol
 
@@ -237,6 +238,9 @@ class MockVLMClient:
     def _match_product_case_id(self, filename: str) -> str:
         name = filename.lower()
         keywords: list[tuple[tuple[str, ...], str]] = [
+            # Yerli marka: küresel logosu yok, model tanıyamıyor. Canlı kayıttaki
+            # gerilemenin senaryosu (bkz. contracts/test-cases/product_cases.json).
+            (("yerli", "boa", "local"), "local_brand_sneaker"),
             (("nologo", "generic", "jenerik"), "no_brand_visible"),
             (("logo",), "brand_clear_model_unclear"),
             (("blurry", "bulanik"), "blurry_product"),
@@ -361,6 +365,34 @@ def _load_system_prompt(path: Path) -> str:
     return prompt.strip()
 
 
+#: Türkçe ay adları — `locale` kurulumuna bağlı kalmamak için elle.
+_AYLAR = (
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+)
+
+
+def bugun() -> str:
+    """Bugünün tarihi, "21 Ağustos 2026" biçiminde."""
+    t = date.today()
+    return f"{t.day} {_AYLAR[t.month - 1]} {t.year}"
+
+
+def resolve_prompt(prompt: str) -> str:
+    """Prompt'taki `{{TARIH}}` yer tutucusunu bugünün tarihiyle değiştirir.
+
+    ÇAĞRI ANINDA yapılır, yükleme anında değil: istemci nesnesi süreç boyunca
+    yaşıyor ve tarih yükleme anında gömülseydi uzun süre ayakta kalan sunucuda
+    eskirdi.
+
+    `.format()` kullanılamaz — prompt metni şema örneği olarak süslü parantez
+    içeriyor ve `.format()` onları yer tutucu sanıp patlıyor.
+    """
+    if "{{TARIH}}" not in prompt:
+        return prompt
+    return prompt.replace("{{TARIH}}", bugun())
+
+
 def _guided_schema(path: Path) -> dict:
     """Yapılandırılmış çıktı için sadeleştirilmiş şema.
 
@@ -437,6 +469,8 @@ class RealVLMClient:
         return payload
 
     def _chat(self, step: str, system_prompt: str, image_bytes: bytes, schema: dict) -> str:
+        # Tarih çıpası çağrı anında çözülür (bkz. resolve_prompt).
+        system_prompt = resolve_prompt(system_prompt)
         payload = self._build_payload(system_prompt, image_bytes, schema)
 
         with trace.call(

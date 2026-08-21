@@ -35,6 +35,7 @@ from app.services import (
     geo_service,
     intent_service,
     price_service,
+    product_price_service,
     session_store,
     trace,
     user_profile,
@@ -88,6 +89,15 @@ class _Turn:
     profile_id: str | None = None
     """Seçili persona (demo). Oturuma yazılır ki karar motoru aynı profille koşsun."""
 
+    @property
+    def name(self) -> str:
+        """Asistanın bu turda hitap edeceği ad.
+
+        Persona bilinmiyorsa varsayılana düşer (`get_profile`), yani ad her
+        zaman doludur — "kullanıcı" gibi genel bir sözcüğe düşmüyoruz.
+        """
+        return user_profile.get_profile(self.profile_id).first_name
+
 
 def _voice(
     facts: str, question: str | None, turn: _Turn, scenario: Scenario | None = None
@@ -105,6 +115,7 @@ def _voice(
             observation=turn.observation,
             scenario=scenario.value if scenario else None,
             intent=turn.intent.value if turn.intent else None,
+            user_name=turn.name,
         ),
         turn.settings,
     )
@@ -186,12 +197,22 @@ def _chat(
         f"{intent.value} (kural motoru)" if intent else "eşleşme yok — kural motoru",
     )
 
-    # Persona oturuma işlenir: karar motoru hep oturumdakiyle çalışır.
+    # Persona oturum AÇILIRKEN sabitlenir; sonradan gelen farklı bir profileId
+    # yok sayılır. Konuşmanın ortasında profil değişince ilk turların kararı bir
+    # kişiye, sonrakiler başkasına ait oluyordu: aynı sohbette "limitin 8.000 TL"
+    # deyip iki mesaj sonra 250.000 TL üzerinden taksit hesaplıyorduk. Profil
+    # değiştirmek isteyen yeni oturum açar (arayüzde seçici de kilitleniyor).
     if profileId and sessionId:
         session = session_store.get(sessionId)
         if session is not None and session.profile_id != profileId:
-            session.profile_id = user_profile.get_profile(profileId).profile_id
-            session_store.save(session)
+            logger.info(
+                "Oturum %s personası sabit (%s); istenen '%s' yok sayıldı.",
+                sessionId, session.profile_id, profileId,
+            )
+            trace.step(
+                "Persona değişikliği yok sayıldı",
+                f"oturum {session.profile_id}, istenen {profileId}",
+            )
 
     if image is not None:
         trace.step("Fotoğraflı mesaj", image.filename or "isimsiz dosya")
@@ -358,11 +379,21 @@ def _analyze(
 
         if scenario is Scenario.PRODUCT:
             analysis = client.analyze_product(data, filename)
+            # Fiyat modelin tahmininden DEĞİL, emsal ilanlardan çözülür.
+            urun_fiyati = product_price_service.resolve(analysis, settings)
             session = session_store.save(
-                ProductSession(session_id=sid, analysis=analysis, profile_id=pid)
+                ProductSession(
+                    session_id=sid,
+                    analysis=analysis,
+                    price=urun_fiyati,
+                    profile_id=pid,
+                )
             )
             return _from_product(
-                flow.product_response(session, conversation.build_product_message(analysis)), turn
+                flow.product_response(
+                    session, conversation.build_product_message(analysis, urun_fiyati)
+                ),
+                turn,
             )
 
         if scenario is Scenario.VEHICLE:
@@ -411,11 +442,13 @@ def _handle_text(
 ) -> ChatResponse:
     session = session_store.get(session_id) if session_id else None
 
-    # Persona: istekte gelen açık seçim önce, yoksa oturuma yazılmış olan.
-    # Metin yanıtları da ("limitim ne kadar", parasal zorluk) kullanıcının
-    # seçtiği profille konuşmalı — yoksa "Dar Bütçe" seçili kullanıcıya
-    # "Orta Gelir"in 65.000 TL geliri okunuyordu.
-    etkin_profil = profile_id or (session.profile_id if session is not None else None)
+    # Persona: oturum varsa ONUN profili, yoksa istekte gelen seçim. Metin
+    # yanıtları da ("limitim ne kadar", parasal zorluk) kullanıcının profiliyle
+    # konuşmalı — yoksa "Elif" seçili kullanıcıya "Zeynep"in 65.000 TL geliri
+    # okunuyordu. Sıra oturumdan yana: persona oturum açılırken sabitleniyor
+    # (bkz. `_chat`), dolayısıyla sonradan gelen profileId kararı değiştirmiyor;
+    # metin onu dinlerse aynı sohbette kararla hitap farklı kişiye ait olurdu.
+    etkin_profil = (session.profile_id if session is not None else None) or profile_id
 
     turn = _Turn(
         settings=settings or get_settings(),
@@ -441,8 +474,8 @@ def _handle_text(
 
     if intent is Intent.GREETING:
         return _plain(
-            "Merhaba! Gözüne kestirdiğin bir ürünün, aracın ya da oturduğun mekânın "
-            "fotoğrafını yükle; ne olduğunu tahmin edip bütçene uyup uymadığına bakalım.",
+            f"Merhaba {turn.name}! Ne almayı düşündüğünü yaz ya da fotoğrafını gönder; "
+            "bütçene uyup uymadığına birlikte bakalım.",
             turn,
             session_id,
         )
@@ -451,15 +484,12 @@ def _handle_text(
         return _plain(conversation.build_impulse_message(), turn, session_id)
 
     if intent is Intent.THANKS:
-        return _plain(conversation.build_thanks_message(), turn, session_id)
+        return _plain(conversation.build_thanks_message(turn.name), turn, session_id)
 
     if intent is Intent.HELP:
         return _plain(
-            "Üç şey yapabilirim:\n"
-            "• Ürün fotoğrafı → tanır, fiyatını doğrular, alabilirliğini hesaplar\n"
-            "• Araç fotoğrafı → sıfır/2. el aralığı ve taşıt kredisi taksiti\n"
-            "• Mekân fotoğrafı → kişi başı hesap tahmini ve ödeme çözümleri\n"
-            "Limitini de sorabilirsin.",
+            "Ürün, araç ya da mekân fotoğrafı gönder: ne olduğunu tanıyıp fiyatını "
+            "doğrular, bütçene uyup uymadığını hesaplarım. Limitini de sorabilirsin.",
             turn,
             session_id,
         )
@@ -519,7 +549,7 @@ def _interrupt(intent: Intent, turn: _Turn, session_id: str | None) -> ChatRespo
             turn.settings.vlm_provider, session_store.SESSION_TTL_SECONDS // 3600
         )
     elif intent is Intent.FAREWELL:
-        facts = conversation.build_farewell_message()
+        facts = conversation.build_farewell_message(turn.name)
     elif intent is Intent.PUSHBACK:
         facts = conversation.build_pushback_message()
     elif intent is Intent.DECLINE:
@@ -573,7 +603,7 @@ def _plain(
     )
 
 
-def _courtesy_text(intent: Intent | None, oneri_var: bool) -> str | None:
+def _courtesy_text(intent: Intent | None, oneri_var: bool, name: str | None = None) -> str | None:
     """Bekleyen soruya **değer sayılmayacak** mesajların karşılığı.
 
     None dönerse mesaj sorunun yanıtı olarak işlenir. Bu ayrım olmadan "evet"
@@ -591,12 +621,62 @@ def _courtesy_text(intent: Intent | None, oneri_var: bool) -> str | None:
     if intent is Intent.NEGATE:
         return "Tamam, düzeltelim."
     if intent is Intent.THANKS:
-        return conversation.build_thanks_message()
+        return conversation.build_thanks_message(name)
     if intent is Intent.GREETING:
-        return "Merhaba!"
+        return f"Merhaba {name}!" if name else "Merhaba!"
     if intent is Intent.IMPULSE:
         return conversation.build_impulse_message()
     return None
+
+
+#: Serbest metinle yanıtlanan AD alanları. Sayısal alanlar (fiyat, kişi sayısı)
+#: ve düğmeyle seçilenler (sıfır/2. el) kendi denetimlerinden geçiyor.
+_NAME_FIELDS = frozenset({"brand", "productName", "model", "venue", "district"})
+
+
+def _respond(session: Session, message: str, turn: _Turn) -> ChatResponse:
+    """Oturumun o anki hâlinden zarf üretir — bekleyen soru neyse onu sorar."""
+    if isinstance(session, ProductSession):
+        return _from_product(flow.product_response(session, message), turn)
+    if isinstance(session, RestaurantSession):
+        return _from_restaurant(flow.restaurant_response(session, message), turn)
+    return _from_vehicle(flow.vehicle_response(session, message), turn)
+
+
+def _guard_name_answer(
+    session: Session, field: str, message: str, turn: _Turn
+) -> ChatResponse | None:
+    """Ad sorusuna gelen metni, alana YAZMADAN önce eler.
+
+    None dönerse metin alanın değeri olarak işlenebilir.
+
+    Bu denetim olmadan bekleyen soru sırasında yazılan her cümle marka/model/mekân
+    adı oluyordu: "400e ayakkabı kaldı be" fiyat yakınması markaya geçip ürün adını
+    "400e ayakkabı kaldı be Geleneksel Deri Yemeni" yapıyor, metin üreticiye
+    "GERÇEKLER'i değiştirme" dendiği için de kullanıcıya aynen geri okunuyordu.
+    """
+    if field not in _NAME_FIELDS:
+        return None
+
+    if flow.reads_as_unknown(message):
+        trace.step("Bekleyen soru düştü", f"{field} · kullanıcı bilmiyor")
+        flow.drop_clarification(session)
+        return _respond(session, "Sorun değil, bu bilgi olmadan devam edelim.", turn)
+
+    if flow.reads_as_name(message):
+        return None
+
+    # İkinci kez ad gelmediyse ısrar etmeyiz: soru düşer, akış bir sonraki adıma
+    # geçer. Aksi hâlde aynı cümleyi tekrarlayan kullanıcı soruya kilitleniyor.
+    session.rejected_names += 1
+    if session.rejected_names >= 2:
+        trace.step("Bekleyen soru düştü", f"{field} · ad gelmedi (2. deneme)")
+        flow.drop_clarification(session)
+        return _respond(session, "Adını geçelim, gerisini birlikte netleştirelim.", turn)
+
+    trace.step("Ad yanıtı sayılmadı", f"{field} · ad gibi okunmuyor")
+    session_store.save(session)
+    return _respond(session, "Bunu ad olarak kaydetmedim, yanlış anlamış olabilirim.", turn)
 
 
 def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse | None:
@@ -613,10 +693,13 @@ def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse
         if field is None:
             return None
         oneri = flow.product_suggested_price(session, field)
-        karsilik = _courtesy_text(intent, oneri is not None)
+        karsilik = _courtesy_text(intent, oneri is not None, turn.name)
         if karsilik is not None:
             trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
             return _from_product(flow.product_response(session, karsilik), turn)
+        koruma = _guard_name_answer(session, field.value, message, turn)
+        if koruma is not None:
+            return koruma
         trace.step("Bekleyen soru yanıtlandı", f"ürün · {field.value}")
         if field.value == "price":
             tutar = oneri if intent is Intent.AFFIRM else flow.parse_amount(message)
@@ -628,10 +711,13 @@ def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse
         if field is None:
             return None
         oneri = _restaurant_suggestion(session, field.value)
-        karsilik = _courtesy_text(intent, oneri is not None)
+        karsilik = _courtesy_text(intent, oneri is not None, turn.name)
         if karsilik is not None:
             trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
             return _from_restaurant(flow.restaurant_response(session, karsilik), turn)
+        koruma = _guard_name_answer(session, field.value, message, turn)
+        if koruma is not None:
+            return koruma
         trace.step("Bekleyen soru yanıtlandı", f"mekân · {field.value}")
         deger = str(oneri) if intent is Intent.AFFIRM else message
         return _from_restaurant(_restaurant_clarify(session, field.value, deger), turn)
@@ -642,10 +728,13 @@ def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse
             return None
         # Araç akışında onaylanacak tek bir öneri yok: fiyat sorulur, sıfır/2. el
         # hızlı yanıt düğmeleriyle seçilir.
-        karsilik = _courtesy_text(intent, False)
+        karsilik = _courtesy_text(intent, False, turn.name)
         if karsilik is not None:
             trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
             return _from_vehicle(flow.vehicle_response(session, karsilik), turn)
+        koruma = _guard_name_answer(session, field.value, message, turn)
+        if koruma is not None:
+            return koruma
         trace.step("Bekleyen soru yanıtlandı", f"araç · {field.value}")
         return _from_vehicle(_vehicle_clarify(session, field.value, message), turn)
 
@@ -690,12 +779,13 @@ def _vehicle_clarify(session: VehicleSession, field: str, value: str):
 
 def _limit_summary(profile_id: str | None = None) -> str:
     p = user_profile.get_profile(profile_id)
-    return (
+    return conversation.address(
+        p.first_name,
         f"Kullanılabilir hazır limitin {conversation.format_try(p.available_limit)} "
         f"(toplam {conversation.format_try(p.total_limit)}).\n"
         f"Aylık {conversation.format_try(p.monthly_income)} gelirin var; gider ve mevcut "
         f"taksitler sonrası {conversation.format_try(p.disposable_income)} nefes payı kalıyor.\n"
-        f"Ön onaylı limit artırım kapasiten {conversation.format_try(p.max_limit_increase)}."
+        f"Ön onaylı limit artırım kapasiten {conversation.format_try(p.max_limit_increase)}.",
     )
 
 
@@ -709,6 +799,7 @@ def _from_product(inner, turn: _Turn) -> ChatResponse:
         message=soylenen.message,
         scenario=Scenario.PRODUCT,
         productAnalysis=inner.analysis,
+        productPrice=inner.price,
         decision=inner.decision,
         needsClarification=inner.needsClarification,
         clarificationField=inner.clarificationField.value if inner.clarificationField else None,

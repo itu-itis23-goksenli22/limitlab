@@ -7,7 +7,7 @@ from enum import Enum
 from pydantic import BaseModel
 
 from app.models.decision import DecisionModel
-from app.models.product import ProductAnalysis
+from app.models.product import ProductAnalysis, ProductPriceRange
 from app.models.restaurant import RestaurantAnalysis
 from app.models.trace import TurnTrace
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
@@ -41,6 +41,11 @@ class ChatResponse(BaseModel):
     vehicleAnalysis: VehicleAnalysis | None = None
     restaurantAnalysis: RestaurantAnalysis | None = None
     price: PriceRange | None = None
+    """Araç fiyat aralığı."""
+    productPrice: ProductPriceRange | None = None
+    """Ürün fiyat aralığı — emsal ilanlardan ya da statik segment tablosundan.
+    Araçtakiyle aynı zarfta ayrı alan: iki senaryonun aralık biçimi farklı
+    (araçta sıfır/2. el, üründe tek aralık)."""
     confirmedPrice: float | None = None
     condition: VehicleCondition | None = None
     """Araç akışında kullanıcının seçtiği sıfır/2. el tercihi."""

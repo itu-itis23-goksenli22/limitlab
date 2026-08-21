@@ -26,7 +26,7 @@ from app.models.product import (
     ProductClarifyRequest,
 )
 from app.models.vehicle import Confidence
-from app.services import conversation, flow, session_store
+from app.services import conversation, flow, product_price_service, session_store
 from app.services.session_store import ProductSession
 from app.services.upload import read_image
 from app.services.vlm_client import VLMError, build_vlm_client
@@ -50,23 +50,30 @@ def analyze(
         logger.error("VLM çağrısı başarısız: %s", exc)
         raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
 
+    # Fiyat modelin tahmininden DEĞİL, emsal ilanlardan çözülür.
+    price = product_price_service.resolve(analysis, settings)
+
     session = session_store.save(
         ProductSession(
             session_id=sessionId or session_store.new_session_id(),
             analysis=analysis,
+            price=price,
         )
     )
 
     logger.info(
-        "product/analyze: session=%s brand=%s name=%s confidence=%s clarify=%s",
+        "product/analyze: session=%s brand=%s name=%s confidence=%s clarify=%s fiyat=%s",
         session.session_id,
         analysis.brand,
         analysis.productName,
         analysis.confidence.value,
         analysis.needsClarification,
+        price.basis.value if price else "yok",
     )
 
-    return flow.product_response(session, conversation.build_product_message(analysis))
+    return flow.product_response(
+        session, conversation.build_product_message(analysis, price)
+    )
 
 
 @router.post("/clarify", response_model=ProductAnalyzeResponse)
@@ -87,11 +94,22 @@ def clarify(payload: ProductClarifyRequest) -> ProductAnalyzeResponse:
     else:
         analysis.productName = value
 
-    # Kullanıcı bilgiyi kendisi verdi: artık tahmin değil, kesin bilgi.
-    analysis.confidence = Confidence.HIGH
+    # Kullanıcı ürünü adlandırdı: KİMLİK artık tahmin değil. Ama bu alan fiyat
+    # tahminini de kapsıyor ve fiyat aralığı değişmedi — marka yanıtıyla "high"
+    # demek, 400-800 TL gibi iki katlık bir aralığı kesinleşmiş göstermek oluyordu.
+    # Prompt'un kendi ölçüsü de bu yönde: 2 kattan geniş aralık zaten "low"
+    # demek (contracts/prompts/product_analysis_v1.md § 1, kural 3). Aralık darsa
+    # yükseltiriz; değilse orta seviyede kalır, fiyat bir sonraki adımda zaten
+    # kullanıcıya doğrulatılıyor.
+    dar_aralik = analysis.price_spread is not None and analysis.price_spread <= 1.5
+    analysis.confidence = Confidence.HIGH if dar_aralik else Confidence.MEDIUM
     analysis.needsClarification = False
     analysis.clarificationField = None
     analysis.clarificationQuestion = None
+
+    # Yeni bilgiyle emsal araması BAŞTAN yapılır: markayı sormanın tek amacı
+    # tahmini düzeltmekti, yoksa kullanıcı aynı yanlış çıpayı onaylıyordu.
+    flow.refresh_product_price(session)
     session_store.save(session)
 
     message = f"Teşekkürler — {analysis.display_name} olarak güncelledim."

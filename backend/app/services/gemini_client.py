@@ -43,6 +43,7 @@ from app.services.vlm_client import (
     parse_restaurant_output,
     parse_scene_output,
     parse_vlm_output,
+    resolve_prompt,
 )
 
 logger = logging.getLogger(__name__)
@@ -159,6 +160,8 @@ class GeminiVLMClient:
         }
 
     def _generate(self, step: str, system_prompt: str, image_bytes: bytes, schema: dict) -> str:
+        # Tarih çıpası çağrı anında çözülür (bkz. vlm_client.resolve_prompt).
+        system_prompt = resolve_prompt(system_prompt)
         payload = self._build_payload(system_prompt, image_bytes, schema)
 
         with trace.call(

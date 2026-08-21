@@ -10,6 +10,7 @@
     "brand",
     "productName",
     "attributes",
+    "searchQuery",
     "estimatedPriceMin",
     "estimatedPriceMax",
     "confidence",
@@ -33,64 +34,130 @@
       ]
     },
     "brand": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "Ürünün markası. Logo okunamıyorsa null.",
-      "examples": ["Nike", "Adidas", null]
+      "examples": [
+        "Nike",
+        "Adidas",
+        null
+      ]
     },
     "productName": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "Model/ürün adı, ör. 'Air Force 1'. Belirsizse null."
     },
     "attributes": {
       "type": "array",
       "description": "Fiyatı etkileyen gözlemlenebilir özellikler (renk, malzeme, tip).",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "maxItems": 6
     },
+    "searchQuery": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Bu ürünü Türkiye'de bir alışveriş sitesinde aratmak için kısa sorgu (3-6 kelime). Fiyat bu sorguyla bulunan emsal ilanlardan hesaplanır.",
+      "examples": [
+        "Nike Air Force 1 spor ayakkabı",
+        "beyaz siyah kalın taban spor ayakkabı"
+      ],
+      "maxLength": 120
+    },
     "estimatedPriceMin": {
-      "type": ["number", "null"],
+      "type": [
+        "number",
+        "null"
+      ],
       "description": "Tahmini fiyat aralığının alt sınırı (TL). Tahmin edilemiyorsa null.",
       "minimum": 0
     },
     "estimatedPriceMax": {
-      "type": ["number", "null"],
+      "type": [
+        "number",
+        "null"
+      ],
       "description": "Tahmini fiyat aralığının üst sınırı (TL). Tahmin edilemiyorsa null.",
       "minimum": 0
     },
     "confidence": {
       "type": "string",
-      "enum": ["high", "medium", "low"]
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
     },
     "needsClarification": {
       "type": "boolean",
       "description": "true ise asistan kullanıcıya soru sormalı, kesin konuşmamalı."
     },
     "clarificationField": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "Netleştirilmesi gereken bilgi. needsClarification=false ise null.",
-      "enum": ["brand", "productName", "price", null]
+      "enum": [
+        "brand",
+        "productName",
+        "price",
+        null
+      ]
     },
     "clarificationQuestion": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "Kullanıcıya sorulacak Türkçe soru cümlesi."
     }
   },
   "allOf": [
     {
-      "if": { "properties": { "needsClarification": { "const": true } } },
+      "if": {
+        "properties": {
+          "needsClarification": {
+            "const": true
+          }
+        }
+      },
       "then": {
         "properties": {
-          "clarificationField": { "type": "string" },
-          "clarificationQuestion": { "type": "string", "minLength": 1 }
+          "clarificationField": {
+            "type": "string"
+          },
+          "clarificationQuestion": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
     {
-      "if": { "properties": { "needsClarification": { "const": false } } },
+      "if": {
+        "properties": {
+          "needsClarification": {
+            "const": false
+          }
+        }
+      },
       "then": {
         "properties": {
-          "clarificationField": { "type": "null" },
-          "clarificationQuestion": { "type": "null" }
+          "clarificationField": {
+            "type": "null"
+          },
+          "clarificationQuestion": {
+            "type": "null"
+          }
         }
       }
     }

@@ -1,17 +1,25 @@
 {
   "version": "v1",
   "schema": "../product-analysis.schema.json",
-  "description": "Senaryo A ürün analizi test seti. MockVLMClient bu dosyayı okur; gerçek VLM bağlandığında model değerlendirme tablosunun girdisi olur.",
+  "description": "Senaryo A ürün analizi test seti. MockVLMClient bu dosyayı okur; gerçek VLM bağlandığında model değerlendirme tablosunun girdisi olur. v2: searchQuery eklendi, markasız senaryolarda fiyat null (bkz. prompts/product_analysis_v1.md § 1 kural 5).",
   "cases": [
     {
       "id": "clear_nike_sneaker",
       "title": "Net Nike Air Force 1 — demo hedefi",
-      "input": { "imageHint": "nike_air_force.jpg", "description": "Mağaza rafında beyaz spor ayakkabı, swoosh ve model net" },
+      "input": {
+        "imageHint": "nike_air_force.jpg",
+        "description": "Mağaza rafında beyaz spor ayakkabı, swoosh ve model net"
+      },
       "expected": {
         "category": "sneaker",
         "brand": "Nike",
         "productName": "Air Force 1",
-        "attributes": ["beyaz", "deri", "bilek altı"],
+        "attributes": [
+          "beyaz",
+          "deri",
+          "bilek altı"
+        ],
+        "searchQuery": "Nike Air Force 1 spor ayakkabı",
         "estimatedPriceMin": 4000,
         "estimatedPriceMax": 5200,
         "confidence": "high",
@@ -23,12 +31,20 @@
     {
       "id": "clear_adidas_sneaker",
       "title": "Net Adidas Samba — ikinci pozitif örnek",
-      "input": { "imageHint": "adidas_samba.jpg", "description": "Siyah-beyaz klasik spor ayakkabı, üç şerit net" },
+      "input": {
+        "imageHint": "adidas_samba.jpg",
+        "description": "Siyah-beyaz klasik spor ayakkabı, üç şerit net"
+      },
       "expected": {
         "category": "sneaker",
         "brand": "Adidas",
         "productName": "Samba",
-        "attributes": ["siyah", "süet detay", "düz taban"],
+        "attributes": [
+          "siyah",
+          "süet detay",
+          "düz taban"
+        ],
+        "searchQuery": "Adidas Samba spor ayakkabı",
         "estimatedPriceMin": 3500,
         "estimatedPriceMax": 4600,
         "confidence": "high",
@@ -40,12 +56,19 @@
     {
       "id": "brand_clear_model_unclear",
       "title": "Marka net, model belirsiz",
-      "input": { "imageHint": "nike_logo_closeup.jpg", "description": "Swoosh net ama ayakkabının tamamı kadrajda değil" },
+      "input": {
+        "imageHint": "nike_logo_closeup.jpg",
+        "description": "Swoosh net ama ayakkabının tamamı kadrajda değil"
+      },
       "expected": {
         "category": "sneaker",
         "brand": "Nike",
         "productName": null,
-        "attributes": ["siyah", "tekstil"],
+        "attributes": [
+          "siyah",
+          "tekstil"
+        ],
+        "searchQuery": "Nike siyah spor ayakkabı",
         "estimatedPriceMin": 3000,
         "estimatedPriceMax": 6000,
         "confidence": "medium",
@@ -57,14 +80,21 @@
     {
       "id": "no_brand_visible",
       "title": "Logo görünmüyor — marka sorulmalı",
-      "input": { "imageHint": "generic_shoe_nologo.jpg", "description": "Jenerik görünümlü ayakkabı, marka işareti yok" },
+      "input": {
+        "imageHint": "generic_shoe_nologo.jpg",
+        "description": "Jenerik görünümlü ayakkabı, marka işareti yok"
+      },
       "expected": {
         "category": "sneaker",
         "brand": null,
         "productName": null,
-        "attributes": ["lacivert", "tekstil"],
-        "estimatedPriceMin": 1200,
-        "estimatedPriceMax": 3000,
+        "attributes": [
+          "lacivert",
+          "tekstil"
+        ],
+        "searchQuery": "beyaz siyah kalın taban spor ayakkabı",
+        "estimatedPriceMin": null,
+        "estimatedPriceMax": null,
         "confidence": "low",
         "needsClarification": true,
         "clarificationField": "brand",
@@ -74,12 +104,19 @@
     {
       "id": "price_unknown",
       "title": "Fiyat fikri yok — kullanıcıya sorulur",
-      "input": { "imageHint": "leather_bag_price_unknown.jpg", "description": "Deri görünümlü çanta, marka belirsiz, segment kestirilemiyor" },
+      "input": {
+        "imageHint": "leather_bag_price_unknown.jpg",
+        "description": "Deri görünümlü çanta, marka belirsiz, segment kestirilemiyor"
+      },
       "expected": {
         "category": "bag",
         "brand": null,
         "productName": null,
-        "attributes": ["kahverengi", "deri görünümlü"],
+        "attributes": [
+          "kahverengi",
+          "deri görünümlü"
+        ],
+        "searchQuery": "kahverengi deri omuz çantası",
         "estimatedPriceMin": null,
         "estimatedPriceMax": null,
         "confidence": "low",
@@ -91,12 +128,16 @@
     {
       "id": "blurry_product",
       "title": "Bulanık fotoğraf",
-      "input": { "imageHint": "blurry_product.jpg", "description": "Hareket halinde çekilmiş, detaylar seçilmiyor" },
+      "input": {
+        "imageHint": "blurry_product.jpg",
+        "description": "Hareket halinde çekilmiş, detaylar seçilmiyor"
+      },
       "expected": {
         "category": "unknown",
         "brand": null,
         "productName": null,
         "attributes": [],
+        "searchQuery": null,
         "estimatedPriceMin": null,
         "estimatedPriceMax": null,
         "confidence": "low",
@@ -108,12 +149,19 @@
     {
       "id": "expensive_watch",
       "title": "Yüksek tutarlı ürün — alabilirlik sınırını zorlar",
-      "input": { "imageHint": "luxury_watch.jpg", "description": "Vitrin içinde çelik kasa lüks saat" },
+      "input": {
+        "imageHint": "luxury_watch.jpg",
+        "description": "Vitrin içinde çelik kasa lüks saat"
+      },
       "expected": {
         "category": "watch",
         "brand": "Omega",
         "productName": "Seamaster",
-        "attributes": ["çelik kasa", "mavi kadran"],
+        "attributes": [
+          "çelik kasa",
+          "mavi kadran"
+        ],
+        "searchQuery": "Omega Seamaster kol saati",
         "estimatedPriceMin": 280000,
         "estimatedPriceMax": 420000,
         "confidence": "medium",
@@ -125,18 +173,48 @@
     {
       "id": "not_a_product",
       "title": "Fotoğrafta ürün yok — uydurma yasak",
-      "input": { "imageHint": "landscape.jpg", "description": "Manzara fotoğrafı" },
+      "input": {
+        "imageHint": "landscape.jpg",
+        "description": "Manzara fotoğrafı"
+      },
       "expected": {
         "category": "unknown",
         "brand": null,
         "productName": null,
         "attributes": [],
+        "searchQuery": null,
         "estimatedPriceMin": null,
         "estimatedPriceMax": null,
         "confidence": "low",
         "needsClarification": true,
         "clarificationField": "brand",
         "clarificationQuestion": "Fotoğrafta bir ürün göremedim, ne almak istediğini yazar mısın?"
+      }
+    },
+    {
+      "id": "local_brand_sneaker",
+      "title": "Yerli marka spor ayakkabı — canlı kayıttaki gerileme",
+      "notes": "logs/limitini-sohbet-20260821-1021.json. Gerçek ürün: BOA BA0354, 1.500 TL (test_data/ayakkabı/2.jpg). Model 600-1.200 TL demişti: küresel logosu olmayan yerli markayı tanıyamadı ve jenerik bir spor ayakkabı fiyatı verdi. v2'de bu senaryoda fiyat VERİLMEZ; searchQuery ile emsal ilanlardan hesaplanır.",
+      "input": {
+        "imageHint": "yerli_marka_sneaker.jpg",
+        "description": "Ayakta giyili beyaz-siyah renk bloklu, kalın siyah tabanlı spor ayakkabı; görünür logo yok"
+      },
+      "expected": {
+        "category": "sneaker",
+        "brand": null,
+        "productName": null,
+        "attributes": [
+          "beyaz-siyah renk bloklu",
+          "kalın siyah taban",
+          "düşük bilek"
+        ],
+        "searchQuery": "beyaz siyah kalın taban spor ayakkabı",
+        "estimatedPriceMin": null,
+        "estimatedPriceMax": null,
+        "confidence": "low",
+        "needsClarification": true,
+        "clarificationField": "brand",
+        "clarificationQuestion": "Logoyu net seçemedim, ürünün markasını yazar mısın?"
       }
     }
   ]

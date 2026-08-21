@@ -81,6 +81,41 @@ ediliyor.
 Ders: "daha doğru" mimari her zaman "daha iyi" değildir — veri kalitesi
 (güncellik) yeterince iyiyse basit yaklaşım karmaşık olandan daha sağlam olur.
 
+### Ürün fiyatı: emsal ilan adımı canlıya bağlandı (SerpAPI · Google Shopping)
+
+**Tetikleyen kayıt:** `logs/limitini-sohbet-20260821-1021.json`. Gerçek ürün BOA
+BA0354, **1.500 TL** (`test_data/ayakkabı/2.jpg`); asistan "600 – 1.200 TL" dedi.
+İki ayrı hata üst üste binmişti:
+
+1. **Fiyat modelin hafızasından geliyordu.** VLM'in `estimatedPriceMin/Max` alanı
+   doğrudan kullanıcıya yazılıyordu. TL fiyatları enflasyonla eskidiği için hata
+   her zaman AŞAĞI yönlü. Yukarıdaki LLP bulgusu (§ 1) tam olarak bunu ölçüyor:
+   yalnızca görselden fiyatlama %14,3, emsal ilan eklenince %72.
+2. **Güvenilmez aralık gösteriliyordu.** Model `brand: null`, `confidence: "low"`
+   demişti; aralık yine de kesin bilgi gibi sunulup kullanıcıya onaylatılıyordu.
+   Araç tarafında bu ayrım (`PriceBasis`) zaten vardı, üründe yoktu.
+
+**Neden araçtaki "önceden çek, kaydet" yöntemi buraya uymuyor:** Türkiye'de
+satılan araç modeli birkaç yüz, hepsi bir tabloya sığıyor. Perakende ürün evreni
+sığmıyor — üstelik ürün fiyatları araç fiyatlarından daha hızlı değişiyor.
+
+| Yol | Ölçeklenir mi | Not |
+|---|---|---|
+| **Google Shopping (metin sorgusu)** | ✅ | **Seçilen yol.** Fotoğraf gitmez, yalnızca "beyaz siyah kalın taban spor ayakkabı" gibi bir sorgu. Aralık = ilan fiyatlarının 25-75. persentili (araç tablosundaki ölçünün aynısı). |
+| Google Lens (ters görsel arama) | ✅ | En isabetli: bu fotoğrafta muhtemelen boa.com.tr ilanını bulurdu. Ama görselin herkese açık bir URL'de barındırılmasını şart koşuyor — banka fotoğrafı için kabul edilebilir değil (bkz. § veri ikametgâhı tablosu). **Reddedildi.** |
+| Statik marka × segment tablosu | Kısmen | Yedek olarak duruyor: anahtar yok/kota doldu/arama başarısız durumunda devreye girer. Gerçek veri değil. |
+| Bankanın kendi ürün/POS verisi | ✅ | Gerçek üründeki doğru cevap; prototipte erişim yok. |
+
+**Bilinçli istisna:** `price_service.py` "çalışma anında hiçbir web/LLM çağrısı
+yapılmaz" diyor ve restoranda Places API bu gerekçeyle reddedilmişti. Ürün
+akışında bu kural bilerek deliniyor; gerekçesi yukarıdaki ölçek farkı. Çağrı
+önbellekli (aynı sorgu iki kez aranmaz), zaman aşımlı ve **düşerse akışı
+durdurmaz** — statik tabloya inilir, orada da dayanak zayıfsa fiyat sorulur.
+
+**Sonuç (aynı fotoğraf, arama kapalıyken bile):** artık tutar yazılmıyor, marka
+soruluyor; kullanıcı "BOA" deyince aralık 900 – 2.500 TL oluyor ve gerçek fiyat
+1.500 TL'yi kapsıyor. Arama açıkken aralık doğrudan satıştaki ilanlardan geliyor.
+
 ### Restoran fiyatı: neden araçtaki çözüm buraya uymuyor
 
 Araçta "önceden çek, kaydet" işe yaradı çünkü Türkiye'de satılan **model**

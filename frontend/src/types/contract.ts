@@ -95,11 +95,35 @@ export type ProductCategory =
 
 export type ProductClarificationField = "brand" | "productName" | "price";
 
+/** Fiyat aralığının dayanağı — kullanıcıya nasıl sunulacağını belirler. */
+export type ProductPriceBasis = "market" | "model" | "brand" | "category";
+
+export interface ProductPriceRange {
+  min: number;
+  max: number;
+  currency: string;
+  basis: ProductPriceBasis;
+  source: string;
+  sampleSize: number | null;
+  query: string | null;
+}
+
+/**
+ * `basis === "category"` ise aralık "bir spor ayakkabının" aralığıdır, BU
+ * ürünün fiyatı değil: fiyat gibi gösterilmez.
+ */
+export function isTrustworthyPrice(price: ProductPriceRange | null): boolean {
+  return price != null && price.basis !== "category";
+}
+
 export interface ProductAnalysis {
   category: ProductCategory;
   brand: string | null;
   productName: string | null;
   attributes: string[];
+  /** Emsal araması için model tarafından üretilen kısa alışveriş sorgusu. */
+  searchQuery: string | null;
+  /** Modelin KENDİ tahmini — kullanıcıya gösterilmez, karşılaştırma için durur. */
   estimatedPriceMin: number | null;
   estimatedPriceMax: number | null;
   confidence: Confidence;
@@ -154,6 +178,7 @@ export interface Decision {
 export interface ProductAnalyzeResponse {
   sessionId: string;
   analysis: ProductAnalysis;
+  price: ProductPriceRange | null;
   message: string;
   needsClarification: boolean;
   clarificationField: ProductClarificationField | null;
@@ -172,7 +197,12 @@ export interface OfferDecisionResponse {
 
 export interface UserProfile {
   profileId: string;
+  /** Adı soyadı — persona seçicide ve dışa aktarılan kayıtta görünür. */
   displayName: string;
+  /** Asistanın hitap ettiği ad ("Zeynep"). */
+  firstName: string;
+  /** Personanın uzmanlığı: "Üniversite öğrencisi", "Emekli öğretmen"… */
+  segment?: string;
   monthlyIncome: number;
   monthlyExpenses: number;
   existingMonthlyDebt: number;
@@ -224,6 +254,7 @@ export interface ChatResponse {
   vehicleAnalysis: VehicleAnalysis | null;
   restaurantAnalysis: RestaurantAnalysis | null;
   price: PriceRange | null;
+  productPrice: ProductPriceRange | null;
   confirmedPrice: number | null;
   condition: VehicleCondition | null;
   estimatedTotal: number | null;

@@ -1,10 +1,25 @@
-import type { ProductAnalysis } from "../types/contract";
+import type { ProductAnalysis, ProductPriceRange } from "../types/contract";
+import { isTrustworthyPrice } from "../types/contract";
 import { ConfidenceChip } from "./ConfidenceChip";
 import { RangeBar } from "./RangeBar";
 
-export function ProductResultCard({ analysis }: { analysis: ProductAnalysis }) {
+/**
+ * Fiyat aralığı `analysis.estimatedPrice*` alanından GELMEZ — o, modelin kendi
+ * tahminidir ve canlı kayıtta 1.500 TL'lik ayakkabıyı "600-1.200 TL" gösteren
+ * kaynaktı. Gösterilen aralık emsal ilanlardan çözülür ve dayanağı zayıfsa
+ * (`basis === "category"`) hiç gösterilmez: "bir spor ayakkabının" aralığı bu
+ * ayakkabının fiyatı değildir.
+ */
+export function ProductResultCard({
+  analysis,
+  price = null,
+}: {
+  analysis: ProductAnalysis;
+  price?: ProductPriceRange | null;
+}) {
   const urun = [analysis.brand, analysis.productName].filter(Boolean).join(" ");
-  const fiyatVar = analysis.estimatedPriceMin != null && analysis.estimatedPriceMax != null;
+  const fiyatVar = isTrustworthyPrice(price);
+  const emsal = fiyatVar && price!.basis === "market";
 
   return (
     <div className="card">
@@ -25,16 +40,18 @@ export function ProductResultCard({ analysis }: { analysis: ProductAnalysis }) {
 
       {fiyatVar && (
         <RangeBar
-          label="Tahmini fiyat aralığı"
-          min={analysis.estimatedPriceMin!}
-          max={analysis.estimatedPriceMax!}
+          label={emsal ? "Satıştaki ilanlara göre" : "Tahmini fiyat aralığı"}
+          min={price!.min}
+          max={price!.max}
         />
       )}
 
       <p className="card__note">
-        {fiyatVar
-          ? "Tahmini aralıktır — birlikte doğrulayalım."
-          : "Fiyatı senden öğrenmem gerekiyor."}
+        {!fiyatVar
+          ? "Fiyatı senden öğrenmem gerekiyor."
+          : emsal
+            ? `${price!.sampleSize} benzer ilandan hesaplandı — birlikte doğrulayalım.`
+            : "Tahmini aralıktır — birlikte doğrulayalım."}
       </p>
     </div>
   );

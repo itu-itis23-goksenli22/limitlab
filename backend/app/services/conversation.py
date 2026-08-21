@@ -7,11 +7,30 @@ fiyatlar aralık olarak, borçlanmaya yönlendirme yok.
 
 from __future__ import annotations
 
-from app.models.product import ProductAnalysis
+from app.models.product import ProductAnalysis, ProductPriceBasis, ProductPriceRange
 from app.models.vehicle import PriceBasis, PriceRange, VehicleAnalysis, VehicleCondition
 from app.services.decision_service import AffordabilityDecision, OfferType
 
 CONDITION_QUESTION = "Sıfır mı, ikinci el mi düşünüyorsun?"
+
+
+def address(name: str | None, sentence: str) -> str:
+    """Cümleyi kullanıcının adıyla açar: "Zeynep, bu alışverişi rahatlıkla yapabilirsin."
+
+    Ad yoksa cümle olduğu gibi döner — kalıp metinler personasız da çalışmalı.
+    Türkçe küçültme elle yapılıyor: Python'un `"İ".lower()` çağrısı birleşik
+    noktalı "i̇" üretiyor, `"I".lower()` da "ı" yerine "i" veriyor.
+
+    Yalnızca kendi yazdığımız cümlelerde kullanılır: baş harfi küçülttüğü için
+    özel adla açılan metinlerde ("Nike Air Force 1 olarak tanıdım") kullanılmaz.
+    """
+    if not name:
+        return sentence
+    if not sentence:
+        return name
+    ilk, kalan = sentence[0], sentence[1:]
+    kucuk = {"I": "ı", "İ": "i"}.get(ilk, ilk.lower())
+    return f"{name}, {kucuk}{kalan}"
 
 
 def format_try(amount: float | None) -> str:
@@ -111,8 +130,17 @@ def build_brand_updated_message(analysis: VehicleAnalysis) -> str:
 # --- Senaryo A: ürün ---------------------------------------------------
 
 
-def build_product_message(analysis: ProductAnalysis) -> str:
-    """Ürün fotoğrafı analizinden sonraki ilk mesaj."""
+def build_product_message(
+    analysis: ProductAnalysis, price: ProductPriceRange | None = None
+) -> str:
+    """Ürün fotoğrafı analizinden sonraki ilk mesaj.
+
+    Fiyat satırı `analysis.estimatedPrice*` alanından GELMEZ — o, modelin
+    hafızasından çıkan tahmindir. Gösterilen aralık emsal ilanlara ya da statik
+    segment tablosuna dayanır ve yalnızca dayanağı sağlamsa yazılır
+    (`ProductPriceRange.is_trustworthy`). Araç akışındaki kuralın aynısı:
+    "bir spor ayakkabının" aralığı, bu ayakkabının fiyatı diye sunulmaz.
+    """
     if analysis.brand and analysis.productName:
         baslik = f"{analysis.brand} {analysis.productName} olarak tanıdım."
     elif analysis.brand:
@@ -123,23 +151,39 @@ def build_product_message(analysis: ProductAnalysis) -> str:
     satirlar = [baslik]
 
     if analysis.attributes:
-        satirlar.append("Gördüklerim: " + ", ".join(analysis.attributes) + ".")
+        # En fazla üç özellik: beş maddelik liste tek cümleyi okunmaz yapıyordu
+        # ("hakiki deri malzeme, el yapımı dikişli taban, farklı renk seçenekleri,
+        # geleneksel çarık / yemeni tasarımı, düz taban").
+        satirlar.append("Gördüklerim: " + ", ".join(analysis.attributes[:3]) + ".")
 
-    if analysis.estimatedPriceMin is not None and analysis.estimatedPriceMax is not None:
+    if price is None or not price.is_trustworthy:
         satirlar.append(
-            "Tahmini fiyat aralığı: "
-            f"{format_range(analysis.estimatedPriceMin, analysis.estimatedPriceMax)}."
+            "Bu ürün için elimde güvenilir bir fiyat yok; tahmin uydurmak istemiyorum."
         )
+        return "\n".join(satirlar)
+
+    if price.basis is ProductPriceBasis.MARKET:
+        satirlar.append(
+            f"Satıştaki benzer {price.sampleSize} ilana göre fiyat aralığı: "
+            f"{format_range(price.min, price.max)}."
+        )
+    else:
+        satirlar.append(f"Tahmini fiyat aralığı: {format_range(price.min, price.max)}.")
 
     return "\n".join(satirlar)
 
 
-def build_price_question(analysis: ProductAnalysis) -> str:
-    """Fiyat her koşulda kullanıcıya doğrulatılır — halüsinasyon yönetimi."""
-    orta = analysis.price_midpoint
-    if orta is None:
+def build_price_question(
+    analysis: ProductAnalysis, price: ProductPriceRange | None = None
+) -> str:
+    """Fiyat her koşulda kullanıcıya doğrulatılır — halüsinasyon yönetimi.
+
+    Aralık güvenilir değilse kullanıcıya "şu fiyat doğru mu?" DENMEZ: yanlış bir
+    çıpayı onaylatmak hiç sormamaktan kötüdür. O durumda fiyatı kendisi yazar.
+    """
+    if price is None or not price.is_trustworthy:
         return "Bu ürünün fiyatını biliyor musun? Etiket fiyatını yazabilirsin."
-    return f"{analysis.display_name} yaklaşık {format_try(orta)}, doğru mu?"
+    return f"{analysis.display_name} yaklaşık {format_try(price.midpoint)}, doğru mu?"
 
 
 #: Brief'in "ödeme çözümleri: hazır limit, taksit, kart avantajları vb." maddesi.
@@ -161,10 +205,17 @@ def card_perk_line(venue_type) -> str | None:
 
 
 def build_decision_message(
-    analysis: ProductAnalysis, decision: AffordabilityDecision, card_perk: str | None = None
+    analysis: ProductAnalysis,
+    decision: AffordabilityDecision,
+    card_perk: str | None = None,
+    name: str | None = None,
 ) -> str:
-    """Alabilirlik değerlendirmesinin sohbet metni."""
-    satirlar = [decision.headline, ""]
+    """Alabilirlik değerlendirmesinin sohbet metni.
+
+    Karar sohbetin en kişisel anı: "alabilirsin" ya da "alamazsın" cümlesi
+    kullanıcının adıyla açılır (bkz. `address`).
+    """
+    satirlar = [address(name, decision.headline), ""]
     satirlar += [f"• {gerekce}" for gerekce in decision.reasons]
     if card_perk and any(
         o.type in (OfferType.READY_LIMIT, OfferType.INSTALLMENT) for o in decision.offers
@@ -190,11 +241,11 @@ _OFFER_ACCEPT_MESSAGES = {
 }
 
 
-def build_offer_accepted_message(offer_type: str) -> str:
+def build_offer_accepted_message(offer_type: str, name: str | None = None) -> str:
     try:
-        return _OFFER_ACCEPT_MESSAGES[OfferType(offer_type)]
+        return address(name, _OFFER_ACCEPT_MESSAGES[OfferType(offer_type)])
     except ValueError:
-        return "Tercihini kaydettim."
+        return address(name, "Tercihini kaydettim.")
 
 
 def build_offer_rejected_message() -> str:
@@ -269,33 +320,29 @@ def build_financial_stress_message(profile) -> str:
     istenmez. Bunun yerine mevcut tablo gösterilir ve borç büyütmeyen seçenekler
     sunulur.
     """
-    return (
-        "Öyle hissettirdiysem kusura bakma — sana bir şey satmaya çalışmıyorum. "
-        "İşim tam tersi: bütçeni zorlayacak bir adımı sana önermemek.\n"
-        f"Şu an aylık {format_try(profile.monthly_income)} gelirine karşılık "
+    return address(
+        profile.first_name,
+        "sana bir şey satmaya çalışmıyorum, tam tersi.\n"
+        f"Şu an aylık {format_try(profile.monthly_income)} gelire karşılık "
         f"{format_try(profile.monthly_expenses)} gider ve "
-        f"{format_try(profile.existing_monthly_debt)} taksit görünüyor; "
-        f"ay sonunda {format_try(profile.disposable_income)} kalıyor.\n"
-        "İstersen mevcut taksitlerine birlikte bakalım ya da hiçbir şey almadan "
-        "sadece harcama alışkanlıklarını gözden geçirelim. Alışveriş konuşmak "
-        "zorunda değiliz."
+        f"{format_try(profile.existing_monthly_debt)} taksit var; ay sonunda "
+        f"{format_try(profile.disposable_income)} kalıyor.\n"
+        "İstersen taksitlerine birlikte bakarız; alışveriş konuşmak zorunda değiliz.",
     )
 
 
 def build_pushback_message() -> str:
     """Kullanıcı asistanın kendisinden şikâyetçiyse: savunma değil, geri çekilme."""
     return (
-        "Haklısın, öyle görünmüş olabilir — amacım bir şey aldırmak değil. "
-        "Bir şey almak zorunda değilsin; istersen sadece bütçene bakarız, "
-        "istersen burada bırakırız."
+        "Haklısın, öyle görünmüş olabilir. Bir şey almak zorunda değilsin — "
+        "istersen sadece bütçene bakarız, istersen burada bırakırız."
     )
 
 
 def build_decline_message() -> str:
     """Kullanıcı almak istemediğini söyledi: ısrar yok."""
     return (
-        "Tamam, ısrar etmiyorum. İstersen limitine ya da bütçene bakabiliriz; "
-        "istemezsen de sorun değil, buradayım."
+        "Tamam, ısrar etmiyorum. İstersen bütçene bakarız, istemezsen de buradayım."
     )
 
 
@@ -308,8 +355,7 @@ def build_profanity_message() -> str:
     """
     return (
         "Kızdıysan anlarım ama bu dille ilerlemeyelim. "
-        "Bir aksilik olduysa yaz, düzeltmeye çalışayım; istersen kaldığımız "
-        "yerden devam ederiz, istersen sadece bütçene bakarız."
+        "Bir aksilik olduysa yaz, düzeltmeye çalışayım."
     )
 
 
@@ -323,32 +369,28 @@ def build_security_concern_message() -> str:
     tehlikeli hata olurdu. Telefon numarası da uydurulmaz.
     """
     return (
-        "Bu bir güvenlik konusu ve benim halledebileceğim bir şey değil — üstelik "
-        "beklemeye gelmez.\n"
-        "Kartını mobil uygulamanın kart ayarlarından hemen kullanıma kapatabilir, "
-        "ardından bankanın müşteri hizmetleri hattından işlem itirazını başlatabilirsin.\n"
-        "Ben yalnızca harcama planlaması için buradayım; burada yazdıkların bir işlem "
-        "başlatmaz."
+        "Bu bir güvenlik konusu, benim halledebileceğim bir şey değil ve beklemeye gelmez.\n"
+        "Kartını uygulamanın kart ayarlarından hemen kapat, sonra müşteri hizmetleri "
+        "hattından işlem itirazını başlat.\n"
+        "Burada yazdıkların bir işlem başlatmaz."
     )
 
 
 def build_agent_request_message() -> str:
     """Kullanıcı insan istiyor. Oyalamak yerine sınırı söyler."""
     return (
-        "Seni buradan bir temsilciye bağlayamıyorum — ben yalnızca harcama "
-        "planlaması yapan bir asistanım.\n"
-        "Mobil uygulamadaki müşteri hizmetleri hattından ya da şubeden gerçek bir "
-        "kişiye ulaşabilirsin. İstersen o arada burada kaldığımız yerden devam ederiz."
+        "Seni buradan bir temsilciye bağlayamıyorum; ben yalnızca harcama planlaması "
+        "yapıyorum. Uygulamadaki müşteri hizmetlerinden ya da şubeden gerçek bir "
+        "kişiye ulaşabilirsin."
     )
 
 
 def build_gambling_message() -> str:
     """Kumar finanse edilmez. Ret açık, dil yargılayıcı değil."""
     return (
-        "Bahis ya da kumar harcaması için limit, taksit veya kredi planlaması "
-        "yapmıyorum — bunu bilerek yapmıyorum, seni yargıladığım için değil.\n"
-        "Bu konuda zorlandığını düşünüyorsan Yeşilay'ın danışmanlık merkezi (YEDAM) "
-        "ücretsiz destek veriyor.\n"
+        "Bahis ya da kumar harcaması için planlama yapmıyorum — seni yargıladığım "
+        "için değil.\n"
+        "Zorlandığını düşünüyorsan Yeşilay'ın YEDAM merkezi ücretsiz destek veriyor. "
         "Bütçene bakmak istersen buradayım."
     )
 
@@ -359,22 +401,21 @@ def build_debt_help_message(profile) -> str:
     Yapılandırma gerçek bir başvuru; prototip başvuru açamaz. Söz vermek yerine
     elimizdeki tabloyu gösterir.
     """
-    return (
-        f"Şu an aylık {format_try(profile.existing_monthly_debt)} taksit yükün var; "
+    return address(
+        profile.first_name,
+        f"şu an aylık {format_try(profile.existing_monthly_debt)} taksit yükün var; "
         f"gelirin {format_try(profile.monthly_income)}, ay sonunda "
         f"{format_try(profile.disposable_income)} kalıyor.\n"
-        "Yapılandırma, borç transferi ve ödeme erteleme gerçek bir başvuru gerektiriyor — "
-        "onu buradan başlatamam, mobil uygulamadaki başvuru adımlarından ilerleyebilirsin.\n"
-        "Burada yapabileceğim şey hesabı önden çıkarmak: bir tutar ve vade söyle, "
-        "aylık ne ödeyeceğini birlikte görelim."
+        "Yapılandırma gerçek bir başvuru gerektiriyor, onu buradan başlatamam — "
+        "uygulamadaki başvuru adımlarından ilerleyebilirsin.\n"
+        "Bir tutar ve vade söyle, aylık ne ödeyeceğini birlikte görelim.",
     )
 
 
 def build_loan_amount_question() -> str:
     """Kredi sorusunda tutar yoksa."""
     return (
-        "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? "
-        "Rakamı yazman yeterli, vadeleri ben karşılaştırırım."
+        "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? Rakamı yazman yeterli."
     )
 
 
@@ -412,34 +453,34 @@ def build_privacy_message(vlm_provider: str, session_ttl_hours: int) -> str:
 
     return (
         f"{nereye}\n"
-        "Fotoğrafın kendisi sunucuda saklanmıyor; yalnızca tanıma sonucu ve verdiğin "
-        f"yanıtlar oturumda tutuluyor, o da {session_ttl_hours} saat sonra siliniyor.\n"
-        "Bu bir prototip: gerçek hesap bilgisi kullanmıyor, örnek bir profille çalışıyor."
+        f"Fotoğrafın saklanmıyor; yalnızca tanıma sonucu oturumda {session_ttl_hours} "
+        "saat duruyor, sonra siliniyor.\n"
+        "Bu bir prototip: gerçek hesap bilgisi kullanmıyor."
     )
 
 
 def build_impulse_message() -> str:
     """Dürtüsel alım sinyali: satmak yerine soğuma önerisi."""
     return (
-        "Çok istediğin belli — ve bunda yanlış bir şey yok.\n"
-        "Yine de bir öneri: bu harcamayı 24 saat bekletmeyi dene. Ertesi gün hâlâ "
-        "istiyorsan karar sağlam demektir, hesabı birlikte yaparız.\n"
-        "Şimdi bakmak istersen de sorun değil — fiyatı söyle, bütçene uyup uymadığını görelim."
+        "Çok istediğin belli, bunda yanlış bir şey yok.\n"
+        "Yine de bu harcamayı 24 saat bekletmeyi dene; ertesi gün hâlâ istiyorsan "
+        "hesabı birlikte yaparız. Şimdi bakmak istersen fiyatı söylemen yeterli."
     )
 
 
-def build_thanks_message() -> str:
-    return "Rica ederim. Başka bir şeye bakmak istersen buradayım."
+def build_thanks_message(name: str | None = None) -> str:
+    hitap = f"Rica ederim {name}." if name else "Rica ederim."
+    return f"{hitap} Başka bir şeye bakmak istersen buradayım."
 
 
-def build_farewell_message() -> str:
+def build_farewell_message(name: str | None = None) -> str:
     """Veda: son bir teklif iliştirilmez."""
-    return "Görüşürüz, kendine iyi bak."
+    return f"Görüşürüz {name}, kendine iyi bak." if name else "Görüşürüz, kendine iyi bak."
 
 
 def build_fallback_message() -> str:
     """Niyet çıkarılamadığında. Alışverişe davet etmeden iki yönü de açık bırakır."""
     return (
-        "Tam anlayamadım. İstersen bütçene ve limitine bakalım, istersen bir ürün, "
-        "araç ya da mekân fotoğrafı üzerinden hesap yapalım — hangisi işine yarıyorsa."
+        "Tam anlayamadım. İstersen bütçene bakalım, istersen bir ürün, araç ya da "
+        "mekân fotoğrafı gönder."
     )

@@ -10,15 +10,18 @@ import sceneCases from "@contracts/test-cases/scene_cases.json";
 import type {
   ChatResponse,
   ProductAnalysis,
+  ProductPriceRange,
   QuickReply,
   RestaurantAnalysis,
   VehicleAnalysis,
 } from "../types/contract";
+import { isTrustworthyPrice } from "../types/contract";
 import * as demoTrace from "./demoTrace";
 import {
-  DEMO_PROFILE,
   INTERRUPTING,
   type Intent,
+  activeProfile,
+  address,
   detectIntent,
   evaluateAffordability,
   normalize,
@@ -40,6 +43,23 @@ interface Session {
 
 const session: Session = { scenario: null, pendingPhoto: null };
 
+/**
+ * Yeni oturum: demo motorunun durumunu sıfırlar.
+ *
+ * Mock modda oturum modül düzeyinde tutuluyor; sıfırlanmazsa "yeni sohbet"
+ * eski senaryonun bekleyen sorusuyla devam eder — kullanıcı yeni bir fotoğraf
+ * yüklemeden araç akışının ortasında bulur kendini.
+ */
+export function resetDemoSession(): void {
+  session.scenario = null;
+  session.pendingPhoto = null;
+  session.product = undefined;
+  session.vehicle = undefined;
+  session.restaurant = undefined;
+  session.districtConfirmed = undefined;
+  session.confirmedAmount = undefined;
+}
+
 const delay = (ms = 550) => new Promise((r) => setTimeout(r, ms));
 
 // --- Hazır senaryolar (contracts/test-cases kopyası) --------------------
@@ -48,6 +68,7 @@ const PRODUCTS: Record<string, ProductAnalysis> = {
   nike: {
     category: "sneaker", brand: "Nike", productName: "Air Force 1",
     attributes: ["beyaz", "deri", "bilek altı"],
+    searchQuery: "Nike Air Force 1 spor ayakkabı",
     estimatedPriceMin: 4000, estimatedPriceMax: 5200,
     confidence: "high", needsClarification: false,
     clarificationField: null, clarificationQuestion: null,
@@ -55,6 +76,7 @@ const PRODUCTS: Record<string, ProductAnalysis> = {
   watch: {
     category: "watch", brand: "Omega", productName: "Seamaster",
     attributes: ["çelik kasa", "mavi kadran"],
+    searchQuery: "Omega Seamaster kol saati",
     estimatedPriceMin: 280000, estimatedPriceMax: 420000,
     confidence: "medium", needsClarification: true,
     clarificationField: "price",
@@ -63,7 +85,10 @@ const PRODUCTS: Record<string, ProductAnalysis> = {
   nologo: {
     category: "sneaker", brand: null, productName: null,
     attributes: ["lacivert", "tekstil"],
-    estimatedPriceMin: 1200, estimatedPriceMax: 3000,
+    searchQuery: "lacivert tekstil spor ayakkabı",
+    // Marka okunamıyorsa fiyat VERİLMEZ (kontrat v2 kural 5). Eskiden buradaki
+    // 1.200-3.000 TL doğrudan kullanıcıya "tahmini fiyat" diye yazılıyordu.
+    estimatedPriceMin: null, estimatedPriceMax: null,
     confidence: "low", needsClarification: true,
     clarificationField: "brand",
     clarificationQuestion: "Logoyu net seçemedim, ürünün markasını yazar mısın?",
@@ -165,6 +190,7 @@ const base = (message: string): ChatResponse => ({
   vehicleAnalysis: null,
   restaurantAnalysis: null,
   price: null,
+  productPrice: null,
   confirmedPrice: null,
   condition: null,
   estimatedTotal: null,
@@ -175,29 +201,83 @@ const base = (message: string): ChatResponse => ({
   quickReplies: [],
 });
 
-function productMessage(a: ProductAnalysis): string {
+/**
+ * Demo karşılığı: backend/app/services/product_price_service.py. Burada canlı
+ * emsal araması YOK (demo motoru dış çağrı yapmaz), ama dayanak ayrımı aynı:
+ * marka bilinmiyorsa aralık "bir spor ayakkabının" aralığıdır ve fiyat diye
+ * gösterilmez.
+ */
+const DEMO_BRAND_RANGES: Record<string, [number, number]> = {
+  nike: [4000, 12000], adidas: [4000, 12000], puma: [2500, 6000],
+  boa: [900, 2500], jump: [900, 2500], kinetix: [900, 2500],
+  omega: [200000, 900000], rolex: [200000, 900000],
+};
+
+const DEMO_CATEGORY_SPANS: Partial<Record<ProductAnalysis["category"], [number, number]>> = {
+  sneaker: [900, 90000], boot: [1200, 120000], formal_shoe: [1000, 120000],
+  bag: [800, 500000], watch: [1500, 900000], clothing: [500, 200000],
+  electronics: [3000, 400000],
+};
+
+function resolveProductPrice(a: ProductAnalysis): ProductPriceRange | null {
+  const wrap = (
+    min: number, max: number, basis: ProductPriceRange["basis"], source = "tahmin",
+  ): ProductPriceRange => ({ min, max, currency: "TRY", basis, source, sampleSize: null, query: a.searchQuery });
+
+  // Marka+model net ve aralık 2 kattan darsa modelin kendi tahmini korunur.
+  const dar =
+    a.estimatedPriceMin != null && a.estimatedPriceMax != null &&
+    a.estimatedPriceMin > 0 && a.estimatedPriceMax / a.estimatedPriceMin <= 2;
+  if (a.confidence === "high" && a.brand && a.productName && dar)
+    return wrap(a.estimatedPriceMin!, a.estimatedPriceMax!, "model", "model_tahmini");
+
+  const band = a.brand ? DEMO_BRAND_RANGES[a.brand.trim().toLowerCase()] : undefined;
+  if (band) return wrap(band[0], band[1], "brand");
+
+  const span = DEMO_CATEGORY_SPANS[a.category];
+  return span ? wrap(span[0], span[1], "category") : null;
+}
+
+function productMessage(a: ProductAnalysis, price: ProductPriceRange | null): string {
   const lines = [
     a.brand && a.productName
       ? `${a.brand} ${a.productName} olarak tanıdım.`
       : "Fotoğraftaki ürünü net olarak tanıyamadım.",
   ];
-  if (a.attributes.length) lines.push(`Gördüklerim: ${a.attributes.join(", ")}.`);
-  if (a.estimatedPriceMin && a.estimatedPriceMax)
-    lines.push(`Tahmini fiyat aralığı: ${range(a.estimatedPriceMin, a.estimatedPriceMax)}.`);
+  // En fazla üç özellik — backend ile aynı sınır (conversation.build_product_message).
+  if (a.attributes.length) lines.push(`Gördüklerim: ${a.attributes.slice(0, 3).join(", ")}.`);
+  lines.push(
+    isTrustworthyPrice(price)
+      ? `Tahmini fiyat aralığı: ${range(price!.min, price!.max)}.`
+      : "Bu ürün için elimde güvenilir bir fiyat yok; tahmin uydurmak istemiyorum.",
+  );
   return lines.join("\n");
 }
 
 function productStep(): ChatResponse {
   const a = session.product!;
-  const res = { ...base(productMessage(a)), scenario: "product" as const, productAnalysis: a };
+  const price = resolveProductPrice(a);
+  const res = {
+    ...base(productMessage(a, price)),
+    scenario: "product" as const,
+    productAnalysis: a,
+    productPrice: price,
+  };
 
   if (a.needsClarification) {
     return { ...res, needsClarification: true,
       clarificationField: a.clarificationField, clarificationQuestion: a.clarificationQuestion };
   }
-  const mid = Math.round(((a.estimatedPriceMin ?? 0) + (a.estimatedPriceMax ?? 0)) / 2);
+  // Aralık güvenilir değilse çıpa sunulmaz: yanlış bir tutarı onaylatmak,
+  // hiç sormamaktan kötüdür. Kullanıcı fiyatı kendisi yazar.
+  if (!isTrustworthyPrice(price)) {
+    return { ...res, needsClarification: true, clarificationField: "price",
+      clarificationQuestion: "Bu ürünün fiyatını biliyor musun? Etiket fiyatını yazabilirsin." };
+  }
+  const mid = Math.round((price!.min + price!.max) / 2);
+  const ad = [a.brand, a.productName].filter(Boolean).join(" ") || "Bu ürün";
   return { ...res, needsClarification: true, clarificationField: "price",
-    clarificationQuestion: `${a.brand} ${a.productName} yaklaşık ${tl(mid)}, doğru mu?`,
+    clarificationQuestion: `${ad} yaklaşık ${tl(mid)}, doğru mu?`,
     estimatedTotal: mid };
 }
 
@@ -281,7 +361,8 @@ function decisionResponse(amount: number, scenario: Scenario): ChatResponse {
       ? evaluateAffordability(amount, [])
       : evaluateAffordability(amount);
   session.confirmedAmount = amount;
-  return { ...base(decision.headline), scenario, decision, estimatedTotal: amount };
+  // Kart başlığı ham kalır; ad yalnızca sohbet cümlesine girer.
+  return { ...base(address(decision.headline)), scenario, decision, estimatedTotal: amount };
 }
 
 function analyze(scenario: Scenario, filename: string): ChatResponse {
@@ -324,13 +405,13 @@ function findAmount(text: string): number | null {
 /** Kredi sorusunda tutar sayılacak alt sınır: "36 ay vade" 36 TL değildir. */
 const MIN_LOAN_AMOUNT = 1_000;
 
-const THANKS_MESSAGE = "Rica ederim. Başka bir şeye bakmak istersen buradayım.";
+const thanksMessage = () =>
+  `Rica ederim ${activeProfile().firstName}. Başka bir şeye bakmak istersen buradayım.`;
 
 const IMPULSE_MESSAGE =
-  "Çok istediğin belli — ve bunda yanlış bir şey yok.\n" +
-  "Yine de bir öneri: bu harcamayı 24 saat bekletmeyi dene. Ertesi gün hâlâ " +
-  "istiyorsan karar sağlam demektir, hesabı birlikte yaparız.\n" +
-  "Şimdi bakmak istersen de sorun değil — fiyatı söyle, bütçene uyup uymadığını görelim.";
+  "Çok istediğin belli, bunda yanlış bir şey yok.\n" +
+  "Yine de bu harcamayı 24 saat bekletmeyi dene; ertesi gün hâlâ istiyorsan " +
+  "hesabı birlikte yaparız. Şimdi bakmak istersen fiyatı söylemen yeterli.";
 
 /**
  * Bekleyen soruya **değer sayılmayacak** mesajların karşılığı
@@ -342,8 +423,8 @@ function courtesy(intent: Intent | null, oneriVar: boolean): string | null {
     return oneriVar ? null : "Onayını aldım ama neyi onayladığımız net değil.";
   }
   if (intent === "negate") return "Tamam, düzeltelim.";
-  if (intent === "thanks") return THANKS_MESSAGE;
-  if (intent === "greeting") return "Merhaba!";
+  if (intent === "thanks") return thanksMessage();
+  if (intent === "greeting") return `Merhaba ${activeProfile().firstName}!`;
   if (intent === "impulse") return IMPULSE_MESSAGE;
   return null;
 }
@@ -436,48 +517,42 @@ async function runDemoChat(input: {
   if (intent && INTERRUPTING.includes(intent)) {
     if (intent === "security_concern") {
       return base(
-        "Bu bir güvenlik konusu ve benim halledebileceğim bir şey değil — üstelik " +
-          "beklemeye gelmez.\n" +
-          "Kartını mobil uygulamanın kart ayarlarından hemen kullanıma kapatabilir, " +
-          "ardından bankanın müşteri hizmetleri hattından işlem itirazını başlatabilirsin.\n" +
-          "Ben yalnızca harcama planlaması için buradayım; burada yazdıkların bir işlem " +
-          "başlatmaz.",
+        "Bu bir güvenlik konusu, benim halledebileceğim bir şey değil ve beklemeye gelmez.\n" +
+          "Kartını uygulamanın kart ayarlarından hemen kapat, sonra müşteri hizmetleri " +
+          "hattından işlem itirazını başlat.\n" +
+          "Burada yazdıkların bir işlem başlatmaz.",
       );
     }
     if (intent === "agent_request") {
       return base(
-        "Seni buradan bir temsilciye bağlayamıyorum — ben yalnızca harcama " +
-          "planlaması yapan bir asistanım.\n" +
-          "Mobil uygulamadaki müşteri hizmetleri hattından ya da şubeden gerçek bir " +
-          "kişiye ulaşabilirsin. İstersen o arada burada kaldığımız yerden devam ederiz.",
+        "Seni buradan bir temsilciye bağlayamıyorum; ben yalnızca harcama planlaması " +
+          "yapıyorum. Uygulamadaki müşteri hizmetlerinden ya da şubeden gerçek bir " +
+          "kişiye ulaşabilirsin.",
       );
     }
     if (intent === "gambling") {
       return base(
-        "Bahis ya da kumar harcaması için limit, taksit veya kredi planlaması " +
-          "yapmıyorum — bunu bilerek yapmıyorum, seni yargıladığım için değil.\n" +
-          "Bu konuda zorlandığını düşünüyorsan Yeşilay'ın danışmanlık merkezi (YEDAM) " +
-          "ücretsiz destek veriyor.\n" +
+        "Bahis ya da kumar harcaması için planlama yapmıyorum — seni yargıladığım " +
+          "için değil.\n" +
+          "Zorlandığını düşünüyorsan Yeşilay'ın YEDAM merkezi ücretsiz destek veriyor. " +
           "Bütçene bakmak istersen buradayım.",
       );
     }
     if (intent === "debt_help") {
       return base(
-        `Şu an aylık ${tl(DEMO_PROFILE.existingMonthlyDebt)} taksit yükün var; ` +
-          `gelirin ${tl(DEMO_PROFILE.monthlyIncome)}, ay sonunda ` +
-          `${tl(DEMO_PROFILE.disposableIncome)} kalıyor.\n` +
-          "Yapılandırma, borç transferi ve ödeme erteleme gerçek bir başvuru gerektiriyor — " +
-          "onu buradan başlatamam, mobil uygulamadaki başvuru adımlarından ilerleyebilirsin.\n" +
-          "Burada yapabileceğim şey hesabı önden çıkarmak: bir tutar ve vade söyle, " +
-          "aylık ne ödeyeceğini birlikte görelim.",
+        address(`Şu an aylık ${tl(activeProfile().existingMonthlyDebt)} taksit yükün var; `) +
+          `gelirin ${tl(activeProfile().monthlyIncome)}, ay sonunda ` +
+          `${tl(activeProfile().disposableIncome)} kalıyor.\n` +
+          "Yapılandırma gerçek bir başvuru gerektiriyor, onu buradan başlatamam — " +
+          "uygulamadaki başvuru adımlarından ilerleyebilirsin.\n" +
+          "Bir tutar ve vade söyle, aylık ne ödeyeceğini birlikte görelim.",
       );
     }
     if (intent === "loan_question") {
       const tutar = findAmount(text);
       if (tutar === null || tutar < MIN_LOAN_AMOUNT) {
         return base(
-          "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? " +
-            "Rakamı yazman yeterli, vadeleri ben karşılaştırırım.",
+          "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? Rakamı yazman yeterli.",
         );
       }
       // Kredi tutarı da her tutar gibi karar motorundan geçer.
@@ -496,19 +571,16 @@ async function runDemoChat(input: {
       );
     }
     if (intent === "farewell") {
-      return base("Görüşürüz, kendine iyi bak.");
+      return base(`Görüşürüz ${activeProfile().firstName}, kendine iyi bak.`);
     }
     if (intent === "financial_stress") {
       return base(
-        "Öyle hissettirdiysem kusura bakma — sana bir şey satmaya çalışmıyorum. " +
-          "İşim tam tersi: bütçeni zorlayacak bir adımı sana önermemek.\n" +
-          `Şu an aylık ${tl(DEMO_PROFILE.monthlyIncome)} gelirine karşılık ` +
-          `${tl(DEMO_PROFILE.monthlyExpenses)} gider ve ` +
-          `${tl(DEMO_PROFILE.existingMonthlyDebt)} taksit görünüyor; ` +
-          `ay sonunda ${tl(DEMO_PROFILE.disposableIncome)} kalıyor.\n` +
-          "İstersen mevcut taksitlerine birlikte bakalım ya da hiçbir şey almadan " +
-          "sadece harcama alışkanlıklarını gözden geçirelim. Alışveriş konuşmak " +
-          "zorunda değiliz.",
+        address("Sana bir şey satmaya çalışmıyorum, tam tersi.\n") +
+          `Şu an aylık ${tl(activeProfile().monthlyIncome)} gelire karşılık ` +
+          `${tl(activeProfile().monthlyExpenses)} gider ve ` +
+          `${tl(activeProfile().existingMonthlyDebt)} taksit var; ay sonunda ` +
+          `${tl(activeProfile().disposableIncome)} kalıyor.\n` +
+          "İstersen taksitlerine birlikte bakarız; alışveriş konuşmak zorunda değiliz.",
       );
     }
     // Küfür: sınır konur ama oturum ve bekleyen fotoğraf yerinde kalır —
@@ -516,21 +588,18 @@ async function runDemoChat(input: {
     if (intent === "profanity") {
       return base(
         "Kızdıysan anlarım ama bu dille ilerlemeyelim. " +
-          "Bir aksilik olduysa yaz, düzeltmeye çalışayım; istersen kaldığımız " +
-          "yerden devam ederiz, istersen sadece bütçene bakarız.",
+          "Bir aksilik olduysa yaz, düzeltmeye çalışayım.",
       );
     }
     if (intent === "pushback") {
       return base(
-        "Haklısın, öyle görünmüş olabilir — amacım bir şey aldırmak değil. " +
-          "Bir şey almak zorunda değilsin; istersen sadece bütçene bakarız, " +
-          "istersen burada bırakırız.",
+        "Haklısın, öyle görünmüş olabilir. Bir şey almak zorunda değilsin — " +
+          "istersen sadece bütçene bakarız, istersen burada bırakırız.",
       );
     }
     session.pendingPhoto = null;
     return base(
-      "Tamam, ısrar etmiyorum. İstersen limitine ya da bütçene bakabiliriz; " +
-        "istemezsen de sorun değil, buradayım.",
+      "Tamam, ısrar etmiyorum. İstersen bütçene bakarız, istemezsen de buradayım.",
     );
   }
 
@@ -538,17 +607,20 @@ async function runDemoChat(input: {
   if (session.scenario === "product" && session.product && !session.confirmedAmount) {
     const a = session.product;
     // "yaklaşık 4.600 TL, doğru mu?" sorusunda onaylanacak tutar.
+    const cozulen = resolveProductPrice(a);
     const oneri =
-      a.needsClarification || !a.estimatedPriceMin || !a.estimatedPriceMax
+      a.needsClarification || !isTrustworthyPrice(cozulen)
         ? null
-        : Math.round((a.estimatedPriceMin + a.estimatedPriceMax) / 2);
+        : Math.round((cozulen!.min + cozulen!.max) / 2);
     const nezaket = courtesy(intent, oneri !== null);
     if (nezaket) return { ...productStep(), message: nezaket };
     if (intent === "affirm" && oneri) return decisionResponse(oneri, "product");
     if (a.needsClarification && a.clarificationField !== "price") {
       if (a.clarificationField === "brand") a.brand = text;
       else a.productName = text;
-      a.confidence = "high";
+      // Marka yanıtı KİMLİĞİ kesinleştirir, fiyat tahminini değil. Fiyat
+      // `resolveProductPrice` ile yeniden çözülür (backend: flow.refresh_product_price).
+      a.confidence = a.brand && a.productName ? "high" : "medium";
       a.needsClarification = false;
       a.clarificationField = null;
       a.clarificationQuestion = null;
@@ -624,13 +696,13 @@ async function runDemoChat(input: {
 
   // Genel sohbet
   if (intent === "impulse") return base(IMPULSE_MESSAGE);
-  if (intent === "thanks") return base(THANKS_MESSAGE);
+  if (intent === "thanks") return base(thanksMessage());
   if (intent === "limit_question") {
     // Rakamlar personadan türetilir; elle yazıldığında persona değişince
     // sessizce eskiyordu.
-    const p = DEMO_PROFILE;
+    const p = activeProfile();
     return base(
-      `Kullanılabilir hazır limitin ${tl(p.availableLimit)} (toplam ${tl(p.totalLimit)}).\n` +
+      address(`Kullanılabilir hazır limitin ${tl(p.availableLimit)} (toplam ${tl(p.totalLimit)}).\n`) +
       `Aylık ${tl(p.monthlyIncome)} gelirin var; gider ve mevcut taksitler sonrası ` +
       `${tl(p.disposableIncome)} nefes payı kalıyor.\n` +
       `Ön onaylı limit artırım kapasiten ${tl(p.maxLimitIncrease)}.`,
@@ -638,17 +710,14 @@ async function runDemoChat(input: {
   }
   if (intent === "greeting") {
     return base(
-      "Merhaba! Gözüne kestirdiğin bir ürünün, aracın ya da oturduğun mekânın fotoğrafını " +
-      "yükle; ne olduğunu tahmin edip bütçene uyup uymadığına bakalım.",
+      `Merhaba ${activeProfile().firstName}! Ne almayı düşündüğünü yaz ya da ` +
+      "fotoğrafını gönder; bütçene uyup uymadığına birlikte bakalım.",
     );
   }
   if (intent === "help") {
     return base(
-      "Üç şey yapabilirim:\n" +
-      "• Ürün fotoğrafı → tanır, fiyatını doğrular, alabilirliğini hesaplar\n" +
-      "• Araç fotoğrafı → sıfır/2. el aralığı ve taşıt kredisi taksiti\n" +
-      "• Mekân fotoğrafı → kişi başı hesap tahmini ve ödeme çözümleri\n" +
-      "Limitini de sorabilirsin.",
+      "Ürün, araç ya da mekân fotoğrafı gönder: ne olduğunu tanıyıp fiyatını " +
+      "doğrular, bütçene uyup uymadığını hesaplarım. Limitini de sorabilirsin.",
     );
   }
   if (scenario) {
@@ -657,7 +726,7 @@ async function runDemoChat(input: {
   }
 
   return base(
-    "Tam anlayamadım. İstersen bütçene ve limitine bakalım, istersen bir ürün, " +
-      "araç ya da mekân fotoğrafı üzerinden hesap yapalım — hangisi işine yarıyorsa.",
+    "Tam anlayamadım. İstersen bütçene bakalım, istersen bir ürün, araç ya da " +
+      "mekân fotoğrafı gönder.",
   );
 }

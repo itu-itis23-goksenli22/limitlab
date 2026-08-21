@@ -24,9 +24,21 @@ from app.models.decision import DecisionModel
 from app.models.product import ProductAnalyzeResponse, ProductClarificationField
 from app.models.restaurant import RestaurantAnalyzeResponse, RestaurantClarificationField
 from app.models.vehicle import ClarificationField, VehicleAnalyzeResponse, VehicleCondition
-from app.services import conversation, restaurant_price_service, session_store, user_profile
+from app.services import (
+    conversation,
+    intent_service,
+    product_price_service,
+    restaurant_price_service,
+    session_store,
+    user_profile,
+)
 from app.services.decision_service import evaluate_affordability
-from app.services.session_store import ProductSession, RestaurantSession, VehicleSession
+from app.services.session_store import (
+    ProductSession,
+    RestaurantSession,
+    Session,
+    VehicleSession,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +77,84 @@ def parse_amount(text: str) -> float:
     return tutar
 
 
+#: Kullanıcının "bilmiyorum" dediği biçimler. Bunlar marka/ad olarak KAYDEDİLMEZ;
+#: soru düşer ve sohbet bir sonraki adıma geçer — aksi hâlde bilmediği bir şeyi
+#: sormaya devam ediyoruz.
+_UNKNOWN_CUES = (
+    "bilmiyorum", "bilmem", "bilmiyom", "bilemedim", "emin degilim",
+    "hatirlamiyorum", "fikrim yok", "bilgim yok", "farketmez", "fark etmez",
+)
+
+#: Ad yanıtında bulunmayacak sözcükler: fiyat yakınması, şaşkınlık, yorum.
+#: Marka/model/mekân adları bunları içermez.
+_NOT_A_NAME_CUES = (
+    "pahali", "ucuz", "fiyat", "fiyati", "zam", "para", "butce", "kaldi",
+    "olmus", "etmis", "sacma", "fahis", "delilik", "rezalet",
+)
+
+#: Tutar gibi okunan sayı: para birimiyle ("400 TL") ya da çekim ekiyle ("400e",
+#: "400'e"). Çıplak sayı KASITLA dışarıda: "Air Force 1", "Peugeot 3008" ve
+#: "BMW 320i" birer addır, tutar değil.
+_AMOUNT_LIKE = re.compile(
+    r"\d+\s*(?:tl|lira|₺)\b|\d+['’][a-z]{1,3}\b", re.IGNORECASE
+)
+
+
+def reads_as_unknown(text: str) -> bool:
+    """Kullanıcı "bilmiyorum" mu dedi?"""
+    normalized = intent_service.normalize(text).strip()
+    return any(cue in normalized for cue in _UNKNOWN_CUES)
+
+
+def reads_as_name(text: str) -> bool:
+    """Bekleyen marka/model/mekân sorusuna verilen yanıt bir AD gibi mi okunuyor?
+
+    Bu denetim olmadan bekleyen soru sırasında yazılan HER metin alanın değeri
+    oluyordu: "400e ayakkabı kaldı be" fiyat yakınması marka olarak kaydedilip
+    ürün adı "400e ayakkabı kaldı be Geleneksel Deri Yemeni" hâline geliyordu.
+    Metin üreticiye "GERÇEKLER'i değiştirme" dendiği için de bu ad kullanıcıya
+    olduğu gibi geri okunuyordu.
+
+    Ölçü bilerek TEMKİNLİ: yalnızca ad OLMADIĞI açık olan metinler elenir.
+    Şüphede kalan kabul edilir — kullanıcının yazdığını reddetmek, tuhaf bir
+    markayı kaydetmekten daha can sıkıcı.
+    """
+    ham = text.strip()
+    if not ham:
+        return False
+    if "?" in ham or "!" in ham:
+        return False  # soru/ünlem cümlesi ad değildir
+
+    kelimeler = ham.split()
+    if len(kelimeler) > 6:
+        return False  # en uzun model adları bile bu kadar sürmez
+
+    normalized = intent_service.normalize(ham)
+    if any(cue in normalized.split() for cue in _NOT_A_NAME_CUES):
+        return False
+
+    # Tutar iki kelimede ad olabilir ("Mini 1000"); cümle içinde tutar geçiyorsa
+    # kullanıcı fiyattan söz ediyordur.
+    if len(kelimeler) >= 3 and _AMOUNT_LIKE.search(ham):
+        return False
+
+    return True
+
+
+def drop_clarification(session: Session) -> None:
+    """Bekleyen soruyu, yanıtı KAYDETMEDEN düşürür.
+
+    Kullanıcı "bilmiyorum" dediğinde ya da ad olmayan bir yanıtta ısrar ettiğinde
+    kullanılır: soru cevapsız kalır ama akış tıkanmaz. Güven seviyesi bilerek
+    yükseltilmez — yeni bir şey öğrenmedik.
+    """
+    a = session.analysis
+    a.needsClarification = False
+    a.clarificationField = None
+    a.clarificationQuestion = None
+    session_store.save(session)
+
+
 # --- Senaryo A: ürün ----------------------------------------------------
 
 
@@ -81,8 +171,26 @@ def product_next_step(
     if a.needsClarification:
         return True, a.clarificationField, a.clarificationQuestion
     if session.confirmed_price is None:
-        return True, ProductClarificationField.PRICE, conversation.build_price_question(a)
+        return (
+            True,
+            ProductClarificationField.PRICE,
+            conversation.build_price_question(a, session.price),
+        )
     return False, None, None
+
+
+def refresh_product_price(
+    session: ProductSession, settings: Settings | None = None
+) -> None:
+    """Ürün fiyat aralığını yeniden çözer ve oturuma yazar.
+
+    Kullanıcı markayı/modeli söyleyince ÇAĞRILMASI ŞART: eskiden clarification
+    yanıtı yalnızca `confidence`ı yükseltiyor, aralık olduğu gibi kalıyordu.
+    Yani "markayı söyle" sorusunun tek işlevi olan şey — tahmini düzeltmek —
+    hiç gerçekleşmiyordu; kullanıcı marka yazdıktan sonra bile aynı yanlış
+    çıpayı onaylaması isteniyordu.
+    """
+    session.price = product_price_service.resolve(session.analysis, settings)
 
 
 def product_suggested_price(
@@ -90,15 +198,19 @@ def product_suggested_price(
 ) -> float | None:
     """Arayüze "şu fiyat doğru mu?" diye onaylatılacak tutarı verir.
 
-    Model fiyatı kendisi soruyorsa (aralığı çok geniş, emin değil) hiçbir tutar
-    önerilmez — kullanıcıya "evet, doğru" dedirtmek yanıltıcı olurdu; fiyatı
+    Aralığın dayanağı sağlam değilse hiçbir tutar önerilmez — kullanıcıya
+    uydurulmuş bir çıpaya "evet, doğru" dedirtmek yanıltıcı olurdu; fiyatı
     serbest yazması istenir.
     """
     if session.confirmed_price is not None:
         return session.confirmed_price
-    if field is ProductClarificationField.PRICE and not session.analysis.needsClarification:
-        return session.analysis.price_midpoint
-    return None
+    if field is not ProductClarificationField.PRICE:
+        return None
+    if session.analysis.needsClarification:
+        return None
+    if session.price is None or not session.price.is_trustworthy:
+        return None
+    return session.price.midpoint
 
 
 def product_response(session: ProductSession, message: str) -> ProductAnalyzeResponse:
@@ -106,6 +218,7 @@ def product_response(session: ProductSession, message: str) -> ProductAnalyzeRes
     return ProductAnalyzeResponse(
         sessionId=session.session_id,
         analysis=session.analysis,
+        price=session.price,
         message=message,
         needsClarification=needs,
         clarificationField=field,
@@ -129,8 +242,9 @@ def apply_price(
     session.analysis.clarificationField = None
     session.analysis.clarificationQuestion = None
 
+    profile = user_profile.get_profile(session.profile_id)
     decision = evaluate_affordability(
-        user_profile.get_profile(session.profile_id),
+        profile,
         price,
         term_options=settings.retail_term_options,
         monthly_rate=settings.loan_monthly_rate,
@@ -150,7 +264,10 @@ def apply_price(
         len(decision.offers),
     )
 
-    return product_response(session, conversation.build_decision_message(session.analysis, decision))
+    return product_response(
+        session,
+        conversation.build_decision_message(session.analysis, decision, name=profile.first_name),
+    )
 
 
 # --- Senaryo B: restoran ------------------------------------------------
@@ -230,8 +347,9 @@ def apply_total(
     session.analysis.clarificationField = None
     session.analysis.clarificationQuestion = None
 
+    profile = user_profile.get_profile(session.profile_id)
     decision = evaluate_affordability(
-        user_profile.get_profile(session.profile_id),
+        profile,
         total,
         term_options=settings.retail_term_options,
         monthly_rate=settings.loan_monthly_rate,
@@ -257,7 +375,10 @@ def apply_total(
     # Kart avantajı: taksit/hazır limit teklifi varsa mekân tipine göre ek satır.
     perk = conversation.card_perk_line(session.analysis.venueType)
     return restaurant_response(
-        session, conversation.build_decision_message(session.analysis, decision, perk)
+        session,
+        conversation.build_decision_message(
+            session.analysis, decision, perk, name=profile.first_name
+        ),
     )
 
 

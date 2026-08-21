@@ -91,6 +91,23 @@ def test_clarify_brand_updates_the_product(client: TestClient):
     assert body["clarificationField"] == "price"
 
 
+def test_naming_the_product_does_not_certify_a_wide_price_range(client: TestClient):
+    """Marka yanıtı KİMLİĞİ kesinleştirir, fiyat tahminini değil.
+
+    Canlı kayıtta 400-800 TL'lik (iki katlık) aralık, kullanıcı marka yazınca
+    "high" oluyordu; oysa aralık hiç değişmemişti. Bu senaryoda modelin fiyat
+    tahmini hiç yok, dolayısıyla kesinlik iddia edilecek bir şey de yok.
+    """
+    sid = _upload(client, filename="generic_shoe_nologo.png").json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/product/clarify",
+        json={"sessionId": sid, "field": "brand", "value": "Puma"},
+    ).json()
+
+    assert body["analysis"]["confidence"] == "medium"
+
+
 def test_clarify_price_accepts_turkish_number_format(client: TestClient):
     sid = _upload(client).json()["sessionId"]
 
@@ -257,3 +274,51 @@ def test_price_is_suggested_when_the_model_is_confident(client: TestClient):
 
     assert body["analysis"]["needsClarification"] is False
     assert body["suggestedPrice"] == 4600
+
+
+# --- Fiyat dayanağı (canlı kayıttaki gerileme) --------------------------
+# logs/limitini-sohbet-20260821-1021.json: 1.500 TL'lik ayakkabı "600 – 1.200 TL"
+# olarak sunulmuştu. Model markayı okuyamadığını söylemişti; aralık yine de
+# kesin bilgi gibi yazılıp kullanıcıya onaylatılıyordu.
+
+
+def test_unrecognised_product_states_no_price(client: TestClient):
+    body = _upload(client, filename="yerli_marka_sneaker.png").json()
+
+    assert "TL" not in body["message"], "tanınmayan üründe tutar yazılmamalı"
+    assert "uydurmak istemiyorum" in body["message"]
+    assert body["price"]["basis"] == "category"
+
+
+def test_unrecognised_product_offers_no_price_anchor(client: TestClient):
+    """Yanlış bir çıpayı onaylatmak, hiç sormamaktan kötüdür."""
+    body = _upload(client, filename="yerli_marka_sneaker.png").json()
+
+    assert body["suggestedPrice"] is None
+    assert body["clarificationField"] == "brand"
+
+
+def test_naming_the_brand_reprices_the_product(client: TestClient):
+    """Marka sorusunun tek amacı tahmini düzeltmek.
+
+    Eskiden clarification yalnızca `confidence`ı yükseltiyordu: kullanıcı marka
+    yazdıktan sonra bile aynı yanlış aralık duruyordu.
+    """
+    sid = _upload(client, filename="yerli_marka_sneaker.png").json()["sessionId"]
+    once = client.post(
+        "/api/v1/product/clarify", json={"sessionId": sid, "field": "brand", "value": "BOA"}
+    ).json()
+
+    assert once["price"]["basis"] == "brand"
+    assert once["price"]["min"] <= 1500 <= once["price"]["max"], (
+        "BOA BA0354'ün gerçek fiyatı 1.500 TL — aralık onu kapsamalı"
+    )
+    assert once["suggestedPrice"] is not None
+
+
+def test_confident_product_keeps_its_narrow_range(client: TestClient):
+    """Marka+model netken geniş segment bandına düşülmez."""
+    body = _upload(client).json()
+
+    assert body["price"]["basis"] == "model"
+    assert (body["price"]["min"], body["price"]["max"]) == (4000, 5200)

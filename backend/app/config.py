@@ -149,6 +149,31 @@ class Settings(BaseSettings):
     """Boşsa oturumlar bellekte tutulur (tek süreç). Serverless dağıtımda
     (Vercel) zorunlu: her istek farklı instance'a düşebilir."""
 
+    # --- Emsal fiyat araması (SerpAPI) -------------------------------------
+    serpapi_api_key: str = ""
+    """Boşsa ürün fiyatı canlı aranmaz; koddaki statik tabloya düşülür.
+
+    DİKKAT: Bu, çalışma anında banka DIŞINA yapılan bir çağrıdır ve
+    `price_service`teki "çalışma anında hiçbir web çağrısı yapılmaz" kuralının
+    bilinçli istisnasıdır. Gerekçe: araçta satılan model sayısı sınırlı olduğu
+    için tablo önceden üretilebiliyor; perakende ürün evreni önceden
+    taranamayacak kadar büyük ve TL fiyatları enflasyonla hızla eskiyor
+    (bkz. docs/arastirma.md § LLP — emsal ilan adımı).
+
+    Giden veri YALNIZCA metin sorgusudur ("beyaz siyah kalın taban spor
+    ayakkabı"); fotoğraf gönderilmez."""
+    serpapi_base_url: str = "https://serpapi.com"
+    serpapi_timeout_seconds: float = 8.0
+    serpapi_country: str = "tr"
+    serpapi_language: str = "tr"
+    serpapi_min_results: int = 5
+    """Aralık üretmek için gereken en az ilan sayısı. Altında kalırsa emsal
+    güvenilmez sayılır ve fiyat kullanıcıya sorulur — az sayıda ilandan
+    persentil çıkarmak uydurmaktır."""
+    serpapi_cache_size: int = 256
+    """Aynı sorgu tekrar aranmaz. Demo aynı fotoğrafları defalarca yüklüyor;
+    önbellek olmadan her tekrar ücretli bir çağrı demek."""
+
     # --- Fiyat verisi ------------------------------------------------------
     vehicle_price_table_path: str = "contracts/price-data/vehicle_prices.json"
     """Önceden üretilmiş araç fiyat tablosu (repo köküne göre). Boş/yok ise

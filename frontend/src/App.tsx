@@ -11,6 +11,7 @@ import {
   sendChat,
   sendLocation,
   setAccessToken,
+  startNewSession,
   USE_MOCK,
 } from "./api/client";
 import { Composer } from "./components/Composer";
@@ -37,6 +38,7 @@ import type {
   PendingNotification,
   PriceRange,
   ProductAnalysis,
+  ProductPriceRange,
   QuickReply,
   RestaurantAnalysis,
   TurnTrace,
@@ -45,11 +47,20 @@ import type {
   VehicleCondition,
 } from "./types/contract";
 
-type Message =
+/** Sohbet balonlarının birleşimi. Dışa aktarma (src/dev/exportLog.ts) bu
+    tipi tip düzeyinde okur; çalışma zamanında bağımlılık yok. */
+export type Message =
   | { id: number; role: "user"; kind: "text"; text: string }
   | { id: number; role: "user"; kind: "image"; imageUrl: string; fileName: string }
   | { id: number; role: "assistant"; kind: "text"; text: string }
-  | { id: number; role: "assistant"; kind: "product"; text: string; analysis: ProductAnalysis }
+  | {
+      id: number;
+      role: "assistant";
+      kind: "product";
+      text: string;
+      analysis: ProductAnalysis;
+      price: ProductPriceRange | null;
+    }
   | {
       id: number;
       role: "assistant";
@@ -79,17 +90,22 @@ type Message =
       confirmedPrice: number | null;
     };
 
-const GREETING =
-  "Merhaba! Gözüne kestirdiğin bir ürünün, aracın ya da oturduğun mekânın fotoğrafını " +
-  "yükle — ya da ne düşündüğünü yaz. Ne olduğunu tahmin edip bütçene uyup uymadığına bakalım.";
+/**
+ * Sohbetin ilk cümlesi. Profil sunucudan gelene kadar adsız basılır, ad gelince
+ * yerine kişiselleşmiş hâli konur (bkz. `karsilamayiTazele`) — asistan müşteriye
+ * baştan adıyla seslensin.
+ */
+const greeting = (profile: UserProfile | null): string =>
+  `Merhaba${profile ? " " + profile.firstName : ""}! Gözüne kestirdiğin bir ürünün, ` +
+  "aracın ya da oturduğun mekânın fotoğrafını yükle — ya da ne düşündüğünü yaz. " +
+  "Ne olduğunu tahmin edip bütçene uyup uymadığına bakalım.";
 
 let nextId = 1;
 const id = () => nextId++;
-const idNext = id;
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([
-    { id: id(), role: "assistant", kind: "text", text: GREETING },
+    { id: id(), role: "assistant", kind: "text", text: greeting(null) },
   ]);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [offerOutcome, setOfferOutcome] = useState<{
@@ -123,10 +139,22 @@ export default function App() {
    */
   const pendingPhotoRef = useRef<File | null>(null);
 
+  /**
+   * Karşılama mesajı henüz tek başınaysa onu seçili müşterinin adıyla yeniler.
+   * Sohbet başladıysa dokunulmaz: geçmişi sonradan değiştirmek yanlış olurdu.
+   */
+  const karsilamayiTazele = (p: UserProfile) =>
+    setMessages((onceki) =>
+      onceki.length === 1 && onceki[0].kind === "text"
+        ? [{ ...onceki[0], text: greeting(p) }]
+        : onceki,
+    );
+
   useEffect(() => {
     fetchUserProfile()
       .then((p) => {
         setProfile(p);
+        karsilamayiTazele(p);
         setNeedsToken(false);
       })
       .catch((err) => {
@@ -136,24 +164,21 @@ export default function App() {
     fetchProfiles().then(setProfiles).catch(() => setProfiles([]));
   }, []);
 
-  /** Demo personası değişince limitler ve sonraki kararlar ona göre. */
+  /**
+   * Demo personası değişince limitler ve sonraki kararlar ona göre.
+   * Sohbete bir şey yazmayız: üründe profil çekirdek bankacılıktan gelir,
+   * konuşmanın ortasında değişmez — yeni rakamlar başlıktaki ölçerde ve
+   * kenar rayındaki persona panelinde zaten görünür.
+   */
   const handleProfileChange = (id: string) => {
     setActiveProfileId(id);
     setActiveProfileIdState(id);
-    fetchUserProfile().then(setProfile).catch(() => undefined);
-    const secilen = profiles.find((p) => p.profileId === id);
-    if (secilen) {
-      push({
-        id: idNext(),
-        role: "assistant",
-        kind: "text",
-        text:
-          `Profil değişti: ${secilen.displayName}. ` +
-          `Kullanılabilir limit ${formatTL(secilen.availableLimit)}, ` +
-          `aylık gelir ${formatTL(secilen.monthlyIncome)}. ` +
-          "Bundan sonraki değerlendirmeler bu profille yapılır.",
-      });
-    }
+    fetchUserProfile()
+      .then((p) => {
+        setProfile(p);
+        karsilamayiTazele(p);
+      })
+      .catch(() => undefined);
   };
 
   /**
@@ -233,7 +258,7 @@ export default function App() {
     } else if (res.productAnalysis) {
       yeni.push({
         id: id(), role: "assistant", kind: "product",
-        text: metin, analysis: res.productAnalysis,
+        text: metin, analysis: res.productAnalysis, price: res.productPrice,
       });
     } else if (res.restaurantAnalysis) {
       yeni.push({
@@ -281,19 +306,44 @@ export default function App() {
     push(...yeni);
   };
 
-  const handleSend = (text: string) => {
-    push({ id: id(), role: "user", kind: "text", text });
+  /**
+   * `text` sunucuya giden protokol değeri, `display` baloncukta görünen söz.
+   * Hızlı yanıtlarda ikisi ayrışıyor: düğmenin değeri "new"/"used", etiketi
+   * "Sıfır"/"2. el" — baloncuğa değeri yazınca konuşma İngilizceye düşüyordu.
+   */
+  const handleSend = (text: string, display: string = text) => {
+    push({ id: id(), role: "user", kind: "text", text: display });
     // Senaryo sorusu bekliyorsa fotoğraf yanıtla birlikte gider.
     const image = pendingPhotoRef.current ?? undefined;
     return run(async () => render(await sendChat({ message: text, image, sessionId })));
   };
 
   const handlePhoto = (file: File) => {
-    push({
-      id: id(), role: "user", kind: "image",
-      imageUrl: URL.createObjectURL(file), fileName: file.name,
-    });
+    const adres = URL.createObjectURL(file);
+    objectUrls.current.push(adres);
+    push({ id: id(), role: "user", kind: "image", imageUrl: adres, fileName: file.name });
     pendingPhotoRef.current = file;    return run(async () => render(await sendChat({ image: file, sessionId })));
+  };
+
+  /**
+   * Yeni oturum: sohbeti başa alır.
+   *
+   * Persona SIFIRLANMAZ — o ayrı bir demo kontrolü ve sunumda genelde aynı
+   * profille birkaç senaryo denenir. Fotoğraf blob adresleri burada serbest
+   * bırakılır; sohbet listesinden düştükleri anda kimse göstermiyor.
+   */
+  const handleNewSession = () => {
+    startNewSession();
+    objectUrls.current.forEach(URL.revokeObjectURL);
+    objectUrls.current = [];
+    pendingPhotoRef.current = null;
+
+    setMessages([{ id: id(), role: "assistant", kind: "text", text: greeting(profile) }]);
+    setSessionId(undefined);
+    setTraces([]);
+    setOfferOutcome(null);
+    setNotification(null);
+    setError(null);
   };
 
   const handleLocate = () => {
@@ -369,6 +419,8 @@ export default function App() {
           profiles={profiles}
           activeId={activeProfileId}
           disabled={busy}
+          /* Karşılama mesajından sonrası: sohbet başladı, profil sabit. */
+          locked={messages.length > 1}
           onSelect={handleProfileChange}
         />
       </aside>
@@ -423,7 +475,7 @@ export default function App() {
                 case "product":
                   return (
                     <MessageBubble key={m.id} role="assistant" text={m.text}>
-                      <ProductResultCard analysis={m.analysis} />
+                      <ProductResultCard analysis={m.analysis} price={m.price} />
                     </MessageBubble>
                   );
 
@@ -473,7 +525,7 @@ export default function App() {
                             type="button"
                             className="chip"
                             disabled={busy || m.id !== lastQuickId}
-                            onClick={() => handleSend(r.value)}
+                            onClick={() => handleSend(r.value, r.label)}
                           >
                             {r.label}
                           </button>
@@ -546,8 +598,10 @@ export default function App() {
           useMock={USE_MOCK}
           sessionId={sessionId}
           profile={profile}
-          messageCount={messages.length}
+          messages={messages}
+          traces={traces}
           busy={busy}
+          onNewSession={handleNewSession}
         />
         <AgentTracker traces={traces} />
       </aside>

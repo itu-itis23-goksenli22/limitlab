@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
 from app.config import DEFAULT_PERSONA_ID
-from app.models.product import ProductAnalysis
+from app.models.product import ProductAnalysis, ProductPriceRange
 from app.models.restaurant import RestaurantAnalysis
 from app.models.vehicle import PriceRange, VehicleAnalysis, VehicleCondition
 from app.services.decision_service import (
@@ -51,6 +51,9 @@ class VehicleSession:
     condition: VehicleCondition | None = None
     profile_id: str = DEFAULT_PERSONA_ID
     """Demo personası — karar motoru bu profille çalışır."""
+    rejected_names: int = 0
+    """Ad sorusuna kaç kez ad olmayan bir yanıt geldi. İkincisinde soru düşer:
+    kullanıcı aynı cümlede ısrar ediyorsa sonsuza dek sormanın anlamı yok."""
     history: list[str] = field(default_factory=list)
 
 
@@ -58,6 +61,9 @@ class VehicleSession:
 class ProductSession:
     session_id: str
     analysis: ProductAnalysis
+    price: ProductPriceRange | None = None
+    """Çözülmüş fiyat aralığı (emsal ilan ya da statik tablo). Modelin kendi
+    tahmini `analysis.estimatedPrice*` ayrı durur — o kullanıcıya gösterilmez."""
     confirmed_price: float | None = None
     decision: AffordabilityDecision | None = None
     offer_outcome: str | None = None
@@ -65,6 +71,9 @@ class ProductSession:
     notified: bool = False
     """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
     profile_id: str = DEFAULT_PERSONA_ID
+    rejected_names: int = 0
+    """Ad sorusuna kaç kez ad olmayan bir yanıt geldi. İkincisinde soru düşer:
+    kullanıcı aynı cümlede ısrar ediyorsa sonsuza dek sormanın anlamı yok."""
     history: list[str] = field(default_factory=list)
 
 
@@ -79,6 +88,9 @@ class RestaurantSession:
     notified: bool = False
     """Yarım kalan sohbet bildirimi gönderildi mi — tek seferlik olmalı."""
     profile_id: str = DEFAULT_PERSONA_ID
+    rejected_names: int = 0
+    """Ad sorusuna kaç kez ad olmayan bir yanıt geldi. İkincisinde soru düşer:
+    kullanıcı aynı cümlede ısrar ediyorsa sonsuza dek sormanın anlamı yok."""
     history: list[str] = field(default_factory=list)
 
 
@@ -89,6 +101,14 @@ _KINDS: dict[str, tuple[type, type]] = {
     "vehicle": (VehicleSession, VehicleAnalysis),
     "product": (ProductSession, ProductAnalysis),
     "restaurant": (RestaurantSession, RestaurantAnalysis),
+}
+
+#: `price` alanının türü senaryoya göre DEĞİŞİR: araçta sıfır/2. el ayrımı olan
+#: `PriceRange`, üründe tek aralıklı `ProductPriceRange`. Burada tür seçilmezse
+#: ürün oturumu araç şemasıyla doğrulanmaya çalışılır ve sessizce düşer.
+_PRICE_KINDS: dict[str, type] = {
+    "vehicle": PriceRange,
+    "product": ProductPriceRange,
 }
 _KIND_BY_TYPE = {cls: ad for ad, (cls, _) in _KINDS.items()}
 
@@ -137,11 +157,12 @@ def _dump(session: Session) -> str:
 
 def _load(payload: str) -> Session:
     veri = json.loads(payload)
-    session_cls, analysis_cls = _KINDS[veri.pop("kind")]
+    kind = veri.pop("kind")
+    session_cls, analysis_cls = _KINDS[kind]
 
     veri["analysis"] = analysis_cls.model_validate(veri["analysis"])
     if veri.get("price"):
-        veri["price"] = PriceRange.model_validate(veri["price"])
+        veri["price"] = _PRICE_KINDS[kind].model_validate(veri["price"])
     if veri.get("decision"):
         veri["decision"] = _decision_from_dict(veri["decision"])
     if veri.get("condition"):

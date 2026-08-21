@@ -27,6 +27,10 @@ dist-ssr/
 
 # Yüklenen test fotoğrafları (fixture'lar hariç)
 uploads/
+
+# Dışa aktarılan sohbet kayıtları: tam konuşma metni + modele giden istemler.
+# Gerileme senaryoları contracts/test-cases/ içinde yaşıyor; ham kayıt gerekmez.
+logs/
 .vercel
 
 # Ham ilan/fiyat verisi: büyük dosyalar + yeniden dağıtım lisansı belirsiz.
