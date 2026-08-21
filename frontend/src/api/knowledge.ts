@@ -12,7 +12,7 @@
 
 import kb from "@contracts/knowledge-base.json";
 import type { UserProfile } from "../types/contract";
-import { DTI_LIMIT, INSTALLMENT_TO_INCOME_LIMIT, RETAIL_TERMS, matches, phrase, tl } from "./demoEngine";
+import { DTI_LIMIT, INSTALLMENT_TO_INCOME_LIMIT, MONTHLY_RATE, RETAIL_TERMS, matches, phrase, tl } from "./demoEngine";
 
 /**
  * Tek kök: ya bir ifade ("nefes payi"), ya da HEPSİ birden geçmesi gereken
@@ -87,6 +87,9 @@ export function render(entry: KnowledgeEntry, p: UserProfile): string {
     kullanilan_limit: tl(p.totalLimit - p.availableLimit),
     artirim: tl(p.maxLimitIncrease),
     toplam_kapasite: tl(p.availableLimit + p.maxLimitIncrease),
+    aylik_faiz: percent(MONTHLY_RATE),
+    // Basit yıllık karşılık: aylık x 12 (backend: Settings.loan_annual_rate).
+    yillik_faiz: percent(MONTHLY_RATE * 12),
     dti_limit: percent(DTI_LIMIT),
     taksit_gelir_limiti: percent(INSTALLMENT_TO_INCOME_LIMIT),
     perakende_vadeler: RETAIL_TERMS.join("/"),
