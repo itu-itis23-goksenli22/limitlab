@@ -50,6 +50,21 @@ if DATASET_PATH is None:  # pragma: no cover
 DATA_DIR = DATASET_PATH.parent
 DATASET = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
 CASES = DATASET["cases"]
+
+#: Fotoğrafların bir kısmı depoya girmiyor (bkz. .gitignore: test_data/urun/) —
+#: kaynak sitelerin yeniden dağıtım koşulları belirsiz. Manifesto yine de o
+#: kayıtları içeriyor, çünkü ölçüm fotoğrafları yerelde indirilerek yapılıyor.
+#: Bu ayrım yapılmadığında depoyu klonlayan herkeste 92 test kırmızı yanıyordu:
+#: "eksik veri" ile "bozuk veri" aynı hataya düşüyordu.
+def _diskte(case) -> bool:
+    return (DATA_DIR / case["photo"]["path"]).exists()
+
+
+EKSIK_FOTOGRAF = [c["id"] for c in CASES if not _diskte(c)]
+FOTOGRAF_YOK_MESAJI = (
+    "Fotoğraf depoda yok (test_data/urun/ .gitignore'da). Ölçüm için "
+    "fotoğraflar yerelde toplanır; set bütünlüğü ancak dosyalar varken sınanır."
+)
 CASE_IDS = [c["id"] for c in CASES]
 SAHA = [c for c in CASES if c["photoType"] == "saha"]
 SAHA_IDS = [c["id"] for c in SAHA]
@@ -77,7 +92,8 @@ def test_senaryo_ve_kategori_kontrat_sozlugunde(case):
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
 def test_fotograf_diskte_ve_degismemis(case):
     yol = DATA_DIR / case["photo"]["path"]
-    assert yol.exists(), f"{case['photo']['path']} diskte yok"
+    if not yol.exists():
+        pytest.skip(FOTOGRAF_YOK_MESAJI)
     ham = yol.read_bytes()
     assert len(ham) == case["photo"]["bytes"], "boyut değişmiş"
     assert hashlib.sha256(ham).hexdigest() == case["photo"]["sha256"], "içerik değişmiş"
@@ -132,7 +148,13 @@ def test_diskteki_her_fotograf_manifestoda():
         for p in DATA_DIR.rglob("*")
         if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES
     }
+    # Diskte olup manifestoda olmayan dosya HER ZAMAN hatadır: klasöre atılmış
+    # ama sete yazılmamış bir fotoğraf, ölçümde sessizce dışarıda kalır.
     assert diskte - kayitli == set(), "dataset.json'a eklenmemiş fotoğraf(lar) var"
+
+    # Tersi yalnızca fotoğraflar depodayken anlamlı (bkz. EKSIK_FOTOGRAF).
+    if EKSIK_FOTOGRAF:
+        pytest.skip(FOTOGRAF_YOK_MESAJI)
     assert kayitli - diskte == set(), "dataset.json'da olup diskte olmayan dosya(lar) var"
 
 

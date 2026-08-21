@@ -48,25 +48,29 @@ html, body {
 .zemin-mavi::before  { background-image: url("zemin/image3.png"); }
 .zemin-mavi2::before { background-image: url("zemin/image1.png"); }
 
-/* Açık slaytlar: şablonun leke görseli SAĞ ÜST köşede küçük bir aksan.
-   Önce tam sayfa denendi, lekeler metni örttü; sonra %58 köşe denendi,
-   demo slaytlarının sağ sütununa ve merdivene bindi. Sağ üst her slaytta
-   boş (başlık sola hizalı), bu yüzden çarpışmayan tek köşe orası.
-   Opaklık düşük: olası bir örtüşmede metin yine okunur kalsın. */
+/* Açık slaytlar sade beyaz; kimlik ROZETTEN geliyor (aşağıya bakınız). */
 .zemin-beyaz::before,
 .zemin-beyaz2::before,
 .zemin-beyaz3::before,
-.zemin-beyaz4::before {
-    background-image: url("zemin/image4.png");
-    background-size: 27%;
-    background-repeat: no-repeat;
-    background-position: top right;
-    opacity: .72;
+.zemin-beyaz4::before { background-image: none; }
+
+/* ===========================================
+   KURUMSAL ROZET — şablonun kendi ögesi
+   Şablonda her içerik slaydının sağ üst köşesinde, üst kenara bitişik
+   duruyor: x=11.55" y=0 w=1.78" h=1.30" (13.33x7.5" slaytta).
+   1920x1080 karşılığı: x=1663 y=0 w=256 h=187. Aynı yere konuyor ki
+   basılan slayt şablondan çıkmış gibi dursun.
+   =========================================== */
+.kurumsal-rozet {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 1663px;
+    width: 256px;
+    height: 187px;
+    object-fit: contain;
+    object-position: top;
 }
-/* Boyutu hafif değiştirerek slaytlar birbirinin kopyası gibi durmasın. */
-.zemin-beyaz2::before { background-size: 23%; }
-.zemin-beyaz3::before { background-size: 30%; }
-.zemin-beyaz4::before { background-size: 25%; }
 
 .ic {
     position: relative;
@@ -486,6 +490,7 @@ h2 {
 
 <!-- ============================ 2 — PROBLEM ============================ -->
 <section class="slide zemin-beyaz" id="s2">
+  <img class="kurumsal-rozet" src="zemin/rozet-5.png" alt="">
   <div class="ic">
     <p class="etiket">Başlangıç noktası</p>
     <h2>Ekran bir sayı gösteriyor,<br>kullanıcı başka bir şey soruyor</h2>
@@ -514,6 +519,7 @@ h2 {
 
 <!-- ============================ 3 — ÜÇ SENARYO ============================ -->
 <section class="slide zemin-beyaz2" id="s3">
+  <img class="kurumsal-rozet" src="zemin/rozet-12.png" alt="">
   <div class="ic">
     <p class="etiket">Çalışan prototip</p>
     <h2>Üç senaryo, tek sohbet penceresi</h2>
@@ -529,10 +535,10 @@ h2 {
     </div>
     <div class="metrikler">
       <div class="metrik"><b>3/3</b><span>senaryo uçtan uca</span></div>
-      <div class="metrik"><b>408</b><span>otomatik test</span></div>
+      <div class="metrik"><b>1.110</b><span>otomatik test</span></div>
       <div class="metrik"><b>213</b><span>araç modeli</span></div>
       <div class="metrik"><b>7</b><span>demo personası</span></div>
-      <div class="metrik"><b>53</b><span>commit</span></div>
+      <div class="metrik"><b>100</b><span>kayıtlık fiyat kıyas seti</span></div>
     </div>
   </div>
   <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">03</span></div>
@@ -540,6 +546,7 @@ h2 {
 
 <!-- ============================ 4 — DEMO ARAÇ ============================ -->
 <section class="slide zemin-beyaz3" id="s4">
+  <img class="kurumsal-rozet" src="zemin/rozet-5.png" alt="">
   <div class="ic">
     <p class="etiket">Demo · Senaryo C</p>
     <div class="demo">
@@ -560,6 +567,7 @@ h2 {
 
 <!-- ============================ 5 — DEMO RESTORAN ============================ -->
 <section class="slide zemin-beyaz4" id="s5">
+  <img class="kurumsal-rozet" src="zemin/rozet-6.png" alt="">
   <div class="ic">
     <p class="etiket">Demo · Senaryo B</p>
     <div class="demo">
@@ -580,6 +588,7 @@ h2 {
 
 <!-- ============================ 6 — DEMO ÜRÜN ============================ -->
 <section class="slide zemin-beyaz" id="s6">
+  <img class="kurumsal-rozet" src="zemin/rozet-5.png" alt="">
   <div class="ic">
     <p class="etiket">Demo · Senaryo A</p>
     <div class="demo">
@@ -591,8 +600,8 @@ h2 {
         <h2 style="font-size:56px">Ürün</h2>
         <div class="adimlar">
           <div class="adim"><span class="no">1</span><div><b>Uydurmadı, “tanıyamadım” dedi</b><p>Yüklenen görsel bir çizimdi. Model bunu fark etti ve marka uydurmak yerine sordu.</p></div></div>
-          <div class="adim"><span class="no">2</span><div><b>Fiyatı kullanıcıya sordu</b><p>Hesap her zaman onaylanan fiyatla yapılır, modelin tahminiyle değil.</p></div></div>
-          <div class="adim"><span class="no">3</span><div><b>Karar gerekçesiyle döner</b><p>Taksit/gelir %2, eşiğimiz %30 — kullanıcı hangi kurala göre değerlendirildiğini görüyor.</p></div></div>
+          <div class="adim"><span class="no">2</span><div><b>Fiyat modelin hafızasından gelmiyor</b><p>Fotoğrafla tersine görsel arama yapılıp <b>emsal ilanlar</b> bulunuyor; fiyat oradan türetiliyor.</p></div></div>
+          <div class="adim"><span class="no">3</span><div><b>Fiyat yine de doğrulatılır</b><p>Hesap onaylanan fiyatla yapılır. Karar gerekçesiyle döner: taksit/gelir %2, eşiğimiz %30.</p></div></div>
         </div>
       </div>
     </div>
@@ -602,6 +611,7 @@ h2 {
 
 <!-- ============================ 7 — MİMARİ ============================ -->
 <section class="slide zemin-beyaz2" id="s7">
+  <img class="kurumsal-rozet" src="zemin/rozet-11.png" alt="">
   <div class="ic">
     <p class="etiket">Mimari</p>
     <h2>Sözleşme önce, sağlayıcı sonra</h2>
@@ -626,8 +636,7 @@ h2 {
         <div class="servis"><b>Kredi servisi</b><span>saf Python, bağımsız test</span></div>
       </div>
     </div>
-    <p class="vurgu">Model sağlayıcısı tek bir dosyanın arkasında — bankanın kendi
-      sunucusuna geçiş o dosyayı değiştirmekle oluyor.</p>
+    <p class="vurgu">Model sağlayıcısı tek bir dosyanın arkasında — bankanın kendi sunucusuna geçiş o dosyayı değiştirmekle oluyor.</p>
   </div>
   <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">07</span></div>
 </section>
@@ -669,6 +678,7 @@ h2 {
 
 <!-- ============================ 9 — ÖĞRENİLENLER ============================ -->
 <section class="slide zemin-beyaz3" id="s9">
+  <img class="kurumsal-rozet" src="zemin/rozet-9.png" alt="">
   <div class="ic">
     <p class="etiket">Öğrenilenler</p>
     <h2>Testlerin yakalayamadığı üç hata</h2>
@@ -700,7 +710,7 @@ h2 {
           18'den 180'e çıktı.</p>
       </div>
     </div>
-    <p class="vurgu">Test yazmak yetmiyor — testin neyi doğruladığını da sorgulamak gerekiyor.</p>
+    <p class="vurgu">Bu yüzden ölçtük: 100 gerçek fotoğrafla fiyat isabeti. Kapsama 17’den 86’ya çıktı — ama ucuz üründe hâlâ %44 sapıyoruz.</p>
   </div>
   <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">09</span></div>
 </section>
