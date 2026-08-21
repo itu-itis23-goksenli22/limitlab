@@ -180,6 +180,8 @@ export interface UserProfile {
   availableLimit: number;
   maxLimitIncrease: number;
   disposableIncome: number;
+  /** Personanın demoda ne gösterdiği — yalnızca demo panelinde kullanılır. */
+  note?: string;
 }
 
 export interface VehicleEvaluateResponse {
@@ -230,6 +232,53 @@ export interface ChatResponse {
   clarificationField: string | null;
   clarificationQuestion: string | null;
   quickReplies: QuickReply[];
+  /** Tur izi — ürün kartları OKUMAZ, yalnızca demo panelleri (src/dev/). */
+  trace?: TurnTrace | null;
+}
+
+// --- İzleyici (demo/geliştirme aracı) ----------------------------------
+// Backend karşılığı: backend/app/models/trace.py. Ürün akışının hiçbir
+// parçası bu tipleri kullanmaz; sohbet bunlar olmadan da çalışır.
+
+export interface TraceStep {
+  label: string;
+  detail: string | null;
+}
+
+export interface PromptCall {
+  /** scene_triage | vehicle_analysis | product_analysis | restaurant_analysis | compose */
+  step: string;
+  label: string;
+  provider: string;
+  model: string | null;
+  /** false: istem hazırlandı ama dış çağrı yapılmadı (mock/template). */
+  sent: boolean;
+  systemPrompt: string | null;
+  userPrompt: string | null;
+  /** Ağa giden JSON gövdesi; görsel base64'ü gizlenmiş hâliyle. */
+  payload: string | null;
+  response: string | null;
+  note: string | null;
+  error: string | null;
+  durationMs: number;
+}
+
+export interface TurnTrace {
+  intent: string | null;
+  intentSource: string;
+  scenario: ScenarioName | null;
+  sessionKind: string | null;
+  sessionId: string | null;
+  profileId: string | null;
+  pendingField: string | null;
+  verdict: string | null;
+  userMessage: string | null;
+  imageName: string | null;
+  steps: TraceStep[];
+  prompts: PromptCall[];
+  textProvider: string;
+  vlmProvider: string;
+  durationMs: number;
 }
 
 export interface PendingNotification {

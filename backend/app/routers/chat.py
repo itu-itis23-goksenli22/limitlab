@@ -36,8 +36,10 @@ from app.services import (
     intent_service,
     price_service,
     session_store,
+    trace,
     user_profile,
 )
+from app.services.decision_service import evaluate_affordability
 from app.services.intent_service import Intent
 from app.services.session_store import ProductSession, RestaurantSession, Session, VehicleSession
 from app.services.upload import read_image
@@ -117,10 +119,72 @@ def chat(
     image: UploadFile | None = File(default=None),
     settings: Settings = Depends(get_settings),
 ) -> ChatResponse:
+    """Sohbetin tek girişi. Tur izi burada açılıp burada kapanır (demo aracı)."""
+    with _trace_turn(settings, message, image):
+        return _attach_trace(
+            _chat(message, sessionId, scenario, profileId, image, settings), settings
+        )
+
+
+def _trace_turn(settings: Settings, message: str | None, image: UploadFile | None):
+    """İzleyiciyi bu tur için açar — kapalıysa hiçbir şey toplanmaz."""
+    return trace.turn(
+        enabled=settings.trace_enabled,
+        text_provider=settings.text_provider,
+        vlm_provider=settings.vlm_provider,
+        user_message=message,
+        image_name=image.filename if image is not None else None,
+    )
+
+
+def _attach_trace(response: ChatResponse, settings: Settings) -> ChatResponse:
+    """Turun izini yanıta iliştirir.
+
+    Son durum yanıtın kendisinden okunur: ürün akışı zaten senaryoyu, bekleyen
+    alanı ve kararı taşıyor — izleyici için ikinci bir defter tutulmuyor.
+    """
+    if not settings.trace_enabled:
+        return response
+
+    oturum = session_store.get(response.sessionId) if response.sessionId else None
+    response.trace = trace.finish(
+        session_id=response.sessionId,
+        scenario=response.scenario.value if response.scenario else None,
+        session_kind=_session_kind(oturum),
+        profile_id=oturum.profile_id if oturum is not None else None,
+        pending_field=response.clarificationField,
+        verdict=str(response.decision.verdict) if response.decision else None,
+    )
+    return response
+
+
+def _session_kind(session: Session | None) -> str | None:
+    if isinstance(session, ProductSession):
+        return "product"
+    if isinstance(session, VehicleSession):
+        return "vehicle"
+    if isinstance(session, RestaurantSession):
+        return "restaurant"
+    return None
+
+
+def _chat(
+    message: str | None,
+    sessionId: str | None,
+    scenario: Scenario | None,
+    profileId: str | None,
+    image: UploadFile | None,
+    settings: Settings,
+) -> ChatResponse:
     if not message and image is None:
         raise HTTPException(422, "Bir şey yaz ya da fotoğraf yükle.")
 
     intent = intent_service.detect_intent(message or "")
+    trace.set_intent(intent.value if intent else None)
+    trace.step(
+        "Niyet tespiti",
+        f"{intent.value} (kural motoru)" if intent else "eşleşme yok — kural motoru",
+    )
 
     # Persona oturuma işlenir: karar motoru hep oturumdakiyle çalışır.
     if profileId and sessionId:
@@ -130,8 +194,10 @@ def chat(
             session_store.save(session)
 
     if image is not None:
+        trace.step("Fotoğraflı mesaj", image.filename or "isimsiz dosya")
         return _handle_image(image, message, sessionId, scenario, intent, settings, profileId)
 
+    trace.step("Metin mesajı")
     return _handle_text(message or "", sessionId, intent, settings)
 
 
@@ -146,19 +212,26 @@ def chat_location(
     Yalnızca restoran akışında anlamlı: bekleyen semt sorusunu yanıtlar.
     Semt çıkarılamazsa uydurulmaz; soru sorulmaya devam eder.
     """
+    ayarlar = get_settings()
+    with _trace_turn(ayarlar, None, None):
+        return _attach_trace(_chat_location(sessionId, lat, lon, ayarlar), ayarlar)
+
+
+def _chat_location(sessionId: str, lat: float, lon: float, settings: Settings) -> ChatResponse:
     session = session_store.get_typed(sessionId, RestaurantSession)
     if session is None:
         raise HTTPException(404, "Oturum bulunamadı, fotoğrafı tekrar yükler misin?")
 
     semt = geo_service.district_from_coords(lat, lon)
+    trace.step("Konumdan semt", semt or "çıkarılamadı — semt sorusu tekrarlanıyor")
     if semt is None:
         inner = flow.restaurant_response(
             session, "Konumdan semti çıkaramadım — semtini yazar mısın?"
         )
-        return _from_restaurant(inner, _Turn(settings=get_settings()))
+        return _from_restaurant(inner, _Turn(settings=settings))
 
     inner = _restaurant_clarify(session, "district", semt)
-    return _from_restaurant(inner, _Turn(settings=get_settings()))
+    return _from_restaurant(inner, _Turn(settings=settings))
 
 
 # --- Fotoğraflı mesaj ---------------------------------------------------
@@ -175,9 +248,12 @@ def _handle_image(
 ) -> ChatResponse:
     data = read_image(image, settings)
     filename = image.filename or ""
-    turn = _Turn(settings=settings, user_message=message, intent=intent)
-
     turn = _Turn(settings=settings, user_message=message, intent=intent, profile_id=profile_id)
+
+    # Güvenlik olayı fotoğrafla gelse bile önce güvenlik: dolandırıcılık
+    # bildiren kullanıcının ekran görüntüsüne "ürün" muamelesi yapılamaz.
+    if intent is Intent.SECURITY_CONCERN:
+        return _interrupt(intent, turn, session_id)
 
     # Açık senaryo her zaman önce gelir; yoksa kullanıcının yazdığı metinden türetilir.
     # Senaryo sorusuna yanıt da buraya düşer: istemci fotoğrafı yanıtla birlikte
@@ -200,6 +276,11 @@ def _handle_image(
             "sahne: '%s' -> %s (aday=%d, soru=%s)",
             filename, triage.scene.value, len(triage.candidates), triage.needsClarification,
         )
+        trace.step(
+            "Sahne ön elemesi",
+            f"{triage.scene.value} · {len(triage.candidates)} aday"
+            + (" · soru gerekiyor" if triage.needsClarification else ""),
+        )
         hedef = triage.routable_scene
         if hedef is not None:
             return _analyze(
@@ -217,6 +298,7 @@ def _handle_image(
             )
 
     # Gerçekten belirsiz: kadrajda birden fazla konu var ya da hiçbiri seçilemedi.
+    trace.step("Senaryo seçilemedi", "kullanıcıya soruluyor")
     return _ask_which_subject(triage, session_id, turn)
 
 
@@ -264,6 +346,7 @@ def _analyze(
     session_id: str | None,
     turn: _Turn,
 ) -> ChatResponse:
+    trace.step("Senaryo", f"{scenario.value} uzmanına yönlendirildi")
     settings = turn.settings
     sid = session_id or session_store.new_session_id()
     pid = user_profile.get_profile(turn.profile_id).profile_id
@@ -327,10 +410,11 @@ def _handle_text(
 ) -> ChatResponse:
     turn = _Turn(settings=settings or get_settings(), user_message=message, intent=intent)
 
-    # Alışverişten uzaklaşan mesajlar bekleyen soruyu da geçer: "borçlarıma zor
-    # yetişiyorum" diyen kullanıcıya "Tutarı sayı olarak yazar mısın?" denmemeli.
-    if intent in intent_service.DISENGAGING:
-        return _disengage(intent, turn, session_id)
+    # Bekleyen soruyu geçen mesajlar: "borçlarıma zor yetişiyorum" diyen
+    # kullanıcıya "Tutarı sayı olarak yazar mısın?" denmemeli — "kartım çalındı"
+    # diyene hiç denmemeli.
+    if intent in intent_service.INTERRUPTING:
+        return _interrupt(intent, turn, session_id)
 
     session = session_store.get(session_id) if session_id else None
 
@@ -350,6 +434,12 @@ def _handle_text(
             turn,
             session_id,
         )
+
+    if intent is Intent.IMPULSE:
+        return _plain(conversation.build_impulse_message(), turn, session_id)
+
+    if intent is Intent.THANKS:
+        return _plain(conversation.build_thanks_message(), turn, session_id)
 
     if intent is Intent.HELP:
         return _plain(
@@ -378,21 +468,84 @@ def _handle_text(
     return _plain(conversation.build_fallback_message(), turn, session_id)
 
 
-def _disengage(intent: Intent, turn: _Turn, session_id: str | None) -> ChatResponse:
-    """Kullanıcı alışverişten uzaklaşıyor: zorlamıyoruz, fotoğraf istemiyoruz.
+def _interrupt(intent: Intent, turn: _Turn, session_id: str | None) -> ChatResponse:
+    """Bekleyen soruyu geçen mesajlar: yanıt hemen verilir, oturum silinmez.
 
-    Parasal zorluk en önemlisi — o mesaja ürün önerisiyle karşılık vermek
-    sorumlu bankacılık kuralının ihlali olurdu.
+    İki grup var. Alışverişten uzaklaşanlar (`DISENGAGING`) — zorlamıyoruz,
+    fotoğraf istemiyoruz; parasal zorluk en önemlisi, o mesaja ürün önerisiyle
+    karşılık vermek sorumlu bankacılık kuralının ihlali olurdu. Bir de sorunun
+    sırasını bekleyemeyecek olanlar: güvenlik, temsilci talebi, veri sorusu.
+    Hiçbiri sohbeti kapatmaz — kullanıcı devam etmek isterse bekleyen soru
+    yerinde durur.
     """
-    if intent is Intent.FINANCIAL_STRESS:
+    trace.step("Araya giren niyet", f"{intent.value} — bekleyen soru atlandı")
+
+    if intent is Intent.SECURITY_CONCERN:
+        logger.warning("Kullanıcı güvenlik olayı bildirdi; sohbet yönlendiriliyor.")
+        facts = conversation.build_security_concern_message()
+    elif intent is Intent.AGENT_REQUEST:
+        logger.info("Kullanıcı temsilci istedi.")
+        facts = conversation.build_agent_request_message()
+    elif intent is Intent.FINANCIAL_STRESS:
         logger.info("Kullanıcı parasal zorluk bildirdi; alışveriş önerilmiyor.")
         facts = conversation.build_financial_stress_message(user_profile.get_profile())
+    elif intent is Intent.GAMBLING:
+        logger.info("Kumar harcaması talebi; finansman planlanmıyor.")
+        facts = conversation.build_gambling_message()
+    elif intent is Intent.PROFANITY:
+        # Ölçmek için loglanır: küfür oranı, sohbetin nerede tökezlediğinin göstergesi.
+        logger.info("Mesajda küfür/hakaret tespit edildi; sınır konuluyor.")
+        facts = conversation.build_profanity_message()
+    elif intent is Intent.DEBT_HELP:
+        facts = conversation.build_debt_help_message(user_profile.get_profile())
+    elif intent is Intent.LOAN_QUESTION:
+        facts = _loan_answer(turn.user_message or "", turn.settings)
+    elif intent is Intent.PRIVACY_QUESTION:
+        facts = conversation.build_privacy_message(
+            turn.settings.vlm_provider, session_store.SESSION_TTL_SECONDS // 3600
+        )
+    elif intent is Intent.FAREWELL:
+        facts = conversation.build_farewell_message()
     elif intent is Intent.PUSHBACK:
         facts = conversation.build_pushback_message()
-    else:
+    elif intent is Intent.DECLINE:
         facts = conversation.build_decline_message()
+    else:
+        # INTERRUPTING'e karşılığı yazılmadan niyet eklenirse: sessizce yanlış
+        # metni göndermek yerine tarafsız yanıt.
+        logger.warning("'%s' niyetinin karşılığı yok; genel yanıta düşülüyor.", intent)
+        facts = conversation.build_fallback_message()
 
     return _plain(facts, turn, session_id)
+
+
+#: Kredi sorusunda tutar sayılacak alt sınır. Altındaki sayılar tutar değil,
+#: vadedir: "36 ay vade ile ne öderim" cümlesindeki 36'yı 36 TL sanmayalım.
+_MIN_LOAN_AMOUNT = 1_000
+
+
+def _loan_answer(message: str, settings: Settings) -> str:
+    """Fotoğrafsız kredi sorusu: tutar varsa karar motoru koşar, yoksa sorulur.
+
+    Kredi tutarı da her tutar gibi karar motorundan geçer — "şu kadar çekebilirsin"
+    demeden önce taksit/gelir ve DTI eşiklerine bakılır.
+    """
+    tutar = flow.find_amount(message)
+    if tutar is None or tutar < _MIN_LOAN_AMOUNT:
+        return conversation.build_loan_amount_question()
+
+    decision = evaluate_affordability(
+        user_profile.get_profile(),
+        tutar,
+        term_options=settings.retail_term_options,
+        monthly_rate=settings.loan_monthly_rate,
+        dti_limit=settings.dti_limit,
+        installment_to_income_limit=settings.installment_to_income_limit,
+        savings_rate=settings.savings_rate,
+        personal_loan_terms=settings.personal_loan_term_options,
+    )
+    logger.info("loan_question: tutar=%.0f -> %s", tutar, decision.verdict.value)
+    return conversation.build_loan_question_message(tutar, decision)
 
 
 def _plain(
@@ -406,29 +559,92 @@ def _plain(
     )
 
 
+def _courtesy_text(intent: Intent | None, oneri_var: bool) -> str | None:
+    """Bekleyen soruya **değer sayılmayacak** mesajların karşılığı.
+
+    None dönerse mesaj sorunun yanıtı olarak işlenir. Bu ayrım olmadan "evet"
+    restoran akışında semt adı olarak kaydediliyor, ürün akışında "Tutarı sayı
+    olarak yazar mısın?" 422'siyle karşılanıyordu.
+
+    Karşılık metni sorunun kendisini düşürmez: `flow.*_response` bekleyen soruyu
+    yeniden sorar, yani sohbet kaldığı yerden devam eder.
+    """
+    if intent is Intent.AFFIRM:
+        # Ortada onaylanacak bir öneri varsa "evet" gerçek bir yanıttır.
+        if oneri_var:
+            return None
+        return "Onayını aldım ama neyi onayladığımız net değil."
+    if intent is Intent.NEGATE:
+        return "Tamam, düzeltelim."
+    if intent is Intent.THANKS:
+        return conversation.build_thanks_message()
+    if intent is Intent.GREETING:
+        return "Merhaba!"
+    if intent is Intent.IMPULSE:
+        return conversation.build_impulse_message()
+    return None
+
+
 def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse | None:
-    """Oturumda bekleyen clarification sorusunu bu metinle yanıtlar."""
+    """Oturumda bekleyen clarification sorusunu bu metinle yanıtlar.
+
+    "evet" yalnızca ortada onaylanacak bir öneri varken (ürün fiyatı, tahmini
+    hesap, tahmin edilen semt) değere dönüşür; araç fiyatı gibi öneri sunulmayan
+    sorularda soru tekrarlanır.
+    """
+    intent = turn.intent
+
     if isinstance(session, ProductSession):
         _, field, _ = flow.product_next_step(session)
         if field is None:
             return None
+        oneri = flow.product_suggested_price(session, field)
+        karsilik = _courtesy_text(intent, oneri is not None)
+        if karsilik is not None:
+            trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
+            return _from_product(flow.product_response(session, karsilik), turn)
+        trace.step("Bekleyen soru yanıtlandı", f"ürün · {field.value}")
         if field.value == "price":
-            return _from_product(flow.apply_price(session, flow.parse_amount(message)), turn)
+            tutar = oneri if intent is Intent.AFFIRM else flow.parse_amount(message)
+            return _from_product(flow.apply_price(session, tutar), turn)
         return _from_product(_product_clarify(session, field.value, message), turn)
 
     if isinstance(session, RestaurantSession):
         _, field, _ = flow.restaurant_next_step(session)
         if field is None:
             return None
-        return _from_restaurant(_restaurant_clarify(session, field.value, message), turn)
+        oneri = _restaurant_suggestion(session, field.value)
+        karsilik = _courtesy_text(intent, oneri is not None)
+        if karsilik is not None:
+            trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
+            return _from_restaurant(flow.restaurant_response(session, karsilik), turn)
+        trace.step("Bekleyen soru yanıtlandı", f"mekân · {field.value}")
+        deger = str(oneri) if intent is Intent.AFFIRM else message
+        return _from_restaurant(_restaurant_clarify(session, field.value, deger), turn)
 
     if isinstance(session, VehicleSession):
         _, field, _ = flow.vehicle_next_step(session)
         if field is None:
             return None
+        # Araç akışında onaylanacak tek bir öneri yok: fiyat sorulur, sıfır/2. el
+        # hızlı yanıt düğmeleriyle seçilir.
+        karsilik = _courtesy_text(intent, False)
+        if karsilik is not None:
+            trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
+            return _from_vehicle(flow.vehicle_response(session, karsilik), turn)
+        trace.step("Bekleyen soru yanıtlandı", f"araç · {field.value}")
         return _from_vehicle(_vehicle_clarify(session, field.value, message), turn)
 
     return None
+
+
+def _restaurant_suggestion(session: RestaurantSession, field: str) -> str | float | None:
+    """Restoran akışında "doğru mu?" diye sorulan değer — "evet"in karşılığı."""
+    if field == "district":
+        return session.analysis.district
+    if field == "price":
+        return flow.restaurant_estimated_total(session)
+    return None  # kişi sayısı: tahmin sunulmuyor, rakam isteniyor
 
 
 def _product_clarify(session: ProductSession, field: str, value: str):

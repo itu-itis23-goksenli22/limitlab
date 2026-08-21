@@ -8,6 +8,9 @@ interface Props {
  *
  * Kredi kartı uygulamalarındaki yaygın desen — kullanıcı "32.000 / 50.000"
  * bölmesini kafasında yapmadan doluluk algısını tek bakışta edinir.
+ *
+ * Üründeki yeri başlıktaki ölçere devredildi; halka artık demo rayındaki
+ * persona listesinde, yedi personayı yan yana karşılaştırmak için.
  */
 export function LimitRing({ available, total }: Props) {
   if (total <= 0) return null;

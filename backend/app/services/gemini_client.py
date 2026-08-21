@@ -23,8 +23,11 @@ from app.models.product import ProductAnalysis
 from app.models.restaurant import RestaurantAnalysis
 from app.models.scene import SceneTriage
 from app.models.vehicle import VehicleAnalysis
+from app.services import trace
 from app.services.image import prepare_image
 from app.services.vlm_client import (
+    MOCK_USER_PROMPT,
+    STEP_LABELS,
     PRODUCT_PROMPT_PATH,
     PRODUCT_SCHEMA_PATH,
     PROMPT_PATH,
@@ -155,8 +158,23 @@ class GeminiVLMClient:
             },
         }
 
-    def _generate(self, system_prompt: str, image_bytes: bytes, schema: dict) -> str:
+    def _generate(self, step: str, system_prompt: str, image_bytes: bytes, schema: dict) -> str:
         payload = self._build_payload(system_prompt, image_bytes, schema)
+
+        with trace.call(
+            step_name=step,
+            label=STEP_LABELS[step],
+            provider="gemini",
+            model=self._settings.gemini_model,
+            system_prompt=system_prompt,
+            user_prompt=MOCK_USER_PROMPT,
+            payload=payload,
+        ) as kayit:
+            ham = self._post(payload)
+            kayit.response = ham
+            return ham
+
+    def _post(self, payload: dict) -> str:
         yol = f"/v1beta/models/{self._settings.gemini_model}:generateContent"
 
         try:
@@ -207,22 +225,28 @@ class GeminiVLMClient:
 
     def analyze_vehicle(self, image_bytes: bytes, filename: str) -> VehicleAnalysis:
         return parse_vlm_output(
-            self._generate(self.vehicle_prompt, image_bytes, self.vehicle_schema)
+            self._generate(
+                "vehicle_analysis", self.vehicle_prompt, image_bytes, self.vehicle_schema
+            )
         )
 
     def analyze_product(self, image_bytes: bytes, filename: str) -> ProductAnalysis:
         return parse_product_output(
-            self._generate(self.product_prompt, image_bytes, self.product_schema)
+            self._generate(
+                "product_analysis", self.product_prompt, image_bytes, self.product_schema
+            )
         )
 
     def analyze_restaurant(self, image_bytes: bytes, filename: str) -> RestaurantAnalysis:
         return parse_restaurant_output(
-            self._generate(self.restaurant_prompt, image_bytes, self.restaurant_schema)
+            self._generate(
+                "restaurant_analysis", self.restaurant_prompt, image_bytes, self.restaurant_schema
+            )
         )
 
     def triage(self, image_bytes: bytes, filename: str) -> SceneTriage:
         return parse_scene_output(
-            self._generate(self.scene_prompt, image_bytes, self.scene_schema)
+            self._generate("scene_triage", self.scene_prompt, image_bytes, self.scene_schema)
         )
 
 

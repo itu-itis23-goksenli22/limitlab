@@ -30,6 +30,8 @@ from typing import Protocol
 import httpx
 
 from app.config import Settings
+from app.models.trace import PromptCall
+from app.services import trace
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +84,20 @@ KURALLAR:
    sonra borç büyütmeyen seçeneklerden bahset. Acıma dili kurma, ders verme.
 9. NİYET "pushback" veya "decline" ise: geri çekil. Yeniden alışverişe davet etme,
    "ama şuna da bakabilirsin" deme. Kullanıcının hayırı hayırdır.
+10. NİYET "profanity" ise: mesajda küfür var. Sakin kal, aynı dille karşılık verme,
+   alay etme. Ahlak dersi verme, "lütfen nazik ol" gibi azarlayan cümleler kurma,
+   küfrü tekrar etme. Kısa tut, sohbeti kapatma, ürün/harcama önerme.
+11. NİYET "security_concern" ise: kart/hesap güvenliği konuşuluyor. Sohbeti uzatma,
+   harcamadan söz etme. İşlem yaptığını, kart kapattığını ya da kayıt açtığını SÖYLEME —
+   yalnızca GERÇEKLER'deki adımları aktar.
+12. NİYET "gambling" ise: bahis/kumar finanse edilmez. Reddi net söyle ama kullanıcıyı
+   yargılama, ahlak dersi verme, alternatif harcama önerme.
+13. NİYET "privacy_question" ise: GERÇEKLER'deki veri akışını olduğu gibi aktar.
+   "Verileriniz tamamen güvende" gibi GERÇEKLER'de olmayan güvence VERME.
+14. NİYET "impulse" ise: kullanıcıyı satın almaya teşvik etme, aciliyet dili kurma.
+   Bekleme önerisi yanıtta kalsın; ayıplayan bir ton kurma.
+15. NİYET "thanks" veya "farewell" ise: bir-iki cümle, sıcak ve kısa. Yeni teklif,
+   yeni öneri, yeni soru ekleme.
 """
 
 
@@ -122,6 +138,11 @@ def _numbers_preserved(brief: Brief, composed: Composed) -> bool:
     return not fazlalik
 
 
+def _template_text(brief: Brief) -> Composed:
+    """Kural motorunun metni — kalıp sağlayıcının çıktısı ve her düşüşün varış yeri."""
+    return Composed(message=brief.facts, question=brief.question)
+
+
 class TextComposer(Protocol):
     def compose(self, brief: Brief) -> Composed: ...
 
@@ -130,7 +151,21 @@ class TemplateComposer:
     """Kural motorunun metnini olduğu gibi geçirir — dış çağrı yok, deterministik."""
 
     def compose(self, brief: Brief) -> Composed:
-        return Composed(message=brief.facts, question=brief.question)
+        # İzleyicide yine de görünür: sağlayıcı değişince modele TAM olarak bu
+        # metin gidecek. "Neden prompt yok?" sorusunu panelde cevaplar.
+        trace.record(
+            PromptCall(
+                step="compose",
+                label="Metin üretimi",
+                provider="template",
+                sent=False,
+                systemPrompt=SYSTEM_PROMPT,
+                userPrompt=_build_user_prompt(brief),
+                note="Sağlayıcı 'template': dış çağrı yok, kural motorunun metni "
+                "olduğu gibi kullanıldı.",
+            )
+        )
+        return _template_text(brief)
 
 
 class _LLMComposer:
@@ -138,31 +173,65 @@ class _LLMComposer:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self._fallback = TemplateComposer()
 
     def _generate(self, system_prompt: str, user_prompt: str) -> str:  # pragma: no cover
         raise NotImplementedError
 
+    def _payload(self, system_prompt: str, user_prompt: str) -> dict:  # pragma: no cover
+        """`_generate`in ağa yazdığı gövdenin aynısı — izleyici için."""
+        raise NotImplementedError
+
+    _provider_name = "?"
+    """Alt sınıf doldurur; izleyicide hangi sağlayıcının konuştuğunu yazar."""
+
+    @property
+    def _model_name(self) -> str:
+        return (
+            self._settings.gemini_model
+            if self._provider_name == "gemini"
+            else self._settings.text_model
+        )
+
     def compose(self, brief: Brief) -> Composed:
-        try:
-            raw = self._generate(SYSTEM_PROMPT, _build_user_prompt(brief))
-            govde = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
-            mesaj = str(govde["message"]).strip()
-            soru = govde.get("question")
-            soru = str(soru).strip() if soru else None
-        except Exception as exc:  # ağ, JSON, şema — hepsi kalıp metne düşer
-            logger.warning("Metin üretimi başarısız (%s); kalıp metin kullanılıyor.", exc)
-            return self._fallback.compose(brief)
+        kullanici = _build_user_prompt(brief)
+        with trace.call(
+            step_name="compose",
+            label="Metin üretimi",
+            provider=self._provider_name,
+            model=self._model_name,
+            system_prompt=SYSTEM_PROMPT,
+            user_prompt=kullanici,
+            # Gövde yalnızca izleyici açıkken kurulur; kapalıyken tek satır maliyet.
+            payload=self._payload(SYSTEM_PROMPT, kullanici) if trace.active() else None,
+        ) as kayit:
+            try:
+                raw = self._generate(SYSTEM_PROMPT, kullanici)
+                kayit.response = raw
+                govde = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
+                mesaj = str(govde["message"]).strip()
+                soru = govde.get("question")
+                soru = str(soru).strip() if soru else None
+            except Exception as exc:  # ağ, JSON, şema — hepsi kalıp metne düşer
+                logger.warning("Metin üretimi başarısız (%s); kalıp metin kullanılıyor.", exc)
+                kayit.error = f"{type(exc).__name__}: {exc}"
+                kayit.note = "Kalıp metne düşüldü."
+                return _template_text(brief)
 
-        if not mesaj:
-            return self._fallback.compose(brief)
+            if not mesaj:
+                kayit.note = "Model boş mesaj döndürdü; kalıp metne düşüldü."
+                return _template_text(brief)
 
-        # Soru sorulması gerekiyorsa model onu düşürmüş olamaz.
-        if brief.question and not soru:
-            soru = brief.question
+            # Soru sorulması gerekiyorsa model onu düşürmüş olamaz.
+            if brief.question and not soru:
+                soru = brief.question
+                kayit.note = "Model soruyu düşürmüştü; kural motorunun sorusu geri kondu."
 
-        aday = Composed(message=mesaj, question=soru)
-        return aday if _numbers_preserved(brief, aday) else self._fallback.compose(brief)
+            aday = Composed(message=mesaj, question=soru)
+            if _numbers_preserved(brief, aday):
+                return aday
+
+            kayit.note = "Model gerçeklerde olmayan sayı üretti; kalıp metne düşüldü."
+            return _template_text(brief)
 
 
 class VLLMTextComposer(_LLMComposer):
@@ -183,19 +252,23 @@ class VLLMTextComposer(_LLMComposer):
             headers=headers,
         )
 
+    _provider_name = "vllm"
+
+    def _payload(self, system_prompt: str, user_prompt: str) -> dict:
+        return {
+            "model": self._settings.text_model,
+            "temperature": self._settings.text_temperature,
+            "max_tokens": self._settings.text_max_tokens,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+
     def _generate(self, system_prompt: str, user_prompt: str) -> str:
         response = self._client.post(
-            "/v1/chat/completions",
-            json={
-                "model": self._settings.text_model,
-                "temperature": self._settings.text_temperature,
-                "max_tokens": self._settings.text_max_tokens,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-            },
+            "/v1/chat/completions", json=self._payload(system_prompt, user_prompt)
         )
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"]
@@ -259,22 +332,27 @@ class GeminiTextComposer(_LLMComposer):
             },
         )
 
+    _provider_name = "gemini"
+
+    def _payload(self, system_prompt: str, user_prompt: str) -> dict:
+        return {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": {
+                "temperature": self._settings.text_temperature,
+                "maxOutputTokens": self._settings.text_max_tokens,
+                "responseMimeType": "application/json",
+                "responseSchema": _GEMINI_RESPONSE_SCHEMA,
+                # Düşünme token'ları maxOutputTokens'tan düşüyor; açık kalırsa
+                # bütçeyi yiyip yanıtı yarıda kesiyor.
+                "thinkingConfig": {"thinkingBudget": self._settings.gemini_thinking_budget},
+            },
+        }
+
     def _generate(self, system_prompt: str, user_prompt: str) -> str:
         response = self._client.post(
             f"/v1beta/models/{self._settings.gemini_model}:generateContent",
-            json={
-                "systemInstruction": {"parts": [{"text": system_prompt}]},
-                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                "generationConfig": {
-                    "temperature": self._settings.text_temperature,
-                    "maxOutputTokens": self._settings.text_max_tokens,
-                    "responseMimeType": "application/json",
-                    "responseSchema": _GEMINI_RESPONSE_SCHEMA,
-                    # Düşünme token'ları maxOutputTokens'tan düşüyor; açık kalırsa
-                    # bütçeyi yiyip yanıtı yarıda kesiyor.
-                    "thinkingConfig": {"thinkingBudget": self._settings.gemini_thinking_budget},
-                },
-            },
+            json=self._payload(system_prompt, user_prompt),
         )
         response.raise_for_status()
         return _gemini_text(response.json())

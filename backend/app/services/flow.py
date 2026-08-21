@@ -34,15 +34,14 @@ logger = logging.getLogger(__name__)
 _AMOUNT_RE = re.compile(r"\d[\d.,\s]*")
 
 
-def parse_amount(text: str) -> float:
-    """Kullanıcının yazdığı tutarı sayıya çevirir.
+def find_amount(text: str) -> float | None:
+    """Metindeki tutarı çıkarır; sayı yoksa None.
 
     Sohbette tutar nadiren çıplak gelir; "4.500 TL" ya da "yaklaşık 4500" yazılır.
     Ham `float()` bunları reddedip 422 döndürüyordu. Birden fazla sayı varsa
     (örn. "3 kişi 1500 TL") en büyüğü alınır — tutar pratikte en büyük sayıdır.
 
-    Raises:
-        HTTPException: metinde sayı yoksa (422).
+    Bilinen sınır: "50 bin" gibi çarpan sözcükleri anlaşılmaz, 50 olarak okunur.
     """
     adaylar: list[float] = []
     for parca in _AMOUNT_RE.findall(text):
@@ -51,9 +50,19 @@ def parse_amount(text: str) -> float:
         if ham:
             adaylar.append(float(ham))
 
-    if not adaylar:
+    return max(adaylar) if adaylar else None
+
+
+def parse_amount(text: str) -> float:
+    """`find_amount`in istisna atan hâli — bekleyen soru yanıtlanırken kullanılır.
+
+    Raises:
+        HTTPException: metinde sayı yoksa (422).
+    """
+    tutar = find_amount(text)
+    if tutar is None:
         raise HTTPException(422, "Tutarı sayı olarak yazar mısın?")
-    return max(adaylar)
+    return tutar
 
 
 # --- Senaryo A: ürün ----------------------------------------------------
@@ -76,7 +85,7 @@ def product_next_step(
     return False, None, None
 
 
-def _suggested_price(
+def product_suggested_price(
     session: ProductSession, field: ProductClarificationField | None
 ) -> float | None:
     """Arayüze "şu fiyat doğru mu?" diye onaylatılacak tutarı verir.
@@ -101,7 +110,7 @@ def product_response(session: ProductSession, message: str) -> ProductAnalyzeRes
         needsClarification=needs,
         clarificationField=field,
         clarificationQuestion=question,
-        suggestedPrice=_suggested_price(session, field),
+        suggestedPrice=product_suggested_price(session, field),
         decision=DecisionModel.from_decision(session.decision) if session.decision else None,
     )
 

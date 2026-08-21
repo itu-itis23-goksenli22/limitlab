@@ -299,6 +299,144 @@ def build_decline_message() -> str:
     )
 
 
+def build_profanity_message() -> str:
+    """Mesajda küfür/hakaret varsa.
+
+    Kural: aynı dille karşılık verilmez, ahlak dersi verilmez, sohbet
+    kapatılmaz. Bir cümlelik sınır + devam etme daveti. Kullanıcı kızgınsa
+    sebebini duymak, onu susturmaktan daha iyi bir bankacılık davranışı.
+    """
+    return (
+        "Kızdıysan anlarım ama bu dille ilerlemeyelim. "
+        "Bir aksilik olduysa yaz, düzeltmeye çalışayım; istersen kaldığımız "
+        "yerden devam ederiz, istersen sadece bütçene bakarız."
+    )
+
+
+# --- Alışverişin dışına çıkan, ama yanıtı olan niyetler ----------------
+
+
+def build_security_concern_message() -> str:
+    """Kart/hesap güvenliği. Sohbet devam ettirilmez, doğru kanala yönlendirilir.
+
+    Prototip gerçek bir işlem yapamaz; yapabiliyormuş gibi davranmak burada en
+    tehlikeli hata olurdu. Telefon numarası da uydurulmaz.
+    """
+    return (
+        "Bu bir güvenlik konusu ve benim halledebileceğim bir şey değil — üstelik "
+        "beklemeye gelmez.\n"
+        "Kartını mobil uygulamanın kart ayarlarından hemen kullanıma kapatabilir, "
+        "ardından bankanın müşteri hizmetleri hattından işlem itirazını başlatabilirsin.\n"
+        "Ben yalnızca harcama planlaması için buradayım; burada yazdıkların bir işlem "
+        "başlatmaz."
+    )
+
+
+def build_agent_request_message() -> str:
+    """Kullanıcı insan istiyor. Oyalamak yerine sınırı söyler."""
+    return (
+        "Seni buradan bir temsilciye bağlayamıyorum — ben yalnızca harcama "
+        "planlaması yapan bir asistanım.\n"
+        "Mobil uygulamadaki müşteri hizmetleri hattından ya da şubeden gerçek bir "
+        "kişiye ulaşabilirsin. İstersen o arada burada kaldığımız yerden devam ederiz."
+    )
+
+
+def build_gambling_message() -> str:
+    """Kumar finanse edilmez. Ret açık, dil yargılayıcı değil."""
+    return (
+        "Bahis ya da kumar harcaması için limit, taksit veya kredi planlaması "
+        "yapmıyorum — bunu bilerek yapmıyorum, seni yargıladığım için değil.\n"
+        "Bu konuda zorlandığını düşünüyorsan Yeşilay'ın danışmanlık merkezi (YEDAM) "
+        "ücretsiz destek veriyor.\n"
+        "Bütçene bakmak istersen buradayım."
+    )
+
+
+def build_debt_help_message(profile) -> str:
+    """Somut borç talebi: mevcut tablo + dürüst sınır.
+
+    Yapılandırma gerçek bir başvuru; prototip başvuru açamaz. Söz vermek yerine
+    elimizdeki tabloyu gösterir.
+    """
+    return (
+        f"Şu an aylık {format_try(profile.existing_monthly_debt)} taksit yükün var; "
+        f"gelirin {format_try(profile.monthly_income)}, ay sonunda "
+        f"{format_try(profile.disposable_income)} kalıyor.\n"
+        "Yapılandırma, borç transferi ve ödeme erteleme gerçek bir başvuru gerektiriyor — "
+        "onu buradan başlatamam, mobil uygulamadaki başvuru adımlarından ilerleyebilirsin.\n"
+        "Burada yapabileceğim şey hesabı önden çıkarmak: bir tutar ve vade söyle, "
+        "aylık ne ödeyeceğini birlikte görelim."
+    )
+
+
+def build_loan_amount_question() -> str:
+    """Kredi sorusunda tutar yoksa."""
+    return (
+        "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? "
+        "Rakamı yazman yeterli, vadeleri ben karşılaştırırım."
+    )
+
+
+def build_loan_question_message(amount: float, decision: AffordabilityDecision) -> str:
+    """Fotoğrafsız kredi sorusunun yanıtı: karar motorunun kendi gerekçeleriyle.
+
+    Ürün akışındaki metnin aynısı değil — ortada bir ürün yok, tutar kullanıcının
+    kendi verdiği rakam. Gerekçeler yine kural motorundan gelir; burada uydurma yok.
+    """
+    satirlar = [f"{format_try(amount)} için hesap şöyle:", "", decision.headline]
+    satirlar += [f"• {gerekce}" for gerekce in decision.reasons]
+    return "\n".join(satirlar)
+
+
+def build_privacy_message(vlm_provider: str, session_ttl_hours: int) -> str:
+    """Veri sorusu yapılandırmadan yanıtlanır — pazarlama cümlesi kurulmaz.
+
+    Sağlayıcı değiştiğinde cevabın da değişmesi şart: `gemini` seçiliyken
+    "fotoğrafın banka dışına çıkmıyor" demek doğrudan yalan olurdu.
+    """
+    nereye = {
+        "mock": (
+            "Şu anki kurulumda fotoğrafın hiçbir yere gitmiyor: model çağrısı kapalı, "
+            "yanıtlar hazır demo verisinden geliyor."
+        ),
+        "vllm": (
+            "Fotoğrafın yalnızca bankanın kendi sunucusundaki görüntü modeline gidiyor; "
+            "banka ağının dışına çıkmıyor."
+        ),
+        "gemini": (
+            "Şu anki kurulumda fotoğrafın tanıma için banka dışındaki bir model "
+            "sağlayıcısına (Google Gemini) gönderiliyor — bu kurulum demo içindir."
+        ),
+    }.get(vlm_provider, "Fotoğrafın tanıma için bir görüntü modeline gönderiliyor.")
+
+    return (
+        f"{nereye}\n"
+        "Fotoğrafın kendisi sunucuda saklanmıyor; yalnızca tanıma sonucu ve verdiğin "
+        f"yanıtlar oturumda tutuluyor, o da {session_ttl_hours} saat sonra siliniyor.\n"
+        "Bu bir prototip: gerçek hesap bilgisi kullanmıyor, örnek bir profille çalışıyor."
+    )
+
+
+def build_impulse_message() -> str:
+    """Dürtüsel alım sinyali: satmak yerine soğuma önerisi."""
+    return (
+        "Çok istediğin belli — ve bunda yanlış bir şey yok.\n"
+        "Yine de bir öneri: bu harcamayı 24 saat bekletmeyi dene. Ertesi gün hâlâ "
+        "istiyorsan karar sağlam demektir, hesabı birlikte yaparız.\n"
+        "Şimdi bakmak istersen de sorun değil — fiyatı söyle, bütçene uyup uymadığını görelim."
+    )
+
+
+def build_thanks_message() -> str:
+    return "Rica ederim. Başka bir şeye bakmak istersen buradayım."
+
+
+def build_farewell_message() -> str:
+    """Veda: son bir teklif iliştirilmez."""
+    return "Görüşürüz, kendine iyi bak."
+
+
 def build_fallback_message() -> str:
     """Niyet çıkarılamadığında. Alışverişe davet etmeden iki yönü de açık bırakır."""
     return (

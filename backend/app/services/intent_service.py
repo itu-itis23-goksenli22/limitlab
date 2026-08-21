@@ -14,6 +14,10 @@ Kural: metin kelimelere bölünür; bir kök, kelimenin **başına** uyuyorsa e�
 geçmeye müsait kökler `_EXACT_ONLY` içinde işaretlenir; onlar tam kelime olarak
 aranır.
 
+Küfür tespitinin bilinen sınırı: maskeleme yakalanmaz. "s*ktir" normalize
+edilirken "s ktir" olarak iki kelimeye ayrılır ve hiçbir köke uymaz. Sohbet
+modeli bağlandığında bu da onun işi olacak.
+
 Neden kural tabanlı: sohbet modeli (GPT-OSS 120B) henüz bağlı değil. Arayüz
 (`detect_intent`) aynı kalacak şekilde tasarlandı; model geldiğinde bu dosyanın
 içi değişir, çağıran taraf değişmez.
@@ -50,6 +54,38 @@ class Intent(str, Enum):
     """Kullanıcı asistanın kendisinden şikâyetçi: "beni almaya zorluyorsun"."""
     DECLINE = "decline"
     """Kullanıcı almak istemediğini söylüyor: "bir şey almak istemiyorum"."""
+    PROFANITY = "profanity"
+    """Mesajda küfür/hakaret var. Asistan aynı dille karşılık vermez, ders de
+    vermez: sınırı bir cümleyle koyar ve kapıyı açık bırakır. Alışveriş
+    niyetlerinin önünde gelir — küfreden kullanıcıya ürün önerilmez."""
+    GAMBLING = "gambling"
+    """Bahis/kumar harcaması: "iddaa için limit lazım". Finanse edilmez."""
+
+    # --- Alışverişin dışına çıkan, ama yanıtı olan niyetler ---------------
+
+    SECURITY_CONCERN = "security_concern"
+    """Kart/hesap güvenliği: "kartım çalındı", "dolandırıldım". Her şeyin
+    önünde gelir; sohbet devam ettirilmez, doğru kanala yönlendirilir."""
+    AGENT_REQUEST = "agent_request"
+    """Kullanıcı insan istiyor: "müşteri temsilcisine bağla"."""
+    DEBT_HELP = "debt_help"
+    """Somut borç talebi: "borçlarımı birleştir", "yapılandırma".
+    `FINANCIAL_STRESS` duyguyu yakalar, bu niyet talebi."""
+    LOAN_QUESTION = "loan_question"
+    """Fotoğrafsız kredi/taksit sorusu: "50000 çekersem aylık ne öderim"."""
+    PRIVACY_QUESTION = "privacy_question"
+    """"Fotoğrafım nereye gidiyor?" Yanıt yapılandırmadan okunur, uydurulmaz."""
+    IMPULSE = "impulse"
+    """Dürtüsel alım sinyali: "canım çekti", "hemen almalıyım"."""
+
+    # --- Sohbet nezaketi --------------------------------------------------
+
+    THANKS = "thanks"
+    FAREWELL = "farewell"
+    AFFIRM = "affirm"
+    """"evet", "olur" — yalnızca bekleyen bir soru varken anlamlı."""
+    NEGATE = "negate"
+    """"hayır", "yanlış" — bekleyen sorunun önerisini reddeder."""
 
 
 #: Niyet -> tetikleyici kökler. Kelime başına uyan kök eşleşir (ek alabilir).
@@ -94,6 +130,89 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "gerek yok", "vazgectim", "vazgeçtim", "ilgilenmiyorum", "bosver", "boşver",
     ),
     Intent.HELP: ("yardim", "yardım", "nasil calis", "nasıl çalış", "ne yapabilir", "neler yapabilir"),
+    # Küfür ve hakaret. Liste bilerek "sik" gibi çıplak köklerden kaçınıyor:
+    # normalize edilmiş metinde "şikâyet" -> "sikayet" olduğu için o kök masum
+    # cümleleri yakalıyordu. Kısa olanlar (`got`, `bok`, `oc`, `aq`) tam kelime
+    # aranır; yoksa "götür", "bokser", "aquapark" eşleşiyor.
+    Intent.PROFANITY: (
+        "amk", "aq", "amina koy", "amına koy", "amcik", "amcık", "aminakoy",
+        "orospu", "oruspu", "kahpe", "pic", "piç", "pici", "piçi", "picler", "piçler",
+        "puşt", "pust", "ibne",
+        "siktir", "hasiktir", "hassiktir", "sikeyim", "sikerim", "sikim",
+        "sokayim", "sokayım", "yarrak", "yarak",
+        "got", "gotver", "götver", "gotune", "götüne", "gotunu", "götünü",
+        "gotlek", "götlek", "gotveren", "götveren",
+        "serefsiz", "şerefsiz", "bok", "boktan", "defol",
+        "gerizekali", "gerizekalı", "gerzek", "salak", "aptal", "ahmak",
+        "denyo", "yavsak", "yavşak", "mal misin", "mal mısın", "oc", "oç",
+    ),
+    # Kart/hesap güvenliği. Çıplak "kart" bilerek yok: "kredi kartı taksiti"
+    # güvenlik olayı değil. Hep bir olayla birlikte aranır.
+    Intent.SECURITY_CONCERN: (
+        "kartim calindi", "kartım çalındı", "kartimi calmis", "kartımı çalmış",
+        "kartimi kaybettim", "kartımı kaybettim", "kartim kayboldu", "kartım kayboldu",
+        "dolandirildim", "dolandırıldım", "dolandirici", "dolandırıcı", "dolandirilmis",
+        "supheli islem", "şüpheli işlem", "supheli harcama", "şüpheli harcama",
+        "izinsiz cekim", "izinsiz çekim", "izinsiz harcama", "onaylamadigim islem",
+        "onaylamadığım işlem", "benim yapmadigim", "benim yapmadığım",
+        "hesabim hacklen", "hesabım hacklen", "hesabima girmis", "hesabıma girmiş",
+        "kartimi bloke", "kartımı bloke", "kart bilgilerim", "sifremi caldilar",
+        "şifremi çaldılar", "param cekilmis", "param çekilmiş",
+    ),
+    Intent.AGENT_REQUEST: (
+        "musteri temsilci", "müşteri temsilci", "temsilci", "canli destek", "canlı destek",
+        "operator", "operatör", "insanla gorus", "insanla görüş", "insana baglan",
+        "insana bağlan", "birine baglan", "birine bağlan", "biriyle gorus", "biriyle görüş",
+        "gercek biri", "gerçek biri",
+        "yetkiliye", "musteri hizmetleri", "müşteri hizmetleri", "sube", "şube",
+    ),
+    # Kumar finanse edilmez. Marka adları (bilyoner, misli…) bilerek yok:
+    # "iki misli" gibi masum kullanımları yakalıyorlar.
+    Intent.GAMBLING: (
+        "iddaa", "bahis", "kumar", "casino", "kazino", "rulet", "poker",
+        "sans oyun", "şans oyun", "at yarisi", "at yarışı", "bet sitesi",
+        "kupon yat", "banko mac", "banko maç",
+    ),
+    Intent.DEBT_HELP: (
+        "borclarimi birlestir", "borçlarımı birleştir", "borc birlestir", "borç birleştir",
+        "yapilandir", "yapılandır", "taksitlendir", "borc transferi", "borç transferi",
+        "borcumu kapat", "borcumu ertele", "odemeyi ertele", "ödemeyi ertele",
+        "asgari odeme", "asgari ödeme", "refinans", "borc danismanlig", "borç danışmanlığ",
+    ),
+    Intent.LOAN_QUESTION: (
+        "kredi", "cekersem", "çekersem", "taksit hesapla", "kac taksit", "kaç taksit",
+        "ne oderim", "ne öderim", "faiz oran", "vade secenek", "vade seçenek",
+    ),
+    # "veri" tek başına yok: "verildi" kelimesinin başına uyuyor.
+    Intent.PRIVACY_QUESTION: (
+        "verilerim", "veri guvenlig", "veri güvenliğ", "kvkk", "gizlilik",
+        "fotograflarim nereye", "fotoğraflarım nereye", "fotografim nereye",
+        "fotoğrafım nereye", "nereye gidiyor", "saklaniyor mu", "saklanıyor mu",
+        "kaydediyor musun", "kaydediliyor mu", "paylasiyor musun", "paylaşıyor musun",
+        "kim goruyor", "kim görüyor", "silinecek mi", "siliniyor mu",
+    ),
+    # "kaçırmak istemiyorum" bilerek yok: "istemiyorum" hem DECLINE'ı hem
+    # olumsuzlamayı tetikliyor, niyet rete düşüyordu.
+    Intent.IMPULSE: (
+        "canim cekti", "canım çekti", "hemen almak", "hemen almali", "hemen almalı",
+        "dayanamiyorum", "dayanamıyorum", "bayildim", "bayıldım", "asik oldum",
+        "aşık oldum", "simdi almazsam", "şimdi almazsam", "son gun", "son gün",
+        "indirim bitiyor", "gozum kaldi", "gözüm kaldı", "cok istiyorum", "çok istiyorum",
+    ),
+    Intent.THANKS: (
+        "tesekkur", "teşekkür", "sagol", "sağol", "sag ol", "sağ ol",
+        "eyvallah", "tsk", "thanks",
+    ),
+    # "iyi günler" bilerek yok: Türkçede hem selam hem veda.
+    Intent.FAREWELL: (
+        "gorusuruz", "görüşürüz", "hosca kal", "hoşça kal", "hoscakal", "hoşçakal",
+        "bay bay", "baybay", "kendine iyi bak", "iyi geceler", "kapatiyorum", "kapatıyorum",
+    ),
+    Intent.AFFIRM: (
+        "evet", "aynen", "dogru", "doğru", "tamam", "olur", "tabii", "tabi",
+        "onayliyorum", "onaylıyorum", "kabul", "he", "oyle", "öyle", "peki",
+    ),
+    Intent.NEGATE: ("hayir", "hayır", "yok", "degil", "değil", "yanlis", "yanlış", "olmaz"),
 }
 
 #: Başka kelimelerin içinde geçebilen kısa kökler — tam kelime olarak aranır.
@@ -101,7 +220,17 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
 #: Karşılaştırma normalize edilmiş biçim üzerinden yapılır (bkz. _EXACT_ONLY_NORM),
 #: yoksa "hesabı" ile "hesabi" ayrı köklermiş gibi davranır.
 _EXACT_ONLY: frozenset[str] = frozenset(
-    {"oto", "bar", "masa", "bot", "hesap", "hesabı", "hesaba", "hey", "saat"}
+    {
+        "oto", "bar", "masa", "bot", "hesap", "hesabı", "hesaba", "hey", "saat",
+        # Küfür kökleri: "göt" -> "götür" değil, "bok" -> "bokser" değil,
+        # "aq" -> "aquapark" değil, "oç" -> "ocak" değil, "piç" -> "picnic" değil.
+        # Ek alan biçimler ("götüne", "piçler") listede ayrıca yazılı.
+        "got", "bok", "aq", "oc", "oç", "pic", "piç",
+        # Onay/ret sözcükleri kısa ve her yerde geçiyor: "tamam" -> "tamamen"
+        # değil, "olur" -> "olursa" değil, "yok" -> "yokuş" değil.
+        "tamam", "olur", "dogru", "doğru", "tabi", "tabii", "he", "oyle", "öyle",
+        "peki", "yok", "hayir", "hayır", "kabul", "tsk",
+    }
 )
 
 #: Alışveriş niyetini iptal eden ifadeler. "ürün almak istemiyorum" cümlesindeki
@@ -121,19 +250,83 @@ _SHOPPING = frozenset({Intent.PRODUCT, Intent.VEHICLE, Intent.RESTAURANT})
 #: "ürün" kelimesi yüzünden asistanın ürün fotoğrafı istemesi kabul edilemez.
 #: Şikâyet ve ret de alışverişin önünde gelir.
 _PRIORITY = (
+    # Güvenlik her şeyin önünde: kartı çalınan kullanıcıya bütçe konuşulmaz.
+    Intent.SECURITY_CONCERN,
+    # İnsan isteyen kullanıcı bota takılmaz — şikâyetin de sıkıntının da önünde.
+    Intent.AGENT_REQUEST,
     Intent.FINANCIAL_STRESS,
+    # Kumar sıkıntının arkasında: "iddaa borçlarım yüzünden zor durumdayım"
+    # cümlesine doğru yanıt ret değil, bütçeye birlikte bakmak.
+    Intent.GAMBLING,
     Intent.PUSHBACK,
     Intent.DECLINE,
+    # Küfür alışverişin önünde ama şikâyetin/retin arkasında: "beni zorluyorsun
+    # salak bot" cümlesine verilecek en iyi yanıt geri çekilmek, sınır koymak değil.
+    Intent.PROFANITY,
+    Intent.DEBT_HELP,
+    Intent.PRIVACY_QUESTION,
+    # Senaryolar dürtü sinyalinin önünde: "bu ayakkabıyı çok istiyorum" mesajı
+    # ürün akışını başlatmalı. Dürtü yanıtı yalnızca ortada somut bir konu
+    # yokken devreye girer ("canım çekti", "dayanamıyorum").
     Intent.VEHICLE,
     Intent.RESTAURANT,
     Intent.PRODUCT,
+    Intent.IMPULSE,
+    # "araç kredisi" -> araç senaryosu; çıplak "kredi çekersem" -> kredi sorusu.
+    Intent.LOAN_QUESTION,
     Intent.LIMIT_QUESTION,
     Intent.HELP,
     Intent.GREETING,
+    # Nezaket sözcükleri en sonda: başka bir şey eşleşmediyse anlamlılar.
+    Intent.THANKS,
+    Intent.FAREWELL,
+    Intent.AFFIRM,
+    Intent.NEGATE,
 )
 
+#: Güvenlik ağı: `_PRIORITY` dışında kalan niyet asla döndürülemez.
+assert set(_PRIORITY) == set(Intent), "Her niyet _PRIORITY içinde olmalı."
+
 #: Sohbeti alışverişten çıkaran niyetler — bekleyen soruyu bile bunlar geçer.
-DISENGAGING = frozenset({Intent.FINANCIAL_STRESS, Intent.PUSHBACK, Intent.DECLINE})
+#: Küfür de burada: akışın ortasında küfreden kullanıcıya "Tutarı sayı olarak
+#: yazar mısın?" demek asistanı sağır gösterir. Oturum silinmez; kullanıcı
+#: devam etmek isterse bekleyen soru yerinde durur.
+DISENGAGING = frozenset(
+    {
+        Intent.FINANCIAL_STRESS,
+        Intent.PUSHBACK,
+        Intent.DECLINE,
+        Intent.PROFANITY,
+        Intent.GAMBLING,
+    }
+)
+
+#: Bekleyen soruyu geçen niyetler: yanıt hemen verilir, oturum silinmez.
+#:
+#: `DISENGAGING`e ek olarak "sorunun cevabını bekleyemeyecek" niyetler de burada.
+#: `LOAN_QUESTION` da burada — bu yüzden kökleri dar tutuldu. Çıplak "vade" ve
+#: "faiz" listede olsaydı "500.000, 36 ay vade düşünüyorum" cümlesi bekleyen
+#: fiyat sorusunun yanıtı olmaktan çıkıp yeni bir kredi sorusuna dönüşürdü.
+#: Bunlar olmadan mesaj bekleyen sorunun yanıtı sayılıyordu: "kartım çalındı"
+#: restoran akışında **semt adı** olarak kaydediliyor, ürün akışında "Tutarı sayı
+#: olarak yazar mısın?" 422'siyle karşılanıyordu.
+INTERRUPTING = DISENGAGING | frozenset(
+    {
+        Intent.SECURITY_CONCERN,
+        Intent.AGENT_REQUEST,
+        Intent.DEBT_HELP,
+        Intent.LOAN_QUESTION,
+        Intent.PRIVACY_QUESTION,
+        Intent.FAREWELL,
+    }
+)
+
+#: Bekleyen soru varken değer sayılmayan, soruyu tekrarlatan niyetler.
+#: "teşekkürler" bir tutar değildir; "evet" ise ancak ortada bir öneri varsa
+#: değere dönüşür (bkz. chat._answer_pending).
+COURTESY = frozenset(
+    {Intent.THANKS, Intent.GREETING, Intent.AFFIRM, Intent.NEGATE, Intent.IMPULSE}
+)
 
 _WORD_SPLIT = re.compile(r"[^0-9a-z]+")
 
