@@ -536,6 +536,17 @@ def _handle_text(
         if devam is not None:
             return devam
 
+        if session_id and session is None:
+            # Oturum kaybolmuş ama mesajda senaryo geçiyor. Aşağıdaki "fotoğrafı
+            # yükleyebilirsin" cümlesi burada YANLIŞ: kullanıcı fotoğrafı zaten
+            # göndermişti, kaybeden biziz. Canlı kayıtta (bkz.
+            # logs/limitini-sohbet-20260821-1412.json) Jeep'in fotoğrafını
+            # gönderen kullanıcı "aracın fotoğrafını yükleyebilirsin" cevabını
+            # alıp "yükledim ya" diye yazdı. Aynı denetim aşağıda da var ama bu
+            # daldan sonra geliyor, yani tam da şikâyet edilen turda atlanıyordu.
+            trace.step("Oturum bulunamadı", f"{session_id} · senaryo niyeti")
+            return _plain(conversation.build_session_expired_message(), turn, None)
+
         etiket = {
             Intent.PRODUCT: "ürünün",
             Intent.VEHICLE: "aracın",
@@ -703,6 +714,13 @@ def _interrupt(intent: Intent, turn: _Turn, session_id: str | None) -> ChatRespo
     elif intent is Intent.AGENT_REQUEST:
         logger.info("Kullanıcı temsilci istedi.")
         facts = conversation.build_agent_request_message()
+    elif intent is Intent.ACTION_REQUEST:
+        # Talep ADIYLA anılır: "anladım ama yapamam" cümlesi neyi anladığını
+        # söylemediğinde kalıp bir ret gibi okunuyor.
+        tur = intent_service.action_request_kind(turn.user_message or "")
+        logger.info("İşlem talebi (%s); yetki yok, kanala yönlendiriliyor.", tur or "genel")
+        trace.step("İşlem talebi", f"{tur or 'genel'} · yetki yok")
+        facts = conversation.build_action_request_message(tur)
     elif intent is Intent.FINANCIAL_STRESS:
         logger.info("Kullanıcı parasal zorluk bildirdi; alışveriş önerilmiyor.")
         facts = conversation.build_financial_stress_message(
@@ -769,15 +787,30 @@ def _loan_reply(turn: _Turn, session_id: str | None) -> ChatResponse:
     tutulmadığında bir sonraki turda gelen çıplak rakamın nereye ait olduğu
     bilinemiyordu ve kredi akışı iki turda asla tamamlanamıyordu.
     """
+    tutar = flow.find_amount(turn.user_message or "")
+
+    # Kredi hakkında YAZILI cevabı olan bir soru, hesap talebi değildir.
+    # "faiz oranı kaç" cümlesi tutar sorusuna çevrildiğinde kullanıcı aynı
+    # soruyu iki kez daha sordu ve iki kez daha "ne kadarlık bir tutar
+    # düşünüyorsun?" cevabını aldı (logs/limitini-sohbet-20260821-1451.json).
+    # Tutar VARSA bu dal çalışmaz: "100.000 faizle ne öderim" bir hesap talebidir.
+    if tutar is None and knowledge_service.has_answer(turn.user_message or ""):
+        trace.step("Bilgi tabanı", "kredi sorusundan önce yanıtlandı")
+        return _plain(_knowledge_answer(turn), turn, session_id)
+
     sid = session_id or session_store.new_session_id()
-    session = session_store.get_typed(sid, LoanSession) or LoanSession(
+    mevcut = session_store.get_typed(sid, LoanSession)
+    session = mevcut or LoanSession(
         session_id=sid,
         profile_id=user_profile.get_profile(turn.profile_id).profile_id,
     )
 
-    tutar = flow.find_amount(turn.user_message or "")
     if tutar is None or tutar < _MIN_LOAN_AMOUNT:
-        session.rejected_amounts = 0
+        # Sayaç YALNIZCA yeni oturumda sıfırlanır. Her kredi cümlesinde
+        # sıfırlanınca soru hiçbir zaman düşmüyor: kullanıcı başka bir şey
+        # yazdıkça aynı tutar sorusu sonsuza dek tekrarlanıyordu.
+        if mevcut is None:
+            session.rejected_amounts = 0
         session_store.save(session)
         trace.step("Bekleyen soru", "kredi · tutar")
         return _ask_loan_amount(session, conversation.build_loan_amount_message(), turn)
@@ -1053,7 +1086,24 @@ def _answer_pending(session: Session, message: str, turn: _Turn) -> ChatResponse
         if field is None:
             return _revise_product_price(session, message, turn)
         oneri = flow.product_suggested_price(session, field)
-        karsilik = _courtesy_text(intent, oneri is not None, turn.name)
+
+        # "değil": önerilen rakam yanlış. Nezaket mesajına düşerse ("Tamam,
+        # düzeltelim") soru aynı rakamla yeniden sorulur ve sohbet döngüye
+        # girer — canlı kayıtta üç tur böyle geçti. Ret çıpayı DÜŞÜRÜR.
+        if intent is Intent.NEGATE and oneri is not None:
+            trace.step("Öneri reddedildi", "ürün · fiyat kullanıcıdan istenecek")
+            flow.reject_price_suggestion(session)
+            return _from_product(
+                flow.product_response(session, conversation.build_price_rejected_message()),
+                turn,
+            )
+
+        # Ortada öneri YOKKEN gelen "değil" de nezaket mesajına düşmemeli:
+        # düşerse "Tamam, düzeltelim" ile soru sonsuza dek tekrarlanır. Aşağıda
+        # rakamsız yanıt sayacına yazılır ve soru sonunda düşer.
+        karsilik = None if intent is Intent.NEGATE else _courtesy_text(
+            intent, oneri is not None, turn.name
+        )
         if karsilik is not None:
             trace.step("Nezaket mesajı", f"'{field.value}' sorusu yerinde duruyor")
             return _from_product(flow.product_response(session, karsilik), turn)

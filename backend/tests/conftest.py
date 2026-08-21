@@ -11,6 +11,7 @@ import os
 
 os.environ["VLM_PROVIDER"] = "mock"
 os.environ["TEXT_PROVIDER"] = "template"
+os.environ["INTENT_PROVIDER"] = "rule"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["VLM_BASE_URL"] = ""
 # Testler koddaki çekirdek tabloyla koşar; üretilmiş JSON sayıları değiştirebilir.
@@ -21,11 +22,20 @@ os.environ["VEHICLE_PRICE_TABLE_PATH"] = ""
 # httpx.MockTransport ile ayrıca sınanıyor.
 os.environ["SERPAPI_API_KEY"] = ""
 os.environ["TEXT_BASE_URL"] = ""
+# Oturumlar bellekte tutulsun: paketin diske oturum dosyası bırakmasına gerek
+# yok ve testler birbirinin oturumunu görmemeli.
+os.environ["SESSION_STORE_PATH"] = ""
 
 import pytest  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.services import composer, price_service, serpapi_client, vlm_client  # noqa: E402
+from app.services import (  # noqa: E402
+    composer,
+    intent_classifier,
+    price_service,
+    serpapi_client,
+    vlm_client,
+)
 
 get_settings.cache_clear()
 
@@ -35,11 +45,13 @@ def _reset_vlm_client():
     """İstemciler tekil; testler arasında sızmasın."""
     vlm_client.reset_vlm_client()
     composer.reset_composer()
+    intent_classifier.reset_classifier()
     # Fiyat tablosu lru_cache'li; ayar değişen testler arasında sızmasın.
     price_service.reset_price_table()
     serpapi_client.reset_cache()
     yield
     vlm_client.reset_vlm_client()
     composer.reset_composer()
+    intent_classifier.reset_classifier()
     price_service.reset_price_table()
     serpapi_client.reset_cache()

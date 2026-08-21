@@ -118,7 +118,7 @@ def test_system_prompt_comes_from_the_contract_document():
 
     system = kayit[0]["body"]["systemInstruction"]["parts"][0]["text"]
     assert "SADECE geçerli bir JSON" in system
-    assert "CLARIFICATION KURALLARI" in system
+    assert "SORU SORMA" in system
 
 
 def test_response_schema_enforces_the_contract():

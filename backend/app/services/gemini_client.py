@@ -26,7 +26,7 @@ from app.models.vehicle import VehicleAnalysis
 from app.services import trace
 from app.services.image import prepare_image
 from app.services.vlm_client import (
-    MOCK_USER_PROMPT,
+    VLM_USER_PROMPT,
     STEP_LABELS,
     PRODUCT_PROMPT_PATH,
     PRODUCT_SCHEMA_PATH,
@@ -72,6 +72,14 @@ def to_gemini_schema(schema: dict) -> dict:
         gercek = next((t for t in tipler if t != "null"), "string")
     else:
         nullable, gercek = False, tipler
+
+    if gercek not in _TYPE_MAP:
+        # Ham KeyError'da yalnızca tip adı görünüyordu; kontrata desteklenmeyen
+        # bir tip girdiğinde hangi şemanın bozuk olduğunu söylemek daha yararlı.
+        raise VLMError(
+            f"Şema Gemini biçimine çevrilemedi: '{gercek}' tipi desteklenmiyor "
+            f"(alan açıklaması: {schema.get('description', 'yok')})."
+        )
 
     node: dict = {"type": _TYPE_MAP[gercek]}
     if nullable:
@@ -138,7 +146,7 @@ class GeminiVLMClient:
                 {
                     "role": "user",
                     "parts": [
-                        {"text": "Bu fotoğrafı analiz et."},
+                        {"text": VLM_USER_PROMPT},
                         {
                             "inline_data": {
                                 "mime_type": mime,
@@ -170,7 +178,7 @@ class GeminiVLMClient:
             provider="gemini",
             model=self._settings.gemini_model,
             system_prompt=system_prompt,
-            user_prompt=MOCK_USER_PROMPT,
+            user_prompt=VLM_USER_PROMPT,
             payload=payload,
         ) as kayit:
             ham = self._post(payload)

@@ -330,8 +330,14 @@ class MockVLMClient:
         return self._scene_cases[case_id].model_copy(deep=True)
 
 
-#: Gerçek istemcilerin görselle birlikte gönderdiği kullanıcı satırı.
-MOCK_USER_PROMPT = "Bu fotoğrafı analiz et ve sadece JSON döndür. [görsel eklendi]"
+#: Gerçek istemcilerin görselle birlikte gönderdiği kullanıcı satırı. Üç istemci
+#: de bunu kullanır; izleyicide görünen satır ağa gidenin AYNISI olsun diye tek
+#: yerde duruyor.
+VLM_USER_PROMPT = "Bu fotoğrafı analiz et ve sadece JSON döndür."
+
+#: Mock istemcinin izleyiciye yazdığı hâl: dış çağrı yok ama gerçek sağlayıcıda
+#: bu satırın yanında bir de görsel gideceği belli olsun.
+MOCK_USER_PROMPT = f"{VLM_USER_PROMPT} [görsel eklendi]"
 
 
 def _safe_prompt(path: Path) -> str | None:
@@ -453,7 +459,7 @@ class RealVLMClient:
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": "Bu fotoğrafı analiz et ve sadece JSON döndür."},
+                        {"type": "text", "text": VLM_USER_PROMPT},
                         {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
                     ],
                 },
@@ -479,7 +485,7 @@ class RealVLMClient:
             provider="vllm",
             model=self._settings.vlm_model,
             system_prompt=system_prompt,
-            user_prompt=MOCK_USER_PROMPT,
+            user_prompt=VLM_USER_PROMPT,
             # Gövde zaten kuruldu; izleyici görsel base64'ünü gizleyip saklar.
             payload=payload,
         ) as kayit:

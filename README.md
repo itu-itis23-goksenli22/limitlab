@@ -59,6 +59,14 @@ cd backend && uv sync && uv run uvicorn app.main:app --reload --reload-include .
 > bakarken bir tur kaybedildi — sunucu, anahtar eklenmeden önce açılmış bir
 > worker ile yanıt veriyordu.
 
+> **Oturumlar `--reload`a dayanıklı.** Her `.py` kaydı süreci yeniden başlatıyor;
+> oturumlar bellekte tutulduğunda bu, sohbetin ortasında bağlamın silinmesi
+> demekti — kullanıcı fotoğraf gönderiyor, biri kodu kaydediyor ve asistan bir
+> sonraki mesajda az önce aldığı fotoğrafı yeniden istiyordu. Oturumlar artık
+> `SESSION_STORE_PATH` (varsayılan `backend/.sessions.json`) dosyasında duruyor.
+> Dosya `*.py` olmadığı için yeniden yükleme döngüsü tetiklemez; yine de emin
+> olmak isterseniz `--reload-exclude .sessions.json` ekleyebilirsiniz.
+
 **2) Frontend**
 
 ```bash
@@ -107,13 +115,20 @@ model çıktısının formatı en baştan sabitlendi — serbest metin yok, sade
   (mock istemcilerin dosya adı eşleşme tablosu da burada; backend ve frontend demo
   motoru aynı tabloyu okur)
 
-**Gerçek fotoğraf seti — kurgusal senaryoların dışı**
-- [`test_data/dataset.json`](test_data/dataset.json) — 8 gerçek fotoğraf (6 araç, 2 ürün);
-  kaynak URL'si, doğrulanmış gerçeği ve *o kadrajda* beklenen doğru davranış. Yukarıdaki
-  senaryolar `MockVLMClient`ı doğrular, bu set gerçek VLM'i ölçer. Biçim, kapsam boşlukları
-  ve fotoğrafların dağıtım kısıtı: [`test_data/README.md`](test_data/README.md).
+**Fiyat isabeti kıyas seti — kurgusal senaryoların dışı**
+- [`test_data/dataset.json`](test_data/dataset.json) — 100 gerçek fotoğraf, 93'ünde
+  kaynağından doğrulanmış gerçek fiyat (70 TL – 74.999 TL). Yukarıdaki senaryolar
+  modelin *kontratı* doğru doldurduğunu sınar; bu set *fiyatı* doğru bilip bilmediğini
+  sınar. Ölçüm: [`scripts/fiyat_dogrulugu_olc.py`](scripts/fiyat_dogrulugu_olc.py)
+  (model kolu vs emsal kolu, ayrı ayrı). Toplama:
+  [`scripts/veri_seti_topla.py`](scripts/veri_seti_topla.py). Kapsam boşlukları
+  (restoran fişi, araç fiyatı) ve dağıtım kısıtı: [`test_data/README.md`](test_data/README.md).
 
 **Karar kuralları — her iki taraf da buradan okur**
+- [`contracts/knowledge-base.json`](contracts/knowledge-base.json) — asistanın
+  cevaplayabildiği soruların **yazılı** cevapları (nefes payı, hazır limit/ön onaylı
+  limit farkı, taksitlerin neden ayrı satırda durduğu…). Backend ve frontend demo
+  motoru aynı dosyayı okur.
 - [`contracts/decision-rules.json`](contracts/decision-rules.json) — faiz oranı, vadeler,
   eşikler ve demo profili. Backend ([`config.py`](backend/app/config.py),
   [`user_profile.py`](backend/app/services/user_profile.py)) varsayılanlarını buradan alır;
@@ -404,7 +419,21 @@ Frontend `frontend/.env`: `VITE_API_BASE`, `VITE_USE_MOCK`.
   | `impulse` | "hemen almalıyım" | Satmaz: 24 saat bekleme önerir. |
   | `thanks` / `farewell` | "teşekkürler" | Kısa karşılık, teklif iliştirmez. |
   | `affirm` / `negate` | "evet" / "hayır" | Yalnızca ortada bir öneri varsa değere dönüşür. |
+  | `knowledge_question` | "nefes payı nedir" | Yazılı cevabı `contracts/knowledge-base.json`dan okur; tanım uydurmaz. |
 
+- **Sorunun cevabı varsa verilir — "alanım dışında" denmez** (`knowledge_service.py`).
+  Asistan "ne yapabilirim" tarafını biliyordu, "bu ne demek" tarafını bilmiyordu:
+  "nefes payı nedir" yazan kullanıcı *"bu konuda sana yardımcı olamam — ben harcama,
+  bütçe ve limit tarafındayım"* cevabını alıyordu, oysa soru tam da o alanın içinde.
+  Cevaplar [`contracts/knowledge-base.json`](contracts/knowledge-base.json) içinde
+  **yazılı** durur ve composer'a GERÇEKLER olarak verilir; rakamları aktif personadan
+  doldurulur. Bu dosya olmadan tanımı **model** uyduruyordu ve sayı koruma denetimi
+  (`composer._numbers_preserved`) yalnızca sayıya baktığı için uydurma tanım
+  yakalanmıyordu. Cevabı olmayan soruda niyet verilmez; verilirse "bilmiyorum" denir,
+  konu alan dışı **ilan edilmez**.
+- **Küfür ve şikâyet birer ton sinyali, konu değil:** aynı mesajdaki sorunun cevabı
+  düşmez. Sınır cümlesi konur, ardından soru yanıtlanır — kızgın kullanıcının sorusunu
+  yanıtlamak onu susturmaktan iyi bir bankacılık davranışı.
 - **Öncelik sırası bilinçli:** güvenlik ve temsilci talebi her şeyin önünde; parasal zorluk
   kumarın önünde ("iddaa borçlarım yüzünden zor durumdayım" mesajına doğru yanıt ret değil,
   bütçeye birlikte bakmak); küfür ise şikâyet ve retin arkasında ("beni zorluyorsun salak bot"

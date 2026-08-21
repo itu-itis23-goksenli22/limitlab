@@ -46,6 +46,25 @@ def test_analyze_recognises_the_venue(client: TestClient):
     assert "Çiya Sofrası" in body["message"]
 
 
+def test_first_estimate_comes_from_the_table_not_the_model(client: TestClient):
+    """İlk turdaki kişi başı aralık modelin hafızasından gelmemeli.
+
+    Model TL tutarlarını eğitim verisinden hatırlıyor ve o fiyatlar enflasyonla
+    eskiyor. Semt tablosu analiz biter bitmez devralır; eskiden yalnızca semt
+    doğrulandıktan SONRA devraldığı için kullanıcının gördüğü ilk aralık modelin
+    tahminiydi.
+    """
+    from app.models.restaurant import PriceTier, VenueType
+    from app.services import restaurant_price_service
+
+    a = _upload(client).json()["analysis"]
+    beklenen = restaurant_price_service.get_per_person_range(
+        VenueType(a["venueType"]), PriceTier(a["priceTier"]), a["district"]
+    )
+
+    assert (a["perPersonMin"], a["perPersonMax"]) == beklenen
+
+
 def test_per_person_estimate_is_multiplied_by_people_count(client: TestClient):
     body = _upload(client).json()
     a = body["analysis"]

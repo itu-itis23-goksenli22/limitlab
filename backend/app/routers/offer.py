@@ -1,8 +1,10 @@
-"""Teklif kabul/ret — ürün ve restoran akışlarının ortak ucu.
+"""Teklif kabul/ret — teklif üreten akışların ortak ucu.
 
-Ayrı uç olmasının sebebi: teklif üreten her senaryo (bugün ürün ve restoran,
-yarın araç) aynı kabul/ret sözleşmesini kullansın. Daha önce bu ürün akışına
-gömülüydü ve restoran teklifleri "oturum bulunamadı" hatasına düşüyordu.
+Ayrı uç olmasının sebebi: teklif üreten her senaryo (bugün ürün, restoran ve
+kredi; yarın araç) aynı kabul/ret sözleşmesini kullansın. Daha önce bu ürün
+akışına gömülüydü ve restoran teklifleri "oturum bulunamadı" hatasına düşüyordu.
+
+Hangi oturumların teklif taşıdığı tek yerde duruyor: `session_store.OFFER_KINDS`.
 """
 
 from __future__ import annotations
@@ -13,7 +15,6 @@ from fastapi import APIRouter, HTTPException
 
 from app.models.product import OfferDecisionRequest, OfferDecisionResponse
 from app.services import conversation, session_store, user_profile
-from app.services.session_store import ProductSession, RestaurantSession
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def decide_offer(payload: OfferDecisionRequest) -> OfferDecisionResponse:
     oturum `pending_offers()` listesinde kalır (yarım kalan sohbet bildirimi için).
     """
     session = session_store.get(payload.sessionId)
-    if not isinstance(session, ProductSession | RestaurantSession):
+    if not isinstance(session, session_store.OFFER_KINDS):
         raise HTTPException(404, "Oturum bulunamadı.")
     if session.decision is None:
         raise HTTPException(409, "Bu oturumda henüz bir teklif yok.")

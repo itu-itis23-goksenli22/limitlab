@@ -16,6 +16,7 @@ import type {
   VehicleAnalysis,
 } from "../types/contract";
 import { isTrustworthyPrice } from "../types/contract";
+import { lookup as knowledgeLookup, render as renderKnowledge } from "./knowledge";
 import * as demoTrace from "./demoTrace";
 import {
   INTERRUPTING,
@@ -26,6 +27,8 @@ import {
   evaluateAffordability,
   normalize,
   range,
+  readsAsName,
+  readsAsUnknown,
   tl,
 } from "./demoEngine";
 
@@ -39,6 +42,16 @@ interface Session {
   restaurant?: RestaurantAnalysis;
   districtConfirmed?: boolean;
   confirmedAmount?: number;
+  /** Ad sorusuna kaç kez ad olmayan yanıt geldi (backend: rejected_names). */
+  rejectedNames?: number;
+  /**
+   * Kredi tutarı soruldu, yanıt bekleniyor (backend: `LoanSession.amount is None`).
+   * Bu durum tutulmadan kredi akışı iki turda tamamlanamıyor: soruyu sorup
+   * gelen çıplak rakamın nereye ait olduğunu unutuyorduk.
+   */
+  awaitingLoanAmount?: boolean;
+  /** Tutar sorusuna kaç kez rakamsız yanıt geldi (backend: rejected_amounts). */
+  rejectedAmounts?: number;
 }
 
 const session: Session = { scenario: null, pendingPhoto: null };
@@ -58,6 +71,9 @@ export function resetDemoSession(): void {
   session.restaurant = undefined;
   session.districtConfirmed = undefined;
   session.confirmedAmount = undefined;
+  session.rejectedNames = undefined;
+  session.awaitingLoanAmount = undefined;
+  session.rejectedAmounts = undefined;
 }
 
 const delay = (ms = 550) => new Promise((r) => setTimeout(r, ms));
@@ -98,17 +114,19 @@ const PRODUCTS: Record<string, ProductAnalysis> = {
 const VEHICLES: Record<string, { analysis: VehicleAnalysis; price: ChatResponse["price"] }> = {
   bmw: {
     analysis: {
-      brand: "BMW", model: "3 Series", vehicleCategory: "sedan", confidence: "high",
+      brand: "BMW", model: "3 Series", modelYear: null, vehicleCategory: "sedan",
+      confidence: "high",
       needsClarification: false, clarificationField: null, clarificationQuestion: null,
     },
     price: {
       newMin: 3450000, newMax: 4250000, usedMin: 1600000, usedMax: 3200000,
-      currency: "TRY", source: "mock", basis: "model", productionEndedYear: null,
+      currency: "TRY", source: "mock", basis: "model", trustworthy: true, productionEndedYear: null,
+      modelYear: null, sampleSize: null, query: null,
     },
   },
   blurry: {
     analysis: {
-      brand: null, model: null, vehicleCategory: "unknown", confidence: "low",
+      brand: null, model: null, modelYear: null, vehicleCategory: "unknown", confidence: "low",
       needsClarification: true, clarificationField: "brand",
       clarificationQuestion: "Fotoğraf biraz bulanık çıkmış, aracın markasını yazar mısın?",
     },
@@ -365,10 +383,107 @@ function decisionResponse(amount: number, scenario: Scenario): ChatResponse {
   return { ...base(address(decision.headline)), scenario, decision, estimatedTotal: amount };
 }
 
+/**
+ * Kredi tutarı sorusu (`chat._ask_loan_amount`).
+ *
+ * Soru `clarificationQuestion` alanında gider, metnin İÇİNDE değil: canlı
+ * kurulumda gövdeye gömülen soruyu metin üretici kendi alanına ayırıyor ve
+ * soru arayüze hiç ulaşmıyordu.
+ */
+const LOAN_AMOUNT_QUESTION = "Ne kadarlık bir tutar düşünüyorsun? Rakamı yazman yeterli.";
+const LOAN_AMOUNT_FACTS = "Kredi tutarını senin için hesaplayabilirim.";
+/** Tutar sorusu kaç rakamsız yanıttan sonra düşer (backend: _MAX_AMOUNT_RETRIES). */
+const MAX_AMOUNT_RETRIES = 2;
+
+/**
+ * `facts` HAZIR cümledir: adı çağıran ekler. Burada `address()` uygulanmıyor,
+ * çünkü nezaket metinleri adı zaten içeriyor ("Rica ederim Zeynep.") ve ikinci
+ * kez eklemek "Zeynep, rica ederim Zeynep." üretiyordu.
+ */
+function askLoanAmount(facts: string): ChatResponse {
+  // Kredi sorusu bir konu değişikliğidir: yeni bir fotoğrafın önceki oturumun
+  // yerine geçmesiyle aynı kural (backend'de LoanSession önceki oturumu
+  // değiştiriyor). Senaryo bırakılırsa gelen rakam ürün fiyatı sanılır.
+  session.scenario = null;
+  session.product = undefined;
+  session.vehicle = undefined;
+  session.restaurant = undefined;
+  session.confirmedAmount = undefined;
+  session.awaitingLoanAmount = true;
+  return {
+    ...base(facts),
+    needsClarification: true,
+    clarificationField: "loanAmount",
+    clarificationQuestion: LOAN_AMOUNT_QUESTION,
+  };
+}
+
+/**
+ * Kredi kararı — KARTIYLA birlikte (`chat._decide_loan`).
+ *
+ * Daha önce yalnızca düz metin dönüyordu: karar motoru teklifleri hesaplıyor,
+ * arayüz ikisini de `decision` alanından çizdiği için kullanıcı hiçbirini
+ * göremiyordu.
+ */
+function loanDecision(amount: number): ChatResponse {
+  session.awaitingLoanAmount = false;
+  session.rejectedAmounts = 0;
+  const decision = evaluateAffordability(amount);
+  demoTrace.step("Kredi kararı", `${decision.verdict} · ${decision.offers.length} teklif`);
+  return {
+    ...base(address(`${tl(amount)} için hesap şöyle: ${decision.headline}`)),
+    decision,
+    estimatedTotal: amount,
+  };
+}
+
+/**
+ * Bekleyen tutar sorusunun yanıtı (`chat._answer_pending_loan`).
+ * null dönerse bekleyen soru yok; mesaj normal akışta işlenir.
+ */
+function answerPendingLoan(text: string, intent: Intent | null): ChatResponse | null {
+  if (!session.awaitingLoanAmount) return null;
+
+  // Rakam geldiyse her koşulda işlenir — soru düşmüş olsa bile.
+  const tutar = findAmount(text);
+  if (tutar !== null && tutar >= MIN_LOAN_AMOUNT) return loanDecision(tutar);
+
+  if ((session.rejectedAmounts ?? 0) >= MAX_AMOUNT_RETRIES) return null;
+
+  const karsilik = courtesy(intent, false);
+  if (karsilik !== null) return askLoanAmount(karsilik);
+
+  if (tutar !== null) {
+    // Rakam var ama kredi tutarı sayılmayacak kadar küçük; deneme hakkı yakılmaz.
+    return askLoanAmount(
+      address(`Kredi hesabını en az ${tl(MIN_LOAN_AMOUNT)} tutarından çıkarabiliyorum.`),
+    );
+  }
+
+  session.rejectedAmounts = (session.rejectedAmounts ?? 0) + 1;
+  if (session.rejectedAmounts >= MAX_AMOUNT_RETRIES) {
+    demoTrace.step("Bekleyen soru düştü", "kredi · tutar iki kez yazılmadı");
+    return base(
+      address(
+        "Kredi tutarını sonra da konuşabiliriz — aklına bir rakam geldiğinde yazman " +
+          "yeterli. Dilersen almak istediğin şeyin fotoğrafını gönder, hesabı onun " +
+          "üzerinden çıkaralım.",
+      ),
+    );
+  }
+  return askLoanAmount(
+    address("Tutarı rakamla yazarsan hesabı hemen çıkarırım — örneğin 25.000."),
+  );
+}
+
 function analyze(scenario: Scenario, filename: string): ChatResponse {
   session.scenario = scenario;
   session.districtConfirmed = false;
   session.confirmedAmount = undefined;
+  // Fotoğraf da bir konu değişikliğidir: bekleyen kredi tutarı sorusu düşer,
+  // yoksa ürün akışına yazılan "evet" kredi tutarı sorusunun yanıtı sanılıyor.
+  session.awaitingLoanAmount = false;
+  session.rejectedAmounts = 0;
   demoTrace.step("Senaryo", `${scenario} uzmanına yönlendirildi`);
   demoTrace.setScenario(scenario);
 
@@ -412,6 +527,39 @@ const IMPULSE_MESSAGE =
   "Çok istediğin belli, bunda yanlış bir şey yok.\n" +
   "Yine de bu harcamayı 24 saat bekletmeyi dene; ertesi gün hâlâ istiyorsan " +
   "hesabı birlikte yaparız. Şimdi bakmak istersen fiyatı söylemen yeterli.";
+
+/**
+ * Bilgi tabanındaki yazılı cevap; yoksa dürüst "bilmiyorum"
+ * (`chat._knowledge_answer`). Metin sözleşmeden gelir, burada uydurulmaz.
+ */
+function knowledgeAnswer(text: string): string {
+  const entry = knowledgeLookup(text);
+  if (!entry) {
+    demoTrace.step("Bilgi tabanı", "eşleşme yok");
+    return (
+      "Bunu tam olarak yanıtlayacak bilgim yok, uydurmak istemiyorum.\n" +
+      "Limitini, nefes payını, taksitlerin nasıl hesaba katıldığını ya da bir " +
+      "alışverişin bütçene uyup uymadığını sorarsan anlatabilirim."
+    );
+  }
+  demoTrace.step("Bilgi tabanı", `${entry.id} — ${entry.soru}`);
+  return address(renderKnowledge(entry, activeProfile()));
+}
+
+/**
+ * Sınır cümlesinin ardına, mesajdaki sorunun cevabını ekler
+ * (`chat._with_knowledge`).
+ *
+ * Küfür ve şikâyet birer TON sinyali, konu değil. Niyet olarak ele alınınca
+ * kullanıcının aynı cümledeki sorusu düşüyordu; logdaki kullanıcı soruyu üç kez
+ * sordu ve her seferinde daha çok sinirlendi.
+ */
+function withKnowledge(facts: string, text: string): string {
+  const entry = knowledgeLookup(text);
+  if (!entry) return facts;
+  demoTrace.step("Bilgi tabanı", `${entry.id} — sınır cümlesine eklendi`);
+  return `${facts}\n${renderKnowledge(entry, activeProfile())}`;
+}
 
 /**
  * Bekleyen soruya **değer sayılmayacak** mesajların karşılığı
@@ -550,16 +698,8 @@ async function runDemoChat(input: {
     }
     if (intent === "loan_question") {
       const tutar = findAmount(text);
-      if (tutar === null || tutar < MIN_LOAN_AMOUNT) {
-        return base(
-          "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? Rakamı yazman yeterli.",
-        );
-      }
-      // Kredi tutarı da her tutar gibi karar motorundan geçer.
-      const karar = evaluateAffordability(tutar);
-      return base(
-        [`${tl(tutar)} için hesap şöyle:`, "", karar.headline, ...karar.reasons.map((r) => `• ${r}`)].join("\n"),
-      );
+      if (tutar === null || tutar < MIN_LOAN_AMOUNT) return askLoanAmount(address(LOAN_AMOUNT_FACTS));
+      return loanDecision(tutar);
     }
     if (intent === "privacy_question") {
       // Demo derlemesinde model çağrısı hiç yok; cevabın da bunu söylemesi gerek.
@@ -587,14 +727,20 @@ async function runDemoChat(input: {
     // kullanıcı devam etmek isterse kaldığı yerden devam edebilsin.
     if (intent === "profanity") {
       return base(
-        "Kızdıysan anlarım ama bu dille ilerlemeyelim. " +
-          "Bir aksilik olduysa yaz, düzeltmeye çalışayım.",
+        withKnowledge(
+          "Kızdıysan anlarım ama bu dille ilerlemeyelim. " +
+            "Bir aksilik olduysa yaz, düzeltmeye çalışayım.",
+          text,
+        ),
       );
     }
     if (intent === "pushback") {
       return base(
-        "Haklısın, öyle görünmüş olabilir. Bir şey almak zorunda değilsin — " +
-          "istersen sadece bütçene bakarız, istersen burada bırakırız.",
+        withKnowledge(
+          "Haklısın, öyle görünmüş olabilir. Bir şey almak zorunda değilsin — " +
+            "istersen sadece bütçene bakarız, istersen burada bırakırız.",
+          text,
+        ),
       );
     }
     session.pendingPhoto = null;
@@ -604,6 +750,9 @@ async function runDemoChat(input: {
   }
 
   // Bekleyen soruya yanıt
+  const krediYaniti = answerPendingLoan(text, intent);
+  if (krediYaniti) return krediYaniti;
+
   if (session.scenario === "product" && session.product && !session.confirmedAmount) {
     const a = session.product;
     // "yaklaşık 4.600 TL, doğru mu?" sorusunda onaylanacak tutar.
@@ -616,6 +765,31 @@ async function runDemoChat(input: {
     if (nezaket) return { ...productStep(), message: nezaket };
     if (intent === "affirm" && oneri) return decisionResponse(oneri, "product");
     if (a.needsClarification && a.clarificationField !== "price") {
+      // Ad sorusuna gelen metni alana YAZMADAN önce ele (backend:
+      // chat._guard_name_answer). Yoksa "SerpAPI ne bokuma yarıyor o zaman"
+      // marka oluyor ve ürün adının parçası hâline geliyordu.
+      if (readsAsUnknown(text)) {
+        a.needsClarification = false;
+        a.clarificationField = null;
+        a.clarificationQuestion = null;
+        return { ...productStep(), message: "Sorun değil, bu bilgi olmadan devam edelim." };
+      }
+      if (!readsAsName(text)) {
+        session.rejectedNames = (session.rejectedNames ?? 0) + 1;
+        if (session.rejectedNames >= 2) {
+          a.needsClarification = false;
+          a.clarificationField = null;
+          a.clarificationQuestion = null;
+          return {
+            ...productStep(),
+            message: "Adını geçelim, gerisini birlikte netleştirelim.",
+          };
+        }
+        return {
+          ...productStep(),
+          message: "Bunu ad olarak kaydetmedim, yanlış anlamış olabilirim.",
+        };
+      }
       if (a.clarificationField === "brand") a.brand = text;
       else a.productName = text;
       // Marka yanıtı KİMLİĞİ kesinleştirir, fiyat tahminini değil. Fiyat
@@ -675,6 +849,12 @@ async function runDemoChat(input: {
     const nezaket = courtesy(intent, false);
     if (nezaket) return { ...vehicleStep(), message: nezaket };
     if (a.needsClarification) {
+      if (!readsAsName(text)) {
+        return {
+          ...vehicleStep(),
+          message: "Bunu ad olarak kaydetmedim, yanlış anlamış olabilirim.",
+        };
+      }
       a.brand = text;
       a.model = "3 Series";
       a.confidence = "high";
@@ -692,9 +872,24 @@ async function runDemoChat(input: {
         condition: ["new", "sifir", "sıfır"].includes(secim) ? "new" : "used",
       };
     }
+    // Araç oturumu açıkken hiçbir dala uymayan metin genel sohbete düşüyordu ve
+    // orada "bu konuda sana yardımcı olamam" cevabını alıyordu — canlı kayıttaki
+    // (logs/limitini-sohbet-20260821-1412.json) hatanın demo tarafındaki eşi.
+    // Sunucu tarafındaki karşılığı: chat._resume_open_session.
+    return {
+      ...vehicleStep(),
+      message: "Sıfır mı 2. el mi seçmedin, 2. el üzerinden ilerliyorum.",
+      condition: "used",
+    };
   }
 
   // Genel sohbet
+  if (intent === "knowledge_question") return base(knowledgeAnswer(text));
+  if (intent === "affirm") {
+    // Buraya yalnızca bekleyen soru YOKKEN gelinir; varsa `courtesy` yanıtladı.
+    return base("Onayını aldım ama neyi onayladığımız net değil — neye bakalım?");
+  }
+  if (intent === "negate") return base("Anladım — neyi düzeltmem gerekiyor?");
   if (intent === "impulse") return base(IMPULSE_MESSAGE);
   if (intent === "thanks") return base(thanksMessage());
   if (intent === "limit_question") {
@@ -726,7 +921,7 @@ async function runDemoChat(input: {
   }
 
   return base(
-    "Tam anlayamadım. İstersen bütçene bakalım, istersen bir ürün, araç ya da " +
-      "mekân fotoğrafı gönder.",
+    "Bu konuda sana yardımcı olamam — ben harcama, bütçe ve limit tarafındayım. " +
+      "Aklında bir alışveriş varsa hesabını birlikte çıkarabiliriz.",
   );
 }

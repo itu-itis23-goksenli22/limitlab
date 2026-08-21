@@ -8,6 +8,7 @@
   "required": [
     "brand",
     "model",
+    "modelYear",
     "vehicleCategory",
     "confidence",
     "needsClarification",
@@ -24,6 +25,13 @@
       "type": ["string", "null"],
       "description": "Aracın modeli, ör. '3 Series'. Belirsizse null.",
       "examples": ["3 Series", "Corolla", null]
+    },
+    "modelYear": {
+      "type": ["integer", "null"],
+      "description": "Aracın model yılı (kasa/makyaj ipuçlarından). Çıkaramıyorsan null — orchestrator kullanıcıya sorar. 2. el fiyatı en çok bu alana bağlıdır: aynı model 10 yıl boyunca satılır ve fiyatı 3 katına kadar açılır.",
+      "minimum": 1950,
+      "maximum": 2030,
+      "examples": [2017, 2011, null]
     },
     "vehicleCategory": {
       "type": "string",
@@ -50,8 +58,8 @@
     },
     "clarificationField": {
       "type": ["string", "null"],
-      "description": "Hangi bilginin netleştirilmesi gerektiği. needsClarification=false ise null. 'condition' ve 'price' orchestrator'ın kendi soruları; VLM yalnızca 'brand' ve 'model' kullanır.",
-      "enum": ["brand", "model", "condition", "price", null]
+      "description": "Hangi bilginin netleştirilmesi gerektiği. needsClarification=false ise null. 'year', 'condition' ve 'price' orchestrator'ın kendi soruları; VLM yalnızca 'brand' ve 'model' kullanır.",
+      "enum": ["brand", "model", "year", "condition", "price", null]
     },
     "clarificationQuestion": {
       "type": ["string", "null"],

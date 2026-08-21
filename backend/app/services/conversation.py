@@ -266,6 +266,16 @@ def build_condition_assumed_message() -> str:
     )
 
 
+def build_price_rejected_message() -> str:
+    """Kullanıcı önerilen fiyata "değil" dedi.
+
+    "Tamam, düzeltelim" demek ve aynı rakamı yeniden sormak düzeltmek değildir;
+    canlı kayıtta bu üç turluk bir döngü kurdu. Düzeltmenin tek yolu rakamı
+    kullanıcıdan almak, o yüzden cümle doğrudan onu istiyor.
+    """
+    return "Tamam, o rakamı bırakalım — doğru fiyatı sen yazar mısın?"
+
+
 def build_price_retry_message() -> str:
     """Fiyat soruldu ama gelen yanıtta rakam yok — soru yerinde duruyor.
 
@@ -598,6 +608,40 @@ def build_agent_request_message() -> str:
         "Seni buradan bir temsilciye bağlayamıyorum; ben yalnızca harcama planlaması "
         "yapıyorum. Uygulamadaki müşteri hizmetlerinden ya da şubeden gerçek bir "
         "kişiye ulaşabilirsin."
+    )
+
+
+#: İşlem talebinin türüne göre: nasıl anılacağı ve uygulamada nereye bakılacağı.
+#: Yer adları uydurulmuyor; güvenlik metnindeki ("kart ayarları") ile aynı dil.
+#: Talep adı CÜMLE BAŞI hâliyle yazılı: `str.capitalize()` Türkçede "iptal"i
+#: "Iptal" yapıyor, noktalı İ'yi kaybediyor.
+_ACTION_COPY: dict[str, tuple[str, str]] = {
+    "iptal": ("İptal talebini", "işlemlerim"),
+    "kapatma": ("Kapatma talebini", "kart ayarları"),
+    "transfer": ("Para transferi talebini", "para transferi"),
+}
+
+
+def build_action_request_message(kind: str | None = None) -> str:
+    """Kullanıcı bir işlem yapılmasını istedi; asistanın yetkisi yok.
+
+    Üç şey aynı anda söylenmeli, sırası da önemli: (1) talebin ANLAŞILDIĞI —
+    yoksa cümle kalıp bir ret gibi okunuyor, (2) yetkinin olmadığı, (3) işin
+    gerçekten nerede yapılacağı. Üçüncüsü olmadan kullanıcı aynı şeyi tekrar
+    yazıyor; canlı kayıtta iptal isteği dört kez tekrarlandı
+    (logs/limitini-sohbet-20260821-1451.json).
+
+    Son satır kasıtlı: iptal isteyen kullanıcı bir işlemin başlamış olmasından
+    korkuyor. Sohbetin hiçbir şey başlatmadığını söylemek asıl endişeyi
+    karşılıyor.
+    """
+    ad, yer = _ACTION_COPY.get(kind or "", ("Talebini", "işlemlerim"))
+    return (
+        f"{ad} anladım ama bunu buradan yapamam — ben harcama ve bütçe "
+        "tarafındayım, işlem yetkim yok.\n"
+        f"Uygulamadaki {yer} bölümünden kendin yapabilir ya da müşteri hizmetleri "
+        "hattından yetkili birine iletebilirsin.\n"
+        "Burada yazdıkların bir işlem başlatmaz; ortada tamamlanmış bir işlem yok."
     )
 
 

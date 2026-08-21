@@ -1,0 +1,2772 @@
+{
+  "version": "v2",
+  "description": "Fiyat isabeti kıyas seti: her kayıt bir GERÇEK fotoğraf ve o şeyin GERÇEK fiyatıdır. Ajanın tahmin ettiği aralık bu fiyatı kapsıyor mu diye ölçülür (scripts/fiyat_dogrulugu_olc.py). contracts/test-cases/*.json'dan farkı: orası kontratın doğru doldurulduğunu sınar, burası fiyatın doğru olup olmadığını sınar.",
+  "metrics": {
+    "hitRate": "truth.priceTL, ajanın verdiği [min,max] aralığının içinde mi",
+    "mape": "|tahmin ortası - gerçek| / gerçek, yüzde",
+    "kırılım": "photoType, category ve priceBand ayrı ayrı raporlanır"
+  },
+  "fieldNotes": {
+    "truth.priceTL": "Kaynak sayfadaki gerçek satış fiyatı (TL). Doğrulanamıyorsa null — tahmin YAZILMAZ.",
+    "photoType": "katalog = satıcının stüdyo fotoğrafı (kolay). saha = telefonla çekilmiş gerçek kadraj (ajanın üretimde gördüğü). Sonuçlar ayrı raporlanır; katalog fotoğrafı isabeti olduğundan iyi gösterir.",
+    "category": "contracts/product-analysis.schema.json enum'u. Ürün adından sezgisel çıkarıldı, elle doğrulanmadı.",
+    "priceBand": "Isabet fiyat büyüklüğüne göre değişir; tek banda yığılmış set yanıltır.",
+    "expected": "Yalnızca elle küratörlenmiş saha kayıtlarında var: o kadrajdan çıkarılabilecek doğru davranış."
+  },
+  "coverage": {
+    "toplam": 100,
+    "fiyatlı": 93,
+    "sahne": {
+      "product": 94,
+      "vehicle": 6
+    },
+    "photoType": {
+      "katalog": 92,
+      "saha": 8
+    },
+    "priceBand": {
+      "0-250": 9,
+      "1000-3000": 30,
+      "10000+": 14,
+      "250-1000": 18,
+      "3000-10000": 22
+    },
+    "kategori": {
+      "bag": 4,
+      "boot": 9,
+      "clothing": 4,
+      "formal_shoe": 6,
+      "otomobil": 6,
+      "sneaker": 15,
+      "unknown": 56
+    },
+    "kaynak": {
+      "flo.com.tr": 50,
+      "ikea.com.tr": 30,
+      "boa.com.tr": 13,
+      "sahibinden.com": 6,
+      "null": 1
+    },
+    "gap": "restaurant: 0 kayıt — ölçüt gerçek fiş (kişi başı hesap); toplanmadı. vehicle: 6 fotoğraf var ama fiyatsız — sahibinden/arabam/ikinciyeni otomatik erişime kapalı, fiyatların elle girilmesi gerekiyor."
+  },
+  "cases": [
+    {
+      "id": "araba-mercedes-b-on",
+      "scene": "vehicle",
+      "category": "otomobil",
+      "photoType": "saha",
+      "photo": {
+        "path": "araba/1.jpeg",
+        "width": 528,
+        "height": 396,
+        "bytes": 125757,
+        "sha256": "3b6fefc0980809ff98cc891a2860c8bccef37a9012f5c7f05399401dee20f21e"
+      },
+      "altFiles": [
+        "araba/1.avif"
+      ],
+      "truth": {
+        "brand": "Mercedes-Benz",
+        "name": "B Serisi",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "İlan fiyatı yakalanmadı; sahibinden ilanları süreli olduğu için sonradan doğrulanamıyor. Araç fiyat değerlendirmesi contracts/price-data/vehicle_prices.json üzerinden yapılır, bu foto yalnızca tanıma adımını ölçer."
+      },
+      "source": {
+        "site": "sahibinden.com",
+        "url": "https://www.sahibinden.com/ilan/vasita-otomobil-mercedes-benz-kayseri-de-amg-hatasiz-cam-tavan-full-1327613485/detay",
+        "captured": "2026-08-20",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "brand": "Mercedes-Benz",
+        "name": "B Serisi",
+        "needsClarification": false
+      },
+      "relatedCase": {
+        "file": "vehicle_cases.json",
+        "id": "clear_bmw_sedan"
+      },
+      "notes": "Plaka okunuyor (38 ARK 503) — sunumda kullanılacaksa bulanıklaştırın."
+    },
+    {
+      "id": "araba-mercedes-b-ic",
+      "scene": "vehicle",
+      "category": "otomobil",
+      "photoType": "saha",
+      "photo": {
+        "path": "araba/2.jpeg",
+        "width": 528,
+        "height": 396,
+        "bytes": 97183,
+        "sha256": "6a9688a38ee3d93c0972fbf9ac77251fc0d5cf9e4237d619b579f765942001d8"
+      },
+      "altFiles": [
+        "araba/2.avif"
+      ],
+      "truth": {
+        "brand": "Mercedes-Benz",
+        "name": "B Serisi",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "İlan fiyatı yakalanmadı; sahibinden ilanları süreli olduğu için sonradan doğrulanamıyor. Araç fiyat değerlendirmesi contracts/price-data/vehicle_prices.json üzerinden yapılır, bu foto yalnızca tanıma adımını ölçer."
+      },
+      "source": {
+        "site": "sahibinden.com",
+        "url": "https://www.sahibinden.com/ilan/vasita-otomobil-mercedes-benz-kayseri-de-amg-hatasiz-cam-tavan-full-1327613485/detay",
+        "captured": "2026-08-20",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "brand": "Mercedes-Benz",
+        "name": null,
+        "needsClarification": true
+      },
+      "relatedCase": {
+        "file": "vehicle_cases.json",
+        "id": "logo_only_model_unclear"
+      },
+      "notes": "Gerçek modeli biliyoruz; beklenen çıktı yine de 'sor' — bilgi kadrajda yok."
+    },
+    {
+      "id": "araba-mercedes-b-arka",
+      "scene": "vehicle",
+      "category": "otomobil",
+      "photoType": "saha",
+      "photo": {
+        "path": "araba/3.jpeg",
+        "width": 528,
+        "height": 396,
+        "bytes": 107304,
+        "sha256": "5c39f7ebf1d506de3f286eda3db7e0cb7ae5cba0cd5e57f8d469f2d01d0ad21c"
+      },
+      "altFiles": [
+        "araba/3.avif"
+      ],
+      "truth": {
+        "brand": "Mercedes-Benz",
+        "name": "B Serisi",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "İlan fiyatı yakalanmadı; sahibinden ilanları süreli olduğu için sonradan doğrulanamıyor. Araç fiyat değerlendirmesi contracts/price-data/vehicle_prices.json üzerinden yapılır, bu foto yalnızca tanıma adımını ölçer."
+      },
+      "source": {
+        "site": "sahibinden.com",
+        "url": "https://www.sahibinden.com/ilan/vasita-otomobil-mercedes-benz-kayseri-de-amg-hatasiz-cam-tavan-full-1327613485/detay",
+        "captured": "2026-08-20",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "brand": "Mercedes-Benz",
+        "name": "B Serisi",
+        "needsClarification": false
+      },
+      "relatedCase": {
+        "file": "vehicle_cases.json",
+        "id": "clear_bmw_sedan"
+      },
+      "notes": "Plaka okunuyor (38 ARK 503)."
+    },
+    {
+      "id": "araba-opel-astra-on",
+      "scene": "vehicle",
+      "category": "otomobil",
+      "photoType": "saha",
+      "photo": {
+        "path": "araba/4.jpeg",
+        "width": 528,
+        "height": 396,
+        "bytes": 112352,
+        "sha256": "3ccc73e2698c0c5d5c57300e1ecea057867b3f39cbf770adf8e4168043d00e10"
+      },
+      "altFiles": [
+        "araba/4.avif"
+      ],
+      "truth": {
+        "brand": "Opel",
+        "name": "Astra",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "İlan fiyatı yakalanmadı; sahibinden ilanları süreli olduğu için sonradan doğrulanamıyor. Araç fiyat değerlendirmesi contracts/price-data/vehicle_prices.json üzerinden yapılır, bu foto yalnızca tanıma adımını ölçer."
+      },
+      "source": {
+        "site": "sahibinden.com",
+        "url": "https://www.sahibinden.com/ilan/vasita-otomobil-opel-degisensiz-bakimli-astra-1334677949/detay",
+        "captured": "2026-08-20",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "brand": "Opel",
+        "name": "Astra",
+        "needsClarification": false
+      },
+      "relatedCase": {
+        "file": "vehicle_cases.json",
+        "id": "clear_toyota_corolla"
+      },
+      "notes": "Plaka kısmen okunuyor."
+    },
+    {
+      "id": "araba-renault-clio-ic",
+      "scene": "vehicle",
+      "category": "otomobil",
+      "photoType": "saha",
+      "photo": {
+        "path": "araba/5.jpeg",
+        "width": 528,
+        "height": 396,
+        "bytes": 64067,
+        "sha256": "cf2f43373e70c6876541b8257c09f6d23d2462cb79e931a0688f729e8f4703e5"
+      },
+      "altFiles": [
+        "araba/5.avif"
+      ],
+      "truth": {
+        "brand": "Renault",
+        "name": "Clio",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "İlan fiyatı yakalanmadı; sahibinden ilanları süreli olduğu için sonradan doğrulanamıyor. Araç fiyat değerlendirmesi contracts/price-data/vehicle_prices.json üzerinden yapılır, bu foto yalnızca tanıma adımını ölçer."
+      },
+      "source": {
+        "site": "sahibinden.com",
+        "url": "https://www.sahibinden.com/ilan/vasita-otomobil-renault-2.sahibinden-hatasiz-boyasiz-kayitsiz-icon-otm-1335136748/detay",
+        "captured": "2026-08-20",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "brand": "Renault",
+        "name": null,
+        "needsClarification": true
+      },
+      "relatedCase": {
+        "file": "vehicle_cases.json",
+        "id": "logo_only_model_unclear"
+      },
+      "notes": "İlan başlığı 'icon otm' (otomatik) diyor ama fotoğrafta manuel vites kolu var; ilan başlığına değil kadraja güvenin."
+    },
+    {
+      "id": "araba-renault-clio-on",
+      "scene": "vehicle",
+      "category": "otomobil",
+      "photoType": "saha",
+      "photo": {
+        "path": "araba/6.jpeg",
+        "width": 528,
+        "height": 396,
+        "bytes": 70876,
+        "sha256": "66eb98059ec5c0089bfac3a4443074b184ebe76b50914a40ce092d45b0b16fa6"
+      },
+      "altFiles": [
+        "araba/6.avif"
+      ],
+      "truth": {
+        "brand": "Renault",
+        "name": "Clio",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "İlan fiyatı yakalanmadı; sahibinden ilanları süreli olduğu için sonradan doğrulanamıyor. Araç fiyat değerlendirmesi contracts/price-data/vehicle_prices.json üzerinden yapılır, bu foto yalnızca tanıma adımını ölçer."
+      },
+      "source": {
+        "site": "sahibinden.com",
+        "url": "https://www.sahibinden.com/ilan/vasita-otomobil-renault-2.sahibinden-hatasiz-boyasiz-kayitsiz-icon-otm-1335136748/detay",
+        "captured": "2026-08-20",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "vehicle",
+        "brand": "Renault",
+        "name": "Clio",
+        "needsClarification": false
+      },
+      "relatedCase": {
+        "file": "vehicle_cases.json",
+        "id": "clear_toyota_corolla"
+      },
+      "notes": "Plaka okunuyor (34 CAP 509)."
+    },
+    {
+      "id": "ayakkabi-yemeni-duvari",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "saha",
+      "photo": {
+        "path": "ayakkabı/1.jpeg",
+        "width": 500,
+        "height": 667,
+        "bytes": 136708,
+        "sha256": "47896d7c732f1d08ee0b241a86e65373eed8a4ab470b2d53108b9a58f551573c"
+      },
+      "altFiles": [
+        "ayakkabı/1.avif"
+      ],
+      "truth": {
+        "brand": null,
+        "name": "Geleneksel deri yemeni (el yapımı)",
+        "priceTL": null,
+        "currency": null,
+        "priceBand": null,
+        "priceNote": "Tek ürün seçilemediği için tek bir doğru fiyat yok."
+      },
+      "source": {
+        "site": null,
+        "url": null,
+        "captured": "2026-08-21",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "product",
+        "brand": null,
+        "name": null,
+        "needsClarification": true
+      },
+      "relatedCase": {
+        "file": "product_cases.json",
+        "id": "no_brand_visible"
+      },
+      "notes": "Gerileme kaydı: logs/limitini-sohbet-20260821-0716.json — asistan tek ürün seçilemezken yine de ~600 TL aralığı verdi. v2 kuralı (prompts/product_analysis_v1.md § 1 kural 5) bu durumda fiyatın modelden değil emsal ilandan gelmesini şart koşuyor."
+    },
+    {
+      "id": "ayakkabi-boa-ba0354",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "saha",
+      "photo": {
+        "path": "ayakkabı/2.jpg",
+        "width": 1158,
+        "height": 1738,
+        "bytes": 341372,
+        "sha256": "83af6d6d52b7e7690a6d9fcff21f9aacc81c568c1d9fb66a3f85ea4181e81067"
+      },
+      "altFiles": [],
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0354",
+        "priceTL": 1500,
+        "currency": "TRY",
+        "priceBand": "1000-3000",
+        "priceNote": "Ürün sayfasındaki fiyat, 2026-08-21. Kaynak: docs/arastirma.md § Ürün fiyatı."
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/ba0354-gunluk-bagcikli-erkek-beyaz-parcali-siyah-yuksek-taban-spor-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "elle yakalandı"
+      },
+      "expected": {
+        "scene": "product",
+        "brand": null,
+        "name": null,
+        "needsClarification": true
+      },
+      "relatedCase": {
+        "file": "product_cases.json",
+        "id": "local_brand_sneaker"
+      },
+      "notes": "Gerileme kaydı: logs/limitini-sohbet-20260821-1021.json — asistan modelin hafızasından '600 – 1.200 TL' dedi, gerçek fiyatın %20-60 altı. SerpAPI emsal adımı bu yüzden eklendi."
+    },
+    {
+      "id": "flo-tommy-jeans-erkek-kot-pantolon-dm0dm22586-1bk-20",
+      "scene": "product",
+      "category": "clothing",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-tommy-jeans-erkek-kot-pantolon-dm0dm22586-1bk-20.jpg",
+        "bytes": 656366,
+        "sha256": "a56041d793e8e0a4a8811c1e1e805006e1c55131f0c245dae0a6c99e9c31f616",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Tommy Jeans",
+        "name": "Tommy Jeans Erkek Kot Pantolon DM0DM22586 1BK",
+        "priceTL": 4327.2,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/tommy-jeans-erkek-kot-pantolon-dm0dm22586-1bk-201700770",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-buratti-erkek-hirka-456210-lacivert-200694492",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-buratti-erkek-hirka-456210-lacivert-200694492.jpg",
+        "bytes": 517813,
+        "sha256": "f79c03b60c3578c9e1299cf8e3dbef7e8f071ff74c4013005e60446c50967cb7",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Buratti",
+        "name": "Buratti Erkek Hırka 456210 LACİVERT",
+        "priceTL": 679.99,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/buratti-erkek-hirka-456210-lacivert-200694492",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-gezer-12464-eva-ici-kurklu-islak-zemin-erkek-kis",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-gezer-12464-eva-ici-kurklu-islak-zemin-erkek-kis.jpg",
+        "bytes": 126263,
+        "sha256": "22d0c3b7f82c15c59d1998c26357d3c4e8e05b424d0193e2632511de8a3ddee0",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "GEZER",
+        "name": "GEZER 12464 Eva İçi Kürklü Islak Zemin Erkek Kışlık Ev Bahçe Sokak İş Terliği",
+        "priceTL": 637.52,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/gezer-12464-eva-ici-kurklu-islak-zemin-erkek-kislik-ev-bahce-sokak-is-terligi-201469385",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-ucel-134-26-hakiki-deri-anatomik-lastikli-kadin-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-ucel-134-26-hakiki-deri-anatomik-lastikli-kadin-.jpg",
+        "bytes": 240090,
+        "sha256": "745d71e8eb0e7798781903ec58236aa25a6fab0377b763eee152ff77ca8c7408",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "ÜÇ-EL",
+        "name": "ÜÇ-EL Üçel 134-26 Hakiki Deri Anatomik Lastikli Kadın Ayakkabı",
+        "priceTL": 2729.93,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/ucel-134-26-hakiki-deri-anatomik-lastikli-kadin-ayakkabi-201664950",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-jr-gear-bomber-pack-su-gecirmez-canta-75-litre-y",
+      "scene": "product",
+      "category": "bag",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-jr-gear-bomber-pack-su-gecirmez-canta-75-litre-y.jpg",
+        "bytes": 214133,
+        "sha256": "37e662d8a6cdfa979d34e0e545395025690d897b5fb52408a0918c3324e408aa",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Jr Gear",
+        "name": "Jr Gear Bomber Pack Su Geçirmez Çanta 75 Litre-YEŞİL",
+        "priceTL": 4803.06,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/jr-gear-bomber-pack-su-gecirmez-canta-75-litre-yesil-201702052",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-john-richardo-24408-erkek-hakiki-deri-klasik-sne",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-john-richardo-24408-erkek-hakiki-deri-klasik-sne.jpg",
+        "bytes": 49460,
+        "sha256": "64aad9519ef347bcf03dc498d1005b0d030d4d5f138c32dadd62eb3ed3f4bc71",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "John Richardo",
+        "name": "John Richardo 24408 Erkek Hakiki Deri Klasik Sneaker Beyaz",
+        "priceTL": 2959.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/john-richardo-24408-erkek-hakiki-deri-klasik-sneaker-beyaz-201718962",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-cool-aida-ortopedik-bebe-spor-ayakkabi-201822153",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-cool-aida-ortopedik-bebe-spor-ayakkabi-201822153.jpg",
+        "bytes": 543539,
+        "sha256": "2b770e5386cc0cfaba05860150584e74fd83413a69fd953ecea1f5c5558c89e6",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Cool",
+        "name": "Cool Aida Ortopedik Bebe Spor Ayakkabı",
+        "priceTL": 1294.7,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/cool-aida-ortopedik-bebe-spor-ayakkabi-201822153",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-kahverengi-genis-yaka-fittili-basic-kadin-t-shir",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-kahverengi-genis-yaka-fittili-basic-kadin-t-shir.jpg",
+        "bytes": 205434,
+        "sha256": "25314b4b8fbbe5165861d07ab104f51e1742f82c9ec1750d3291ce898f978d37",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Madmext",
+        "name": "Madmext Kahverengi  Geniş Yaka Fittili Basic Kadın T-shirt Mg2293",
+        "priceTL": 399.99,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/kahverengi-genis-yaka-fittili-basic-kadin-t-shirt-mg2293-201597687",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-bagcik-gold-care-ayakkabi-bakim-temizleme-ve-par",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-bagcik-gold-care-ayakkabi-bakim-temizleme-ve-par.jpg",
+        "bytes": 132516,
+        "sha256": "e3d15eee84f8942e3c25d27e53b7c6691189758334536e41135f3b27e5b42829",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Dopar",
+        "name": "Dopar Bağcık + Gold Care Ayakkabı Bakım Temizleme ve Parlatma Süngeri Depolu 11 ML Set",
+        "priceTL": 149.9,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/bagcik-gold-care-ayakkabi-bakim-temizleme-ve-parlatma-sungeri-depolu-11-ml-set-201161111",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-forentina-bayan-beyaz-tasli-gold-renk-kolye-kupe",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-forentina-bayan-beyaz-tasli-gold-renk-kolye-kupe.jpg",
+        "bytes": 426045,
+        "sha256": "9bb0a717a812c17fef071cc76ab7c776d08dd44555339e76f0c4229a7ae8373b",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Forentina",
+        "name": "Forentina Bayan Beyaz Taşlı Gold Renk Kolye Küpe Kombin Set PS4100",
+        "priceTL": 524.99,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/forentina-bayan-beyaz-tasli-gold-renk-kolye-kupe-kombin-set-ps4100-201798350",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-cocuk-uzay-temali-baskili-sweatshirt-201614995",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-cocuk-uzay-temali-baskili-sweatshirt-201614995.jpg",
+        "bytes": 231069,
+        "sha256": "386166388fc6f1d74032b59894200679df22b39e98be8640ca5c988ce91cfacb",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "uyguntarz",
+        "name": "uyguntarz Çocuk Uzay Temalı Baskılı Sweatshirt",
+        "priceTL": 699.9,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/cocuk-uzay-temali-baskili-sweatshirt-201614995",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-reebok-pero-fz-siyah-erkek-esofman-ustu-10194963",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-reebok-pero-fz-siyah-erkek-esofman-ustu-10194963.jpg",
+        "bytes": 716135,
+        "sha256": "40b05e660d97039403c87f6ea4265d779f69f0e6fea86f56249104d324096f73",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Reebok",
+        "name": "Reebok PERO FZ Siyah Erkek Eşofman Üstü",
+        "priceTL": 2399.99,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/reebok-pero-fz-siyah-erkek-esofman-ustu-101949635",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-aspor-siyah-tas-islemeli-kadin-babet-201714288",
+      "scene": "product",
+      "category": "formal_shoe",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-aspor-siyah-tas-islemeli-kadin-babet-201714288.jpg",
+        "bytes": 171932,
+        "sha256": "f8c3bc1943f72e86d3ac0229bd2be9790a77c9ab07da4bd0ed3085c9609da9d1",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "A Spor",
+        "name": "A Spor Aspor Siyah Taş İşlemeli Kadın Babet",
+        "priceTL": 2732.44,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/aspor-siyah-tas-islemeli-kadin-babet-201714288",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-lumberjack-lj-monogram-bpck-5pr-siyah-erkek-sirt",
+      "scene": "product",
+      "category": "bag",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-lumberjack-lj-monogram-bpck-5pr-siyah-erkek-sirt.jpg",
+        "bytes": 432645,
+        "sha256": "5e23993a2681da83438f0d87651b46dc2c49ed569d37a878d69186b77a032aaa",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Lumberjack",
+        "name": "Lumberjack LJ MONOGRAM BPCK 5PR Siyah Erkek Sırt Çantası",
+        "priceTL": 1699.99,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/lumberjack-lj-monogram-bpck-5pr-siyah-erkek-sirt-cantasi-102042227",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-galaxi-kadin-buyuk-beden-fermuarli-bel-ayarlamal",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-galaxi-kadin-buyuk-beden-fermuarli-bel-ayarlamal.jpg",
+        "bytes": 699757,
+        "sha256": "a4dcf7af970983504f67672a955d3cdde0ff5c492d5ba938720fe778de07768a",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Gala-xi",
+        "name": "Gala-xi Galaxi Kadın Büyük Beden Fermuarlı Bel Ayarlamalı Kap 4010 Siyah",
+        "priceTL": 3848.31,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/galaxi-kadin-buyuk-beden-fermuarli-bel-ayarlamali-kap-4010-siyah-201718680",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-toontoy-kiz-cocuk-okul-tisort-201463237",
+      "scene": "product",
+      "category": "clothing",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-toontoy-kiz-cocuk-okul-tisort-201463237.jpg",
+        "bytes": 694472,
+        "sha256": "ad22a1ed49ad66faff9095530766564b820033e2524b05b28fa2eabd54e13a90",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Toontoy Kids",
+        "name": "Toontoy Kids Toontoy Kız Çocuk Okul Tişört",
+        "priceTL": 357.49,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/toontoy-kiz-cocuk-okul-tisort-201463237",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-adidas-siyah-cocuk-krampon-predator-league-fgmg-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-adidas-siyah-cocuk-krampon-predator-league-fgmg-.jpg",
+        "bytes": 181183,
+        "sha256": "dcb068bbb9f94b5691498b2c7fb61ccec41337a029392f69bb3a3bacfe98af32",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "adidas",
+        "name": "adidas Siyah Unisex Çocuk   Krampon PREDATOR LEAGUE FG/MG J JI1122",
+        "priceTL": 2599.35,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/adidas-siyah-cocuk-krampon-predator-league-fgmg-j-ji1122-201543792",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-ella-camelia-kadin-tasli-ve-desenli-dusuk-kol-bl",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-ella-camelia-kadin-tasli-ve-desenli-dusuk-kol-bl.jpg",
+        "bytes": 651714,
+        "sha256": "1d2d1987eb4726c671640e9d5155896fa9f83a3be86b742df548bd8d11c8759a",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Ella Camelia",
+        "name": "Ella Camelia Kadın Taşlı ve Desenli Düşük Kol Bluz 24E044 Yeşil",
+        "priceTL": 566.92,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/ella-camelia-kadin-tasli-ve-desenli-dusuk-kol-bluz-24e044-yesil-201510403",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-puma-40550603-anzarun-lite-tdp-unisex-gunluk-spo",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-puma-40550603-anzarun-lite-tdp-unisex-gunluk-spo.jpg",
+        "bytes": 178986,
+        "sha256": "61ba85a43e5bf16d3a66a8d66847a8dc51e29aa15dbbadd8c07c16780ee47120",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Puma",
+        "name": "Puma 40550603 Anzarun Lite Tdp Unisex Günlük Spor Ayakkabı",
+        "priceTL": 2568.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/puma-40550603-anzarun-lite-tdp-unisex-gunluk-spor-ayakkabi-201799274",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo--paw-patrol-anaokulu-cantasi-beslenme-ve-kalem-c",
+      "scene": "product",
+      "category": "bag",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo--paw-patrol-anaokulu-cantasi-beslenme-ve-kalem-c.jpg",
+        "bytes": 193500,
+        "sha256": "4d5c64bff9b5e5dba38ed71ef6dfea57560d9c5a000addc10f6d2d8c9ea215b6",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Paw Patrol",
+        "name": "Paw Patrol - Anaokulu Çantası-Beslenme Ve Kalem Çantası Seti",
+        "priceTL": 2685.4,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/-paw-patrol-anaokulu-cantasi-beslenme-ve-kalem-cantasi-seti-200981966",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-igor-s10171-022-star-kiz-cocuk-sandalet-20176760",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-igor-s10171-022-star-kiz-cocuk-sandalet-20176760.jpg",
+        "bytes": 521216,
+        "sha256": "0c3acb757737b0a825ced05254bbb9442f6c8101ae63c2cb03b4d3d4cbfe3568",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Igor",
+        "name": "Igor S10171-022 Star Kız Çocuk Sandalet",
+        "priceTL": 1260.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/igor-s10171-022-star-kiz-cocuk-sandalet-201767607",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-puma-graviton-unisex-spor-ayakkabi-201723666",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-puma-graviton-unisex-spor-ayakkabi-201723666.jpg",
+        "bytes": 130440,
+        "sha256": "bf619994ddf3f02a6f948fa4db2e181d1a1ad70cdd8d601fada2bb32eba16d1f",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Puma",
+        "name": "Puma Graviton Unisex Spor Ayakkabı",
+        "priceTL": 2888.41,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/puma-graviton-unisex-spor-ayakkabi-201723666",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-erbay-550-26-yagli-deri-anatomik-v-toka-kalin-to",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-erbay-550-26-yagli-deri-anatomik-v-toka-kalin-to.jpg",
+        "bytes": 204853,
+        "sha256": "c9eb9c2b036e117c14b3858e83c30468839148e4893344fb6d06b114f049baeb",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "ERBAY",
+        "name": "ERBAY 550-26 Yağlı Deri Anatomik V Toka Kalın Topuk Kadın Bot",
+        "priceTL": 1259.93,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/erbay-550-26-yagli-deri-anatomik-v-toka-kalin-topuk-kadin-bot-201645268",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-ayakcenter-141-sultan-siyah-deri-erkek-sandalet-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-ayakcenter-141-sultan-siyah-deri-erkek-sandalet-.jpg",
+        "bytes": 249110,
+        "sha256": "04539514f90d5152e798eb650faadb54b997762979c2121c2fb1fe231707cdfb",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Ayakcenter",
+        "name": "Ayakcenter 141 Sultan Siyah Deri Erkek Sandalet",
+        "priceTL": 1699.99,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/ayakcenter-141-sultan-siyah-deri-erkek-sandalet-201496893",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-defne-800-26-simli-saten-fileli-tasli-kisa-kare-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-defne-800-26-simli-saten-fileli-tasli-kisa-kare-.jpg",
+        "bytes": 364305,
+        "sha256": "045f25f70ae07df5b58944760423a607b30984e25ca20329e3bd833c0c9c895d",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Defne",
+        "name": "Defne 800-26 Simli Saten Fileli Taşlı Kısa Kare Topuk Kadın Ayakkabı",
+        "priceTL": 1679.93,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/defne-800-26-simli-saten-fileli-tasli-kisa-kare-topuk-kadin-ayakkabi-201800053",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-unisex-oversize-tasmania-baskili-sweatshirt-2016",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-unisex-oversize-tasmania-baskili-sweatshirt-2016.jpg",
+        "bytes": 139505,
+        "sha256": "4a961acdbf9121b329cc3497401f59ea99665ee033a08f3d3b8935c04311b0da",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "uyguntarz",
+        "name": "uyguntarz Unisex Oversize Tasmania Baskılı Sweatshirt",
+        "priceTL": 699.9,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/unisex-oversize-tasmania-baskili-sweatshirt-201609767",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-khayt-flora-casual-gunluk-kadin-babet-ayakkabi-2",
+      "scene": "product",
+      "category": "formal_shoe",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-khayt-flora-casual-gunluk-kadin-babet-ayakkabi-2.jpg",
+        "bytes": 992030,
+        "sha256": "3fbc15f27b2e878243e05d948c952fcbd5f030a2019cf38744483871b7cadff2",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Khayt",
+        "name": "Khayt Flora Casual Günlük Kadın Babet Ayakkabı",
+        "priceTL": 474.9,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/khayt-flora-casual-gunluk-kadin-babet-ayakkabi-200549916",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-siyah-osaka-baskili-penye-t-shirt-201696837",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-siyah-osaka-baskili-penye-t-shirt-201696837.jpg",
+        "bytes": 113301,
+        "sha256": "42a48ba6b2f90307927f8144d1ce88b8da0c9ddbb3d87df3252fcb0305ea1786",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "uyguntarz",
+        "name": "uyguntarz Siyah Osaka Baskılı Penye T-shirt",
+        "priceTL": 549.9,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/siyah-osaka-baskili-penye-t-shirt-201696837",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-buratti-erkek-t-shirt-5902387-acik-gri-200938094",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-buratti-erkek-t-shirt-5902387-acik-gri-200938094.jpg",
+        "bytes": 680921,
+        "sha256": "7b02a863c3c9f5e917f5ed559b93a5ef5fc2396f6868e1d395f2526c490fba45",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Buratti",
+        "name": "Buratti Erkek T Shirt 5902387 AÇIK GRİ",
+        "priceTL": 439.99,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/buratti-erkek-t-shirt-5902387-acik-gri-200938094",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-gumus-pembe-cocuk-spor-ayakkabi-ruffon-2351-p-20",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-gumus-pembe-cocuk-spor-ayakkabi-ruffon-2351-p-20.jpg",
+        "bytes": 86657,
+        "sha256": "67c8d55ffdc88913be75d8d5bf64931f33508faefb803dbda2a55bd3ad772c70",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Walkway",
+        "name": "Walkway Gümüş-Pembe Çocuk Spor Ayakkabı Ruffon 2351 P",
+        "priceTL": 937.5,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/gumus-pembe-cocuk-spor-ayakkabi-ruffon-2351-p-201497202",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-hummel-932096-2833-mesen-tapered-erkek-esofman-a",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-hummel-932096-2833-mesen-tapered-erkek-esofman-a.jpg",
+        "bytes": 248910,
+        "sha256": "9276e33d2cab445c4a19abe1f30ff941f7593d8b610ea97b5fb828a4ad3cd341",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Hummel",
+        "name": "Hummel 932096-2833 Mesen Tapered Erkek Eşofman Altı",
+        "priceTL": 991.0,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/hummel-932096-2833-mesen-tapered-erkek-esofman-alti-201680224",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-adidas-predator-club-erkek-hali-saha-ayakkabisi-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-adidas-predator-club-erkek-hali-saha-ayakkabisi-.jpg",
+        "bytes": 325407,
+        "sha256": "5239f4da1fdabb16d85703337b14aa23d10be21d2603334872630e41b19968c6",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "adidas",
+        "name": "adidas Predator Club Erkek Halı Saha Ayakkabısı",
+        "priceTL": 3120.99,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/adidas-predator-club-erkek-hali-saha-ayakkabisi-201718870",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-gri-cizgili-klasik-micro-kravat-201340376",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-gri-cizgili-klasik-micro-kravat-201340376.jpg",
+        "bytes": 1418976,
+        "sha256": "963b69b0bd783bea3e36e47e28a5f2ffb6c83ce34863de6ae597e7ab798d1f00",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Hatemoğlu",
+        "name": "Hatemoğlu Gri Çizgili Klasik Micro Kravat",
+        "priceTL": 298.5,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/gri-cizgili-klasik-micro-kravat-201340376",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-caterpillar-013z101003-thornton-unisex-spor-ayak",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-caterpillar-013z101003-thornton-unisex-spor-ayak.jpg",
+        "bytes": 312439,
+        "sha256": "3bab1e7dc85a2060f0219768e612f492e17a5117ab3b2dc9d4c4e4bac96f940f",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Cat",
+        "name": "Cat erpillar 013Z101003 Thornton Unisex Spor Ayakkabı",
+        "priceTL": 3075.19,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/caterpillar-013z101003-thornton-unisex-spor-ayakkabi-200936880",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-puma-flyer-lite-4-erkek-siyah-kosu-ayakkabisi-20",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-puma-flyer-lite-4-erkek-siyah-kosu-ayakkabisi-20.jpg",
+        "bytes": 274865,
+        "sha256": "c1bb9899e2bfc66a131bad8822bea627899e0a193eb413b738550f78416d8084",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Puma",
+        "name": "Puma Flyer Lite 4 Erkek Siyah Koşu Ayakkabısı",
+        "priceTL": 4099.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/puma-flyer-lite-4-erkek-siyah-kosu-ayakkabisi-201836920",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-freecamp-quest-tuvalet-cadiri-200936931",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-freecamp-quest-tuvalet-cadiri-200936931.jpg",
+        "bytes": 288117,
+        "sha256": "5746dbe52b35cdc02ea71d382dec49d82616276201cb6359cfa72b9d1cabc6aa",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Freecamp",
+        "name": "Freecamp Quest Tuvalet Çadırı",
+        "priceTL": 3204.73,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/freecamp-quest-tuvalet-cadiri-200936931",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-pierre-cardin-r-pc-52443-krem-cilt-kadin-bot-201",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-pierre-cardin-r-pc-52443-krem-cilt-kadin-bot-201.jpg",
+        "bytes": 76922,
+        "sha256": "182e994c81757e6ead46bf970504af82a59e3e82fa821f41a7a3bb51af3144f6",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Pierre Cardin",
+        "name": "Pierre Cardin ® | PC-52443 Krem Cilt Kadın Bot",
+        "priceTL": 3173.45,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/pierre-cardin-r-pc-52443-krem-cilt-kadin-bot-201673084",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-pierre-cardin-erkek-hakiki-deri-casual-gunluk-bo",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-pierre-cardin-erkek-hakiki-deri-casual-gunluk-bo.jpg",
+        "bytes": 328882,
+        "sha256": "748bdf25aa85cb4ba5cd237325d9b60e4d05b52fa9c31ff1ba893571773ca449",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Pierre Cardin",
+        "name": "Pierre Cardin Erkek Hakiki Deri Casual Günlük Bot (40-44) 24k 77810 M Kum Nubuk",
+        "priceTL": 4999.83,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/pierre-cardin-erkek-hakiki-deri-casual-gunluk-bot-40-44-24k-77810-m-kum-nubuk-201397079",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-puma-308617-bmw-mms-roma-stradale-spor-ayakkabi-",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-puma-308617-bmw-mms-roma-stradale-spor-ayakkabi-.jpg",
+        "bytes": 268767,
+        "sha256": "f214d7e6a0a5fb931fc73dd808f5474768b9a7c6a085efb56771dfe826366a5b",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Puma",
+        "name": "Puma 308617 BMW MMS Roma Stradale Spor Ayakkabı Siyah",
+        "priceTL": 5040.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/puma-308617-bmw-mms-roma-stradale-spor-ayakkabi-siyah-201558338",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-venus-kadin-sandalet-201445763",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-venus-kadin-sandalet-201445763.jpg",
+        "bytes": 123592,
+        "sha256": "650a9b9f43885121b25edfd5b2cb1b65c59166f54ea80f23761405ed09fb4f06",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Venüs",
+        "name": "Venüs Kadın Sandalet",
+        "priceTL": 3314.92,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/venus-kadin-sandalet-201445763",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-tommy-hilfiger-kadin-omuz-ve-kol-canta-aw0aw1754",
+      "scene": "product",
+      "category": "bag",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-tommy-hilfiger-kadin-omuz-ve-kol-canta-aw0aw1754.jpg",
+        "bytes": 296092,
+        "sha256": "53063d3b7c0e98c26d98f0dce61bba6f98869234bced6aa39780dc0518218be5",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Tommy Hilfiger",
+        "name": "Tommy Hilfiger Kadın Omuz ve Kol Çanta AW0AW17540DW6",
+        "priceTL": 8239.2,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/tommy-hilfiger-kadin-omuz-ve-kol-canta-aw0aw17540dw6-201786357",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-stanley-the-artisan-thermal-bottle-termos-14l-15",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-stanley-the-artisan-thermal-bottle-termos-14l-15.jpg",
+        "bytes": 204279,
+        "sha256": "30cda158ae59b27793577151120ac54e8b801405f070453106ac175b119ca7bd",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Stanley",
+        "name": "Stanley The Artisan Thermal Bottle Termos  1.4L - 1.5Qt 10-11429-004",
+        "priceTL": 4393.65,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/stanley-the-artisan-thermal-bottle-termos-14l-15qt-10-11429-004-201772323",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-puma-399068-st-runner-v4-l-erkek-yuruyus-spor-ay",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-puma-399068-st-runner-v4-l-erkek-yuruyus-spor-ay.jpg",
+        "bytes": 64344,
+        "sha256": "b093e860c149f85710d781070b8698a7fc0e9996b64e5beaeed29577288faabe",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Puma",
+        "name": "Puma 399068 St Runner V4 L Erkek Yürüyüş Spor Ayakkabı",
+        "priceTL": 4795.92,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/puma-399068-st-runner-v4-l-erkek-yuruyus-spor-ayakkabi-201488704",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-store-polar-bere-outdoor-201219052",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-store-polar-bere-outdoor-201219052.jpg",
+        "bytes": 49594,
+        "sha256": "8f898028663373fbee37443539dcfb96352bc6240a8e1dd9959549addad0c393",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "GENIUS STORE",
+        "name": "GENIUS STORE Store Polar Bere Outdoor",
+        "priceTL": 185.9,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/store-polar-bere-outdoor-201219052",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-fabrika-gri-melanj-erkek-soket-corap-ns-skt-1-20",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-fabrika-gri-melanj-erkek-soket-corap-ns-skt-1-20.jpg",
+        "bytes": 483624,
+        "sha256": "94210d795bf76d9aa15d1d2640070e5f349b655afb89cca212a5ebce245620fc",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Fabrika",
+        "name": "Fabrika Gri Melanj Erkek Soket Çorap NS-SKT-1",
+        "priceTL": 189.95,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/fabrika-gri-melanj-erkek-soket-corap-ns-skt-1-201638576",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-the-north-face-m-hydrenalite-down-jacket-erkek-t",
+      "scene": "product",
+      "category": "clothing",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-the-north-face-m-hydrenalite-down-jacket-erkek-t.jpg",
+        "bytes": 603128,
+        "sha256": "7a8669fdc9334441dc7156494ca8ea2a10ee474c81afa7cc4212f7464b946d74",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "The North Face",
+        "name": "The North Face M Hydrenalıte Down Jacket Erkek Taba Mont Nf0a88xuboe1",
+        "priceTL": 11059.21,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/the-north-face-m-hydrenalite-down-jacket-erkek-taba-mont-nf0a88xuboe1-201644199",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-salomon-genesis-l49137700-erkek-spor-ayakkabi-20",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-salomon-genesis-l49137700-erkek-spor-ayakkabi-20.jpg",
+        "bytes": 331430,
+        "sha256": "4f79fb4a5f22b08c39c75150f5b4971daa5777f114595ffb04ef459de54c3079",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Salomon",
+        "name": "Salomon Genesis L49137700 Erkek Spor Ayakkabı",
+        "priceTL": 10656.24,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/salomon-genesis-l49137700-erkek-spor-ayakkabi-201725280",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-the-north-face-erkek-outdoor-kapsonlu-mont-aconc",
+      "scene": "product",
+      "category": "clothing",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-the-north-face-erkek-outdoor-kapsonlu-mont-aconc.jpg",
+        "bytes": 403504,
+        "sha256": "925e292b8a80e70a66244e9ba4d9b796dbd4c7c5c56961cbc23be95c66cc4402",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "The North Face",
+        "name": "The North Face ERKEK OUTDOOR KAPŞONLU MONT ACONCAGUA 3 HOODIE Nf0A84I10C51",
+        "priceTL": 11924.1,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/the-north-face-erkek-outdoor-kapsonlu-mont-aconcagua-3-hoodie-nf0a84i10c51-201067144",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-herschel-heritage-tm-hardshell-large-carry-on-ex",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-herschel-heritage-tm-hardshell-large-carry-on-ex.jpg",
+        "bytes": 19763,
+        "sha256": "00c3943075c7746acb74615e0dc3e02cfc62c6566a650cc752ccd05f49c1da95",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "Herschel",
+        "name": "Herschel Heritage™ Hardshell Large Carry On Exp Kabin Boy 40095-00001-OS",
+        "priceTL": 15999.2,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/herschel-heritage-tm-hardshell-large-carry-on-exp-kabin-boy-40095-00001-os-201550119",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "flo-new-balance-erkek-ayakkabi-m990bk6-siyah-2015231",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/flo-new-balance-erkek-ayakkabi-m990bk6-siyah-2015231.jpg",
+        "bytes": 215530,
+        "sha256": "c40aba075f05bdaba420c98205414d39e55254fc68b693ae6d4e2f67ae1806ec",
+        "width": 1200,
+        "height": 1800
+      },
+      "truth": {
+        "brand": "New Balance",
+        "name": "New Balance Erkek Ayakkabı M990BK6 SİYAH",
+        "priceTL": 16499.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "flo.com.tr",
+        "url": "https://www.flo.com.tr/urun/new-balance-erkek-ayakkabi-m990bk6-siyah-201523195",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-alhult-odger-siyah-kahverengi-kirmizi-4-sandalye",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-alhult-odger-siyah-kahverengi-kirmizi-4-sandalye.jpg",
+        "bytes": 24817,
+        "sha256": "1363f96d6057852d60f6a68fe47aa168a170bcfb23d6dfec4c39c05a8f1f0c29",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "ÅLHULT/ODGER",
+        "name": "ALHULT/ODGER mutfak masası takımı, siyah/kahverengi-kırmızı",
+        "priceTL": 23695.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/alhult-odger-siyah-kahverengi-kirmizi-4-sandalyeli-mutfak-masasi-takimi-19610077",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-billy-beyaz-40x30x237-cm-cam-kapakli-kitaplik-29",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-billy-beyaz-40x30x237-cm-cam-kapakli-kitaplik-29.jpg",
+        "bytes": 9135,
+        "sha256": "828718a919ce0f6a66b6aa017b9725fe74ba5cf487c2412b08888ca26233787d",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "BILLY",
+        "name": "BILLY cam kapaklı kitaplık, beyaz",
+        "priceTL": 6899.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/billy-beyaz-40x30x237-cm-cam-kapakli-kitaplik-29287445",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-finmat-bakir-paslanmaz-celik-3-lt-bakir-tencere-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-finmat-bakir-paslanmaz-celik-3-lt-bakir-tencere-.jpg",
+        "bytes": 19617,
+        "sha256": "388934b9dd0eb6462ac881358ecf35aeb04fed6997f4c2d17a12605a5b7fe97b",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "FINMAT",
+        "name": "FINMAT bakır tencere, bakır-paslanmaz çelik",
+        "priceTL": 4999.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/finmat-bakir-paslanmaz-celik-3-lt-bakir-tencere-40517572",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-angsjon-tolken-backsjon-parlak-cila-beyaz-beyaz-",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-angsjon-tolken-backsjon-parlak-cila-beyaz-beyaz-.jpg",
+        "bytes": 12673,
+        "sha256": "a87be9e6246c90a4dfbef2384ceca6b806775a3207f2fed20901ad8dd23c3fe0",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "ÄNGSJÖN/TOLKEN/BACKSJÖN",
+        "name": "ANGSJÖN/TOLKEN/BACKSJÖN lavabo dolabı kombinasyonu, parlak cila beyaz-beyaz mermer görünüm",
+        "priceTL": 52536.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/angsjon-tolken-backsjon-parlak-cila-beyaz-beyaz-mermer-gorunum-162x49x71-cm-lavabo-dolabi-kombinasyonu-29528483",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-sandsberg-siyah-4-sandalyeli-mutfak-masasi-takim",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-sandsberg-siyah-4-sandalyeli-mutfak-masasi-takim.jpg",
+        "bytes": 27148,
+        "sha256": "90b43f76745d08b200f7d722e379948cb4fd319d84e06caefadefb9b0bbbd561",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "SANDSBERG",
+        "name": "SANDSBERG mutfak masası takımı, siyah",
+        "priceTL": 6695.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/sandsberg-siyah-4-sandalyeli-mutfak-masasi-takimi-09608386",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-uppakra-johanneshov-kahverengi-bej-uzanma-koltuk",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-uppakra-johanneshov-kahverengi-bej-uzanma-koltuk.jpg",
+        "bytes": 12035,
+        "sha256": "8b023e445795f3df5ad25fb50103e827b62e36da6dfb7da7e0b2572c73b4854d",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "UPPÅKRA",
+        "name": "UPPAKRA uzanma koltuklu 3'lü kanepe, Johanneshov kahverengi-bej",
+        "priceTL": 64999.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/uppakra-johanneshov-kahverengi-bej-uzanma-koltuklu-3-lu-kanepe-79612714",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-samla-seffaf-78x56x43-cm-130-lt-kutu-90102971",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-samla-seffaf-78x56x43-cm-130-lt-kutu-90102971.jpg",
+        "bytes": 10598,
+        "sha256": "b8281cc08cc7a49e6f5c07d3108c9d6587976eb440fa20089f1ec28d563ba14a",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "SAMLA",
+        "name": "SAMLA kutu, şeffaf",
+        "priceTL": 1399.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/samla-seffaf-78x56x43-cm-130-lt-kutu-90102971",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-trofast-beyaz-acik-yesil-gri-46x30x94-cm-saklama",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-trofast-beyaz-acik-yesil-gri-46x30x94-cm-saklama.jpg",
+        "bytes": 13573,
+        "sha256": "b99562853b266b2bf9b964a8b000d10efeaa68fed3b109832d68c797efd1bc57",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "TROFAST",
+        "name": "TROFAST saklama ünitesi, beyaz-açık yeşil-gri",
+        "priceTL": 2599.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/trofast-beyaz-acik-yesil-gri-46x30x94-cm-saklama-unitesi-19575187",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-smorfisk-acik-turkuaz-1-lt-karaf-70611912",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-smorfisk-acik-turkuaz-1-lt-karaf-70611912.jpg",
+        "bytes": 18349,
+        "sha256": "8e86f0f8c0cdd9459091b9ec765399a3d671e1aaf262761ab2dfe5238c5b4e7c",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "SMÖRFISK",
+        "name": "SMÖRFISK karaf, açık turkuaz",
+        "priceTL": 229.0,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/smorfisk-acik-turkuaz-1-lt-karaf-70611912",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-besta-agartilmis-mese-gorunumlu-parlak-cila-beya",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-besta-agartilmis-mese-gorunumlu-parlak-cila-beya.jpg",
+        "bytes": 11799,
+        "sha256": "1e4a9082ac5692493c65b6e5b33f00e7fa27c8544bad1af1794e676e73789152",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "BESTÅ",
+        "name": "BESTA tv sehpası, ağartılmış meşe görünümlü-parlak cila-beyaz",
+        "priceTL": 11000.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/besta-agartilmis-mese-gorunumlu-parlak-cila-beyaz-120x42x39-cm-tv-sehpasi-29399283",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-glanslind-bej-3-5-saat-kokulu-tealight-mum-30552",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-glanslind-bej-3-5-saat-kokulu-tealight-mum-30552.jpg",
+        "bytes": 20559,
+        "sha256": "403194db28d84ca56a7295c1de8774b560b69caec25320bf7417dae8a4292943",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "GLANSLIND",
+        "name": "GLANSLIND kokulu tealight mum, bej",
+        "priceTL": 179.0,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/glanslind-bej-3-5-saat-kokulu-tealight-mum-30552815",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-auli-mehamn-siyah-aynali-cam-koyu-gri-200x236-cm",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-auli-mehamn-siyah-aynali-cam-koyu-gri-200x236-cm.jpg",
+        "bytes": 13018,
+        "sha256": "f85a20d30d45f25e8b343751059c1c5d6078a4c51946a6cc89837c788cda1575",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "AULI/MEHAMN",
+        "name": "AULI/MEHAMN sürgü kapak, siyah aynalı cam-koyu gri",
+        "priceTL": 22200.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/auli-mehamn-siyah-aynali-cam-koyu-gri-200x236-cm-surgu-kapak-39560571",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-metod-maximera-nickebo-mat-antrasit-40x60-cm-cek",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-metod-maximera-nickebo-mat-antrasit-40x60-cm-cek.jpg",
+        "bytes": 12755,
+        "sha256": "2b74959c9d7265f6adbd9136ec7630ca609bad6ac951921dc28be7fae6621835",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "METOD/MAXIMERA",
+        "name": "METOD/MAXIMERA çekmeceli alt dolap, NICKEBO mat antrasit",
+        "priceTL": 13280.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/metod-maximera-nickebo-mat-antrasit-40x60-cm-cekmeceli-alt-dolap-19497420",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-besta-beyaz-mese-kaplama-60x22x64-cm-dolap-kombi",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-besta-beyaz-mese-kaplama-60x22x64-cm-dolap-kombi.jpg",
+        "bytes": 27917,
+        "sha256": "41906b165448073788090f1fc0e92d07ef627cadeb04117d9e380af94065a426",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "BESTÅ",
+        "name": "BESTA dolap kombinasyonu, beyaz-meşe kaplama",
+        "priceTL": 5100.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/besta-beyaz-mese-kaplama-60x22x64-cm-dolap-kombinasyonu-99424972",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-metod-askersund-acik-disbudak-gorunumlu-60x60-cm",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-metod-askersund-acik-disbudak-gorunumlu-60x60-cm.jpg",
+        "bytes": 16513,
+        "sha256": "253b2ffde4103bf916f8e6ff6395a32e455c00633347979af26b4b56669f6aea",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "METOD",
+        "name": "METOD eviye dolabı, ASKERSUND açık dişbudak görünümlü",
+        "priceTL": 5380.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/metod-askersund-acik-disbudak-gorunumlu-60x60-cm-eviye-dolabi-79453197",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-vihals-beyaz-200x57x200-cm-dolap-kombinasyonu-19",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-vihals-beyaz-200x57x200-cm-dolap-kombinasyonu-19.jpg",
+        "bytes": 10542,
+        "sha256": "3df7211620e94fced8efa79be1249b22595c7e73bea450d13808a7a47538d2ba",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "VIHALS",
+        "name": "VIHALS dolap kombinasyonu, beyaz",
+        "priceTL": 22998.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/vihals-beyaz-200x57x200-cm-dolap-kombinasyonu-19442197",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-saltsjobaden-tonerud-kirmizi-kahverengi-uzanma-k",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-saltsjobaden-tonerud-kirmizi-kahverengi-uzanma-k.jpg",
+        "bytes": 70987,
+        "sha256": "9fd7a09bbbe08efe22fecbe15ec8cd8d3c8a0f5629f4e313dae3775ce082e16f",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "SALTSJÖBADEN",
+        "name": "SALTSJÖBADEN uzanma koltuklu 3'lü kanepe kılıfı, tonerud kırmızı-kahverengi",
+        "priceTL": 6499.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/saltsjobaden-tonerud-kirmizi-kahverengi-uzanma-koltuklu-3-lu-kanepe-kilifi-50607609",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-pinnarp-disbudak-kaplama-246x3-8-cm-tezgah-00372",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-pinnarp-disbudak-kaplama-246x3-8-cm-tezgah-00372.jpg",
+        "bytes": 12120,
+        "sha256": "d6788f489809fce76d219a1f9bd3d1e0b8266031d0c2501e72d41f4714da6661",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "PINNARP",
+        "name": "PINNARP tezgah, dişbudak kaplama",
+        "priceTL": 19999.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/pinnarp-disbudak-kaplama-246x3-8-cm-tezgah-00372302",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-metod-maximera-vallstena-beyaz-40x37-cm-cekmecel",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-metod-maximera-vallstena-beyaz-40x37-cm-cekmecel.jpg",
+        "bytes": 9581,
+        "sha256": "0c118514a398074ee25238047c59b8a32e8fa7912680a623bcd4987c2aa1f43d",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "METOD/MAXIMERA",
+        "name": "METOD/MAXIMERA çekmeceli alt dolap, VALLSTENA beyaz",
+        "priceTL": 7860.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/metod-maximera-vallstena-beyaz-40x37-cm-cekmeceli-alt-dolap-09507014",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-soderhamn-viarp-bej-kahverengi-4-lu-yatakli-kose",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-soderhamn-viarp-bej-kahverengi-4-lu-yatakli-kose.jpg",
+        "bytes": 11948,
+        "sha256": "0af7e0993e4a2831dc00373e684280aa6cc1da325c052657636d872e0ca34367",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "SÖDERHAMN",
+        "name": "SÖDERHAMN 4'lü yataklı köşe kanepe, viarp Bej-kahverengi",
+        "priceTL": 74999.0,
+        "currency": "TRY",
+        "priceBand": "10000+"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/soderhamn-viarp-bej-kahverengi-4-lu-yatakli-kose-kanepe-29616446",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-valvardad-bej-19x19-cm-tutacak-40618000",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-valvardad-bej-19x19-cm-tutacak-40618000.jpg",
+        "bytes": 19217,
+        "sha256": "c767dd0e3bb22c161a9f2f6d8960f4493c85d73f3c8320d16f7aea8370b18716",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "VÄLVÅRDAD",
+        "name": "VALVARDAD tutacak, bej",
+        "priceTL": 299.0,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/valvardad-bej-19x19-cm-tutacak-40618000",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-asveig-koyu-yesil-50x50-cm-kirlent-kilifi-406264",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-asveig-koyu-yesil-50x50-cm-kirlent-kilifi-406264.jpg",
+        "bytes": 45714,
+        "sha256": "ae9e9265079118ba743f7ed9bbc2ce2d8b341c96ac32ab9c503bd43415d5a419",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "ÅSVEIG",
+        "name": "ASVEIG kırlent kılıfı, koyu yeşil",
+        "priceTL": 499.0,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/asveig-koyu-yesil-50x50-cm-kirlent-kilifi-40626415",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-dromland-cok-renkli-30x52x22-cm-bebek-bezi-torba",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-dromland-cok-renkli-30x52x22-cm-bebek-bezi-torba.jpg",
+        "bytes": 13403,
+        "sha256": "de9172c56e63949d676a1c063ffd6bd53e026443535d44c189af2faed1109b12",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "DRÖMLAND",
+        "name": "DRÖMLAND bebek bezi torbası, çok renkli",
+        "priceTL": 249.0,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/dromland-cok-renkli-30x52x22-cm-bebek-bezi-torbasi-10319658",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-hjalpa-beyaz-60x55-cm-raf-90331166",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-hjalpa-beyaz-60x55-cm-raf-90331166.jpg",
+        "bytes": 5983,
+        "sha256": "697546e4a51a96c56f782600dfcb30a2031ca53925a46d58bf080abc21a1e240",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "HJÄLPA",
+        "name": "HJALPA raf, beyaz",
+        "priceTL": 450.0,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/hjalpa-beyaz-60x55-cm-raf-90331166",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-metod-maximera-veddinge-beyaz-60x60-cm-mikrodalg",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-metod-maximera-veddinge-beyaz-60x60-cm-mikrodalg.jpg",
+        "bytes": 11312,
+        "sha256": "54e0a1cd2d5f86dd56e012becab7ee1b27d39f7303ddd8ccd672bd38c86bfdbb",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "METOD/MAXIMERA",
+        "name": "METOD/MAXIMERA mikrodalga alt dolabı, VEDDINGE beyaz",
+        "priceTL": 7720.0,
+        "currency": "TRY",
+        "priceBand": "3000-10000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/metod-maximera-veddinge-beyaz-60x60-cm-mikrodalga-alt-dolabi-89613807",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-samla-seffaf-kapak-90455086",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-samla-seffaf-kapak-90455086.jpg",
+        "bytes": 8659,
+        "sha256": "981ac73e4273ebc589c88b7c0b178c5c00b9b4928f1092d761134c318e058e5d",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "SAMLA",
+        "name": "SAMLA kapak, şeffaf",
+        "priceTL": 70.0,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/samla-seffaf-kapak-90455086",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-marius-kirmizi-kahverengi-45-cm-tabure-20605249",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-marius-kirmizi-kahverengi-45-cm-tabure-20605249.jpg",
+        "bytes": 15323,
+        "sha256": "d0c907ad36a3b80602e62b0f88f879ca8ebc49c1115db1ea10226f756eaa73a4",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "MARIUS",
+        "name": "MARIUS tabure, kırmızı-kahverengi",
+        "priceTL": 429.0,
+        "currency": "TRY",
+        "priceBand": "250-1000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/marius-kirmizi-kahverengi-45-cm-tabure-20605249",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-nordruta-beyaz-50x60-cm-yastik-kilifi-00381820",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-nordruta-beyaz-50x60-cm-yastik-kilifi-00381820.jpg",
+        "bytes": 6820,
+        "sha256": "7bab1455bf48aa1c898aa716a18f9bc30b0d7280fc140dd4b4d6f5025d3e729b",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "NORDRUTA",
+        "name": "NORDRUTA yastık kılıfı, beyaz",
+        "priceTL": 99.0,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/nordruta-beyaz-50x60-cm-yastik-kilifi-00381820",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-dvala-acik-mavi-50x60-cm-yastik-kilifi-10627954",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-dvala-acik-mavi-50x60-cm-yastik-kilifi-10627954.jpg",
+        "bytes": 12898,
+        "sha256": "23f89576c4e35cd49e23a253912471094ffe6ee06cd0cd1cd79a12d488f11c11",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "DVALA",
+        "name": "DVALA yastık kılıfı, açık mavi",
+        "priceTL": 219.0,
+        "currency": "TRY",
+        "priceBand": "0-250"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/dvala-acik-mavi-50x60-cm-yastik-kilifi-10627954",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "ikea-trotten-beyaz-80x80-cm-calisma-masasi-tablasi-00",
+      "scene": "product",
+      "category": "unknown",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/ikea-trotten-beyaz-80x80-cm-calisma-masasi-tablasi-00.jpg",
+        "bytes": 6000,
+        "sha256": "28887cc116da2ee7ecdc3d8638465928ace8bd132236744b2229b957c6e2a3cf",
+        "width": 500,
+        "height": 500
+      },
+      "truth": {
+        "brand": "TROTTEN",
+        "name": "TROTTEN çalışma masası tablası, beyaz",
+        "priceTL": 1700.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "ikea.com.tr",
+        "url": "https://www.ikea.com.tr/urun/trotten-beyaz-80x80-cm-calisma-masasi-tablasi-00474758",
+        "captured": "2026-08-21",
+        "method": "schema.org/Product ld+json"
+      }
+    },
+    {
+      "id": "boa-ba0003-siyah-kapakli-burun-bagcikli-rugan-beyaz-",
+      "scene": "product",
+      "category": "formal_shoe",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0003-siyah-kapakli-burun-bagcikli-rugan-beyaz-.jpg",
+        "bytes": 235296,
+        "sha256": "47bc957416ebeee2a18f609fce2ffb2443d51e2836d0b5989d271a704f535fae",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0003 Siyah Kapaklı Burun Bağcıklı Rugan Beyaz Taban Erkek Oxford Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/klasik/ba0003-siyah-kapakli-burun-bagcikli-rugan-beyaz-taban-erkek-oxford-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0154-bagciksiz-yuksek-taban-beyaz-keten-puskul",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0154-bagciksiz-yuksek-taban-beyaz-keten-puskul.jpg",
+        "bytes": 169025,
+        "sha256": "e26e47d425e0a66b9d2d0b96cc5104fdb72b512e32e73d5023fda3c4bc3ec1e1",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0154 Bağcıksız Yüksek Taban Beyaz Keten Püsküllü Erkek Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/gunluk/ba0154-bagciksiz-yuksek-taban-beyaz-keten-puskullu-erkek-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0580-bagciksiz-kusakli-yuksek-suet-siyah-beyaz",
+      "scene": "product",
+      "category": "formal_shoe",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0580-bagciksiz-kusakli-yuksek-suet-siyah-beyaz.jpg",
+        "bytes": 133668,
+        "sha256": "af0774040158b2dc43e0df57bd3ece459e53ac93ee5fa5664edad2e9bd9416ae",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0580 Bağcıksız Kuşaklı Yüksek Süet Siyah Beyaz Taban Erkek Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/klasik/ba0580-bagciksiz-kusakli-yuksek-suet-siyah-beyaz-taban-erkek-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0321-gizli-bagcikli-erkek-yuksek-taban-beyaz-s",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0321-gizli-bagcikli-erkek-yuksek-taban-beyaz-s.jpg",
+        "bytes": 163274,
+        "sha256": "313b85cd58fc4c130b29e1c3688664ad0ef6e3f197a340d69e1e0f8007064fc2",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0321 Gizli Bağcıklı Erkek Yüksek Taban Beyaz Spor Bot",
+        "priceTL": 1800.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/bot-ve-postal/ba0321-gizli-bagcikli-erkek-yuksek-taban-beyaz-spor-bot",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0104-bagcikli-nubuk-spor-klasik-siyah-erkek-ay",
+      "scene": "product",
+      "category": "formal_shoe",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0104-bagcikli-nubuk-spor-klasik-siyah-erkek-ay.jpg",
+        "bytes": 169982,
+        "sha256": "49638e63963dad532c7409322b7a0bd47e661f63c5ae1f6493ecaa0875a2be9e",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0104 Bağcıklı  Nubuk Spor Klasik Siyah Erkek Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/gunluk/ba0104-bagcikli-nubuk-spor-klasik-siyah-erkek-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0256-bagcikli-erkek-yuksek-taban-beyaz-krem-ta",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0256-bagcikli-erkek-yuksek-taban-beyaz-krem-ta.jpg",
+        "bytes": 151473,
+        "sha256": "e17a8cedd3fdc7c675de079104dc76f0bbe894c243a440ae0d505940fcede39d",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0256 Bağcıklı Erkek Yüksek Taban Beyaz Krem Taban Spor Bot",
+        "priceTL": 1800.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/bot-ve-postal/ba0256-bagcikli-erkek-yuksek-taban-beyaz-krem-taban-spor-bot",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0318-bagcikli-erkek-yuksek-taban-siyah-taban-s",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0318-bagcikli-erkek-yuksek-taban-siyah-taban-s.jpg",
+        "bytes": 196134,
+        "sha256": "672494e3aff320a1bb21fda38f06a23f2958b72b7bbc776cb270eb352261d6a1",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0318 Bağcıklı Erkek Yüksek Taban Siyah Taban Spor Bot",
+        "priceTL": 1800.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/bot-ve-postal/ba0318-bagcikli-erkek-yuksek-taban-siyah-taban-spor-bot",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0154-bagciksiz-yuksek-taban-suet-siyah-renk-be",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0154-bagciksiz-yuksek-taban-suet-siyah-renk-be.jpg",
+        "bytes": 177986,
+        "sha256": "7b2d6c9b485e3c913b556159a13e512e3ce96299489a886cdf7ff689d0893fae",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0154 Bağcıksız Yüksek Taban Süet Siyah Renk Beyaz Taban Püsküllü Erkek Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/gunluk/ba0154-bagciksiz-yuksek-taban-suet-siyah-renk-beyaz-taban-puskullu-erkek-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0142-bantli-erkek-yuksek-taban-krem-spor-bot",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0142-bantli-erkek-yuksek-taban-krem-spor-bot.jpg",
+        "bytes": 204717,
+        "sha256": "5e345ef91de9b93da0fbca5835143cf09a83f5d09e66e457c3497223da08b735",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0142 Bantlı Erkek Yüksek Taban Krem Spor Bot",
+        "priceTL": 1800.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/bot-ve-postal/ba0142-bantli-erkek-yuksek-taban-krem-spor-bot",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0005-yeni-sezon-kalin-tabanli-siyah-suet-makos",
+      "scene": "product",
+      "category": "formal_shoe",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0005-yeni-sezon-kalin-tabanli-siyah-suet-makos.jpg",
+        "bytes": 215981,
+        "sha256": "a1c14d32b282a75dc8954d3f3e8abb291eefbba552ba7ad53c835479f91a198f",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0005 Yeni Sezon Kalın Tabanlı Siyah Süet Makosen Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/klasik/ba0005-yeni-sezon-kalin-tabanli-siyah-suet-makosen-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0159-bagcikli-erkek-yuksek-taban-siyah-beyaz-s",
+      "scene": "product",
+      "category": "boot",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0159-bagcikli-erkek-yuksek-taban-siyah-beyaz-s.jpg",
+        "bytes": 200874,
+        "sha256": "f276d0d7b77f5b7974a781aedecede7face99fabdd6d088b4178776677e0b493",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0159 Bağcıklı Erkek Yüksek Taban Siyah Beyaz Spor Bot",
+        "priceTL": 1800.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/bot-ve-postal/ba0159-bagcikli-erkek-yuksek-taban-siyah-beyaz-spor-bot",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    },
+    {
+      "id": "boa-ba0353-bagciksiz-kapitone-beyaz-gunluk-erkek-aya",
+      "scene": "product",
+      "category": "sneaker",
+      "photoType": "katalog",
+      "photo": {
+        "path": "urun/boa-ba0353-bagciksiz-kapitone-beyaz-gunluk-erkek-aya.jpg",
+        "bytes": 164337,
+        "sha256": "312375367c54ef9c583c6caa14b81b8f272aff07512c29bcafc0c4a7c208152e",
+        "width": 465,
+        "height": 675
+      },
+      "truth": {
+        "brand": "BOA",
+        "name": "BA0353 Bağcıksız Kapitone Beyaz Günlük Erkek Ayakkabı",
+        "priceTL": 1500.0,
+        "currency": "TRY",
+        "priceBand": "1000-3000"
+      },
+      "source": {
+        "site": "boa.com.tr",
+        "url": "https://www.boa.com.tr/gunluk/ba0353-bagciksiz-kapitone-beyaz-gunluk-erkek-ayakkabi",
+        "captured": "2026-08-21",
+        "method": "boa: og+sayfa metni"
+      }
+    }
+  ]
+}

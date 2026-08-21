@@ -14,6 +14,7 @@
  */
 
 import rules from "@contracts/decision-rules.json";
+import { hasAnswer } from "./knowledge";
 import type { Decision, Offer, UserProfile } from "../types/contract";
 import { annuity } from "../finance";
 
@@ -338,6 +339,9 @@ export function evaluateAffordability(
 
 export type Intent =
   | "product" | "vehicle" | "restaurant" | "limit_question" | "greeting" | "help"
+  // Kullanıcı bir kavramı ya da kendi tablosundaki bir kalemi SORUYOR.
+  // limit_question tabloyu OKUR, bu onu AÇIKLAR (bkz. knowledge.ts).
+  | "knowledge_question"
   // Alışverişten uzaklaşan niyetler — bunlar olmadan her eşleşmeyen mesaj
   // "ne almak istediğini yazabilirsin"e düşüyordu.
   | "financial_stress" | "pushback" | "decline"
@@ -359,6 +363,9 @@ const KEYWORDS: Record<Intent, string[]> = {
             "bilgisayar", "kiyafet", "ceket", "urun", "magaza", "vitrin", "alisveris"],
   limit_question: ["limit", "butce", "harcayabilir", "gelirim", "borcum", "taksitim",
                    "odeyebilir", "hesabim"],
+  // Kökleri burada DEĞİL: contracts/knowledge-base.json içindeki cevapların
+  // kendi kökleri var ve eşleşme oradan geliyor (bkz. detectIntent).
+  knowledge_question: [],
   greeting: ["merhaba", "selam", "gunaydin", "iyi aksamlar", "hey"],
   help: ["yardim", "nasil calis", "ne yapabilir", "neler yapabilir"],
   financial_stress: [
@@ -383,6 +390,8 @@ const KEYWORDS: Record<Intent, string[]> = {
     "siktir", "hasiktir", "hassiktir", "sikeyim", "sikerim", "sikim", "sokayim",
     "yarrak", "yarak", "got", "gotver", "gotune", "gotunu", "gotlek", "gotveren",
     "serefsiz", "bok", "boktan", "defol",
+    // Çıplak "bok" tam kelime aranıyor ("bokser" masum); çekimli hâlleri ayrı.
+    "ne bok", "bokum", "bokun", "bok gibi", "bok ye", "bok yiy",
     "gerizekali", "gerzek", "salak", "aptal", "ahmak", "denyo", "yavsak",
     "mal misin", "oc",
   ],
@@ -493,7 +502,11 @@ const PRIORITY: Intent[] = [
   "security_concern", "agent_request", "financial_stress", "gambling",
   "pushback", "decline", "profanity", "debt_help", "privacy_question",
   "vehicle", "restaurant", "product", "impulse", "loan_question",
-  "limit_question", "help", "greeting",
+  // Yazılı cevabı olan soru, tabloyu okuyan özetin ve kalıp yanıtların ÖNÜNDE:
+  // "nefes payı nedir" sorusuna limit özeti göndermek konuyu değiştirmektir.
+  // help'in de önünde — "kalan limiti nasıl kullanırım" cümlesindeki
+  // "nasıl kullan" kökü yüzünden kullanıcı "fotoğraf gönder" yanıtı alıyordu.
+  "knowledge_question", "limit_question", "help", "greeting",
   // Nezaket sözcükleri en sonda: başka bir şey eşleşmediyse anlamlılar.
   "thanks", "farewell", "affirm", "negate",
 ];
@@ -509,18 +522,80 @@ export function normalize(text: string): string {
 }
 
 /** Metni kelimelere bölüp tek boşlukla birleştirir — sınır aramasının zemini. */
-function phrase(text: string): string {
+export function phrase(text: string): string {
   return normalize(text).split(/[^0-9a-z]+/).filter(Boolean).join(" ");
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Kök, metinde kelime sınırında geçiyor mu? Ek alabilir; EXACT_ONLY alamaz. */
-function matches(root: string, haystack: string): boolean {
+export function matches(root: string, haystack: string): boolean {
   const kok = phrase(root);
   if (!kok) return false;
   const son = EXACT_ONLY.has(kok) ? "(?: |$)" : "";
   return new RegExp(`(?:^| )${escapeRe(kok)}${son}`).test(haystack);
+}
+
+/** Selamın ardından kaç kelime kalırsa mesaj "sadece selam" olmaktan çıkar. */
+const GREETING_TAIL_LIMIT = 3;
+
+/** Bir niyetin köklerini metinden düşürür — geriye kalan asıl konudur. */
+function stripRoots(haystack: string, intent: Intent): string {
+  let kalan = ` ${haystack} `;
+  // Uzun kökler önce: "iyi sabahlar" tek parça düşsün, "iyi" ondan arta kalmasın.
+  const kokler = KEYWORDS[intent].map(phrase).filter(Boolean).sort((a, b) => b.length - a.length);
+  for (const kok of kokler) {
+    const son = EXACT_ONLY.has(kok) ? "(?= |$)" : "\\S*";
+    kalan = kalan.replace(new RegExp(` ${escapeRe(kok)}${son}`, "g"), " ");
+  }
+  return kalan.split(/\s+/).filter(Boolean).join(" ");
+}
+
+/** Kullanıcının "bilmiyorum" dediği biçimler (backend: flow._UNKNOWN_CUES). */
+const UNKNOWN_CUES = [
+  "bilmiyorum", "bilmem", "bilmiyom", "bilemedim", "emin degilim",
+  "hatirlamiyorum", "fikrim yok", "bilgim yok", "farketmez", "fark etmez",
+];
+
+/** Ad yanıtında bulunmayacak sözcükler (backend: flow._NOT_A_NAME_CUES). */
+const NOT_A_NAME_CUES = [
+  "pahali", "ucuz", "fiyat", "fiyati", "zam", "para", "butce", "kaldi",
+  "olmus", "etmis", "sacma", "fahis", "delilik", "rezalet",
+];
+
+const AMOUNT_LIKE = /\d+\s*(?:tl|lira|₺)\b|\d+['’][a-z]{1,3}\b/i;
+const VERB_RE =
+  /(?:yor|di|du|ti|tu|mis|mus|acak|ecek|acag|eceg|meli|mali)(?:um|im|un|in|uz|iz|sun|sin|sunuz|siniz|lar|ler|yim|yiz|m|n|k|z)?$/;
+
+/** Kullanıcı "bilmiyorum" mu dedi? */
+export function readsAsUnknown(text: string): boolean {
+  const n = normalize(text).trim();
+  return UNKNOWN_CUES.some((cue) => n.includes(cue));
+}
+
+/**
+ * Bekleyen marka/model/mekân sorusuna verilen yanıt bir AD gibi mi okunuyor?
+ * Backend'deki `flow.reads_as_name` ile aynı ölçüler — demo ile sunucu aynı
+ * şeyi reddetsin. Temkinli: yalnızca ad OLMADIĞI açık olan metinler elenir.
+ */
+export function readsAsName(text: string): boolean {
+  const ham = text.trim();
+  if (!ham) return false;
+  if (ham.includes("?") || ham.includes("!")) return false;
+
+  const kelimeler = ham.split(/\s+/).filter(Boolean);
+  if (kelimeler.length > 5) return false;
+
+  const n = normalize(ham);
+  if (NOT_A_NAME_CUES.some((cue) => n.split(/[^0-9a-z]+/).includes(cue))) return false;
+  if (kelimeler.length >= 3 && AMOUNT_LIKE.test(ham)) return false;
+  if (
+    kelimeler.length >= 3 &&
+    n.split(/[^0-9a-z]+/).some((k) => k.length >= 5 && VERB_RE.test(k))
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function detectIntent(text: string): Intent | null {
@@ -533,12 +608,25 @@ export function detectIntent(text: string): Intent | null {
     if (KEYWORDS[intent].some((k) => matches(k, haystack))) matched.add(intent);
   });
 
+  // Bilgi tabanının kökleri KEYWORDS'te değil, sözleşmede duruyor: iki yerde
+  // tutulsalardı biri güncellenip diğeri unutulurdu.
+  if (hasAnswer(text)) matched.add("knowledge_question");
+
   // "araba almak istemiyorum" -> araç senaryosu başlatılmaz.
   if (NEGATION.some((k) => matches(k, haystack))) {
     SHOPPING.forEach((i) => matched.delete(i));
   }
 
-  return PRIORITY.find((i) => matched.has(i)) ?? null;
+  const secilen = PRIORITY.find((i) => matched.has(i)) ?? null;
+
+  // Selam bir ÖNEKTİR, mesajın kendisi değil: "merhaba toplumsal sorunlar üzerine
+  // düşünüyorum" yazan kullanıcıya kalıp selamla karşılık verilince asistan
+  // cümlenin yarısını duymamış oluyor (backend: intent_service.detect_intent).
+  if (secilen === "greeting" && stripRoots(haystack, "greeting").split(" ").filter(Boolean).length >= GREETING_TAIL_LIMIT) {
+    return null;
+  }
+
+  return secilen;
 }
 
 export { tl, range, annuity, round2, MONTHLY_RATE, RETAIL_TERMS, PERSONAL_LOAN_TERMS, INSTALLMENT_TO_INCOME_LIMIT, DTI_LIMIT };

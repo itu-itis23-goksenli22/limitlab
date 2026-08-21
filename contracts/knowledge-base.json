@@ -1,0 +1,348 @@
+{
+  "$comment": "Bilgi tabanı — kullanıcının SORDUĞU şeylerin yazılı cevapları. Bkz. backend/app/services/knowledge_service.py",
+  "$note": [
+    "Neden var: asistan 'ne yapabilirim' tarafını biliyordu ama 'bu ne demek'",
+    "tarafını bilmiyordu. Kullanıcı 'nefes payı nedir' diye sorduğunda niyet",
+    "eşleşmiyor ve mesaj 'Bu konuda sana yardımcı olamam'a düşüyordu — oysa soru",
+    "tam da harcama/bütçe/limit alanının içinde. (logs/limitini-sohbet-20260821-1203.json)",
+    "",
+    "Cevaplar neden burada yazılı: composer modeli GERÇEKLER'i yeniden yazar,",
+    "yenisini UYDURAMAZ. Bu dosya olmadan tanımı modelin kendisi uyduruyordu:",
+    "aynı logda 'ön onaylı limit' tanımı GERÇEKLER'de geçmiyordu, model yazdı.",
+    "Doğru çıktı ama denetlenmemişti — sayı koruma kontrolü yalnızca SAYI bakar,",
+    "cümle uydurmayı yakalamaz. Buradaki metin o boşluğu kapatır.",
+    "",
+    "Frontend demo motoru da (VITE_USE_MOCK=true) aynı dosyayı okur; iki kopya",
+    "sessizce birbirinden ayrılmasın diye personalar ve eşiklerle aynı yerde durur.",
+    "",
+    "Kapsam: yalnızca KARŞILIĞI OLMAYAN sorular. Zaten bir niyeti olan sorular",
+    "(help, privacy_question, security_concern…) buraya yazılmaz — iki yerde",
+    "duran soru, hangisinin kazandığına göre farklı cevap alır. 'neler",
+    "yapabilirsin' bir kez buraya yazıldı ve help niyetini kaçırdı; geri alındı.",
+    "",
+    "Yer tutucular yanıt yazılırken aktif personadan doldurulur:",
+    "  {ad} {gelir} {gider} {taksit} {nefes_payi}",
+    "  {hazir_limit} {toplam_limit} {kullanilan_limit} {artirim} {toplam_kapasite}",
+    "  {dti_limit} {taksit_gelir_limiti} {perakende_vadeler}",
+    "Yer tutucu kullanmayan cevaplar personadan bağımsızdır (tanımlar).",
+    "",
+    "Kök biçimleri:",
+    "  \"nefes payi\"            -> bu ifade geçiyorsa eşleşir",
+    "  [\"kalan\", \"nasil kullan\"] -> İKİSİ BİRDEN geçiyorsa eşleşir",
+    "Grup biçimi, soruyu tek bir kalıba sığdıramadığımız yerler için: kullanıcı",
+    "\"O kalan 50000i nasıl kullanabiliyorum 300000deki\" yazıyor — araya kendi",
+    "rakamlarını sıkıştırdığı için bitişik hiçbir kalıp tutmuyor."
+  ],
+  "entries": [
+    {
+      "id": "nefes_payi",
+      "soru": "Nefes payı nedir?",
+      "kokler": [
+        "nefes payi",
+        "nefes payı",
+        "harcanabilir gelir",
+        "elimde ne kaliyor",
+        "elimde ne kalıyor",
+        "ay sonunda ne kal",
+        "bana ne kal",
+        "kalan param",
+        "disposable"
+      ],
+      "cevap": "Nefes payı, aylık gelirinden düzenli giderlerin ve mevcut taksitlerin çıktıktan sonra sana kalan tutar. Sende {gelir} gelirden {gider} gider ve {taksit} taksit düşünce {nefes_payi} kalıyor. Yeni bir taksit önerirken bu tutara bakıyorum — limitine değil.",
+      "etiketler": [
+        "butce",
+        "tanim"
+      ]
+    },
+    {
+      "id": "taksit_neden_ayri",
+      "soru": "Aylık giderime niye taksitlerim dahil değil?",
+      "kokler": [
+        "taksit neden gider",
+        "taksitler neden gider",
+        "taksit niye gider",
+        "taksitler niye gider",
+        "taksitlerim gider",
+        "taksitim gider",
+        "gidere dahil",
+        "giderime dahil",
+        "giderim taksit",
+        "gidere neden",
+        "gidere niye",
+        "taksitler dahil degil",
+        "taksitler dahil değil",
+        "taksitlerim dahil degil",
+        "taksitlerim dahil değil",
+        [
+          "taksit",
+          "gider degil mi"
+        ],
+        [
+          "taksit",
+          "gider değil mi"
+        ],
+        [
+          "taksit",
+          "ayri"
+        ],
+        [
+          "taksit",
+          "ayrı"
+        ]
+      ],
+      "cevap": "Taksitlerin de gider, haklısın — onları ayrı satırda tutmamın tek sebebi hesabın görünmesi. Kira, fatura, market gibi düzenli harcamaların {gider}; kredi ve kart taksitlerin {taksit}. İkisi de gelirinden düşüyor: {gelir} eksi ikisi, geriye {nefes_payi} nefes payı kalıyor. Ayrı duruyorlar çünkü yeni bir taksit önerebilmem için mevcut taksit yükünü tek başına görmem gerekiyor.",
+      "etiketler": [
+        "butce",
+        "hesap"
+      ]
+    },
+    {
+      "id": "hazir_limit_nedir",
+      "soru": "Hazır limit nedir?",
+      "kokler": [
+        "hazir limit nedir",
+        "hazır limit nedir",
+        "hazir limit ne demek",
+        "hazır limit ne demek",
+        "hazir limitim nedir",
+        "hazır limitim nedir"
+      ],
+      "cevap": "Hazır limit, kartına tanımlı olan ve başvuru yapmadan hemen harcayabileceğin tutar. Sende toplam {toplam_limit} tanımlı, bunun {hazir_limit} kadarı şu an kullanılabilir durumda.",
+      "etiketler": [
+        "limit",
+        "tanim"
+      ]
+    },
+    {
+      "id": "hazir_limit_vs_on_onayli",
+      "soru": "Hazır limitle ön onaylı limit arasındaki fark nedir?",
+      "kokler": [
+        "hazir limit ile on onayli",
+        "hazır limit ile ön onaylı",
+        "hazir limitle on onayli",
+        "hazır limitle ön onaylı",
+        "on onayli limit nedir",
+        "ön onaylı limit nedir",
+        "on onayli ne demek",
+        "ön onaylı ne demek",
+        "on onayli fark",
+        "ön onaylı fark",
+        "artirim kapasitesi nedir",
+        "artırım kapasitesi nedir",
+        "ikisi arasinda fark",
+        "ikisi arasında fark"
+      ],
+      "cevap": "İkisi arasındaki fark başvuru: hazır limitin {hazir_limit} şu an hiçbir şey yapmadan harcayabileceğin tutar. Ön onaylı {artirim} ise senin için ayrılmış ama henüz kartına tanımlanmamış ek kapasite — kullanmak istersen limit artırım talebi açman ve onaydan geçmesi gerekiyor. İkisi birlikte {toplam_kapasite} eder; ben bir alışverişin bütçene uyup uymadığına bakarken bu ikisini ayrı ayrı değerlendiriyorum.",
+      "etiketler": [
+        "limit",
+        "tanim"
+      ]
+    },
+    {
+      "id": "toplam_vs_kullanilabilir_limit",
+      "soru": "Hazır limitim 250.000 mi 300.000 mi, anlamadım",
+      "kokler": [
+        "toplam limit ile kullanilabilir",
+        "toplam limit ile kullanılabilir",
+        "toplam limitle kullanilabilir",
+        "toplam limitle kullanılabilir",
+        "kullanilabilir limit nedir",
+        "kullanılabilir limit nedir",
+        "hangisi benim limitim",
+        "limitim hangisi",
+        "kalanini nasil kullan",
+        "kalanını nasıl kullan",
+        "kalan limiti nasil",
+        "kalan limiti nasıl",
+        "kalanini nasil harca",
+        "kalanını nasıl harca",
+        [
+          "kalan",
+          "nasil kullan"
+        ],
+        [
+          "kalan",
+          "nasıl kullan"
+        ],
+        [
+          "kalan",
+          "nasil harca"
+        ],
+        [
+          "kalan",
+          "nasıl harca"
+        ],
+        [
+          "limit",
+          "anlamadim"
+        ],
+        [
+          "limit",
+          "anlamadım"
+        ],
+        [
+          "limit",
+          "hangisi"
+        ],
+        [
+          "limitim",
+          "kafam karis"
+        ],
+        [
+          "limitim",
+          "kafam karış"
+        ]
+      ],
+      "cevap": "İkisi de doğru, farklı şeyleri gösteriyorlar: {toplam_limit} kartına tanımlı toplam limit, {hazir_limit} ise bunun şu an boşta olan kısmı. Aradaki {kullanilan_limit} zaten kullanımda — devam eden taksitlerin ve henüz ödenmemiş harcamaların orada duruyor. O kısım sen ödedikçe geri açılır; ekstre ödemenden sonra kullanılabilir limitin yükselir. Yani harcanabilir tutarın bugün {hazir_limit}.",
+      "etiketler": [
+        "limit",
+        "hesap"
+      ]
+    },
+    {
+      "id": "limit_nasil_artar",
+      "soru": "Limitimi nasıl artırabilirim?",
+      "kokler": [
+        "limitimi nasil artir",
+        "limitimi nasıl artır",
+        "limit nasil artir",
+        "limit nasıl artır",
+        "limit artirimi nasil",
+        "limit artırımı nasıl",
+        "limitimi yukselt",
+        "limitimi yükselt",
+        "limit artirmak istiyorum",
+        "limit artırmak istiyorum",
+        "daha fazla limit"
+      ],
+      "cevap": "Senin için ön onaylı {artirim} artırım kapasitesi görünüyor; talebi uygulamadaki kart ayarlarından açabilirsin, onay bankanın değerlendirmesine bağlı. Ben buradan başvuru başlatamıyorum — yalnızca artırım sonrası bir alışverişin bütçene uyup uymayacağını hesaplayabilirim.",
+      "etiketler": [
+        "limit",
+        "islem"
+      ]
+    },
+    {
+      "id": "karar_nasil_veriliyor",
+      "soru": "Alabilirim/alamam kararını neye göre veriyorsun?",
+      "kokler": [
+        "neye gore karar",
+        "neye göre karar",
+        "nasil karar veriyorsun",
+        "nasıl karar veriyorsun",
+        "neden alamam",
+        "niye alamiyorum",
+        "niye alamıyorum",
+        "nasil hesapliyorsun",
+        "nasıl hesaplıyorsun",
+        "hangi kritere",
+        "neye bakiyorsun",
+        "neye bakıyorsun",
+        [
+          "karar",
+          "neye gore"
+        ],
+        [
+          "karar",
+          "neye göre"
+        ],
+        [
+          "karar",
+          "nasil ver"
+        ],
+        [
+          "karar",
+          "nasıl ver"
+        ]
+      ],
+      "cevap": "İki orana bakıyorum. Birincisi toplam borcunun gelirine oranı: yeni taksit dahil %{dti_limit} sınırını aşmamalı. İkincisi tek bir alışverişin aylık taksiti — o da gelirinin %{taksit_gelir_limiti} sınırının altında kalmalı. Bir de tutarın hazır limitine ve ön onaylı artırımına sığıp sığmadığına bakıyorum. Üçü birden tutuyorsa alabilirsin diyorum; tutmuyorsa hangisinin tutmadığını gerekçe olarak yazıyorum.",
+      "etiketler": [
+        "karar",
+        "tanim"
+      ]
+    },
+    {
+      "id": "dti_nedir",
+      "soru": "Borç/gelir oranı (DTI) nedir?",
+      "kokler": [
+        "dti",
+        "borc gelir orani",
+        "borç gelir oranı",
+        "borcum gelirimin",
+        "gelire oran",
+        "borc orani nedir",
+        "borç oranı nedir"
+      ],
+      "cevap": "Borç/gelir oranı, aylık toplam taksit yükünün aylık gelirine bölünmesi. Sende {taksit} taksit, {gelir} gelir var. Yeni bir taksit eklendiğinde bu oranın %{dti_limit} sınırını aşmamasına bakıyorum — aşıyorsa alışverişi önermiyorum.",
+      "etiketler": [
+        "karar",
+        "tanim"
+      ]
+    },
+    {
+      "id": "taksit_secenekleri",
+      "soru": "Kaç taksit yapabiliyorum?",
+      "kokler": [
+        "kac taksit yapabil",
+        "kaç taksit yapabil",
+        "taksit secenekleri",
+        "taksit seçenekleri",
+        "kac aya bol",
+        "kaç aya böl",
+        "vade secenekleri",
+        "vade seçenekleri",
+        "kac ay taksit",
+        "kaç ay taksit"
+      ],
+      "cevap": "Perakende alışverişte {perakende_vadeler} ay seçeneklerini hesaplıyorum. Daha uzun vade gerekiyorsa ihtiyaç kredisi tarafına bakıyorum. Hangi vadeyi önereceğime taksitin nefes payına ({nefes_payi}) oturup oturmadığına göre karar veriyorum.",
+      "etiketler": [
+        "taksit",
+        "tanim"
+      ]
+    },
+    {
+      "id": "rakamlar_nereden",
+      "soru": "Bu rakamları nereden biliyorsun?",
+      "kokler": [
+        "rakamlari nereden",
+        "rakamları nereden",
+        "bunlari nereden bil",
+        "bunları nereden bil",
+        "gelirimi nereden",
+        "nereden biliyorsun",
+        "bu bilgiler nereden",
+        "verileri nereden"
+      ],
+      "cevap": "Bu bir prototip: rakamlar gerçek hesabından gelmiyor, demo için hazırlanmış {ad} personasının verileri. Gerçek üründe aynı bilgiler çekirdek bankacılık sisteminden okunur ve kullanıcı tarafından seçilemez.",
+      "etiketler": [
+        "urun",
+        "seffaflik"
+      ]
+    },
+    {
+      "id": "faiz_orani",
+      "soru": "Faiz oranı kaç?",
+      "kokler": [
+        "faiz oran",
+        "faiz orani",
+        "faiz oranı",
+        "kac faiz",
+        "kaç faiz",
+        "faiz ne kadar",
+        "faiz kac",
+        "faiz kaç",
+        "aylik faiz",
+        "aylık faiz",
+        "yillik faiz",
+        "yıllık faiz",
+        "faizi ne",
+        "faiz yuzde",
+        "faiz yüzde"
+      ],
+      "cevap": "Hesaplarda aylık %{aylik_faiz} faiz kullanıyorum; basit yıllık karşılığı %{yillik_faiz}. Taksitli tekliflerde vade seçenekleri {perakende_vadeler} ay. Bu oran demo yapılandırmasından geliyor — gerçek teklifinin oranı sözleşmende yazandır.",
+      "etiketler": [
+        "kredi",
+        "seffaflik"
+      ]
+    }
+  ]
+}

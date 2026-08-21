@@ -22,11 +22,11 @@ logging.basicConfig(
 settings = get_settings()
 
 app = FastAPI(
-    title="Limitini Konuştur — Araç Senaryosu API",
+    title="Limitini Konuştur API",
     version="0.1.0",
     description=(
-        "Araç fotoğrafı analizi, mock fiyat aralığı ve taşıt kredisi simülasyonu. "
-        "Prototip: gerçek VLM ve gerçek fiyat verisi bağlı değildir."
+        "Fotoğraftan ürün, araç ve mekân analizi; alabilirlik kararı ve "
+        "kredi/limit simülasyonu. Prototip: gerçek fiyat verisi sınırlıdır."
     ),
 )
 

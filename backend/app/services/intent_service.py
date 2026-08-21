@@ -39,6 +39,18 @@ class Intent(str, Enum):
     RESTAURANT = "restaurant"
     LIMIT_QUESTION = "limit_question"
     """Kullanıcı limitini/bütçesini soruyor."""
+    KNOWLEDGE_QUESTION = "knowledge_question"
+    """Kullanıcı bir kavramı ya da kendi tablosundaki bir kalemi SORUYOR:
+    "nefes payı nedir", "taksitlerim niye gidere dahil değil", "hazır limitle
+    ön onaylı limitin farkı ne".
+
+    `LIMIT_QUESTION`den farkı: o, tabloyu OKUR (rakamları listeler); bu, tabloyu
+    AÇIKLAR. İkisi karışınca dört ayrı soruya aynı paragraf gidiyordu
+    (bkz. logs/limitini-sohbet-20260821-1203.json).
+
+    Eşleşme sözcük listesinden değil, `contracts/knowledge-base.json` içindeki
+    yazılı cevapların köklerinden gelir: cevabı olmayan soruya bu niyeti vermek
+    kullanıcıya boş bir söz vermek olurdu."""
     GREETING = "greeting"
     HELP = "help"
 
@@ -68,6 +80,17 @@ class Intent(str, Enum):
     önünde gelir; sohbet devam ettirilmez, doğru kanala yönlendirilir."""
     AGENT_REQUEST = "agent_request"
     """Kullanıcı insan istiyor: "müşteri temsilcisine bağla"."""
+    ACTION_REQUEST = "action_request"
+    """Kullanıcı bir İŞLEM yapılmasını istiyor: "krediyi iptal et", "kartımı
+    kapat", "parayı geri gönder".
+
+    Asistanın yetkisi yok — burada tek doğru davranış talebi anladığını
+    göstermek, yapamayacağını söylemek ve doğru kanala yönlendirmektir.
+    Bu niyet olmadan "krediyi iptal et" cümlesi `LOAN_QUESTION`a düşüyordu
+    (içinde "kredi" geçiyor) ve asistan iptal isteyen kullanıcıya "ne kadarlık
+    bir tutar düşünüyorsun?" diye soruyordu. Canlı kayıtta kullanıcı dört kez
+    iptal istedi, dördünde de aynı tutar sorusunu aldı
+    (logs/limitini-sohbet-20260821-1451.json)."""
     DEBT_HELP = "debt_help"
     """Somut borç talebi: "borçlarımı birleştir", "yapılandırma".
     `FINANCIAL_STRESS` duyguyu yakalar, bu niyet talebi."""
@@ -146,6 +169,11 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "bakiye", "nakit avans", "param ne kadar", "birikimim", "maasim ne",
         "maaşım ne", "durumum ne", "ne kadarim var", "ne kadarım var",
     ),
+    # Kökleri burada DEĞİL: `contracts/knowledge-base.json` içindeki cevapların
+    # kendi kökleri var ve eşleşme oradan geliyor (bkz. detect_intent). İki yerde
+    # tutulsalardı biri güncellenip diğeri unutulurdu — niyet "cevabım var" der,
+    # bilgi tabanı cevabı bulamazdı.
+    Intent.KNOWLEDGE_QUESTION: (),
     Intent.GREETING: (
         "merhaba", "selam", "gunaydin", "günaydın", "iyi aksamlar", "hey",
         "iyi sabahlar", "naber", "ne haber", "nasilsin", "nasılsın", "alo",
@@ -186,6 +214,10 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "got", "gotver", "götver", "gotune", "götüne", "gotunu", "götünü",
         "gotlek", "götlek", "gotveren", "götveren",
         "serefsiz", "şerefsiz", "bok", "boktan", "defol",
+        # Çıplak "bok" tam kelime aranıyor ("bokser" masum); çekimli ve
+        # tamlamalı hâlleri ayrıca yazılı, yoksa "ne bokuma yarıyor" hiç
+        # eşleşmiyor ve mesaj bekleyen sorunun yanıtı sanılıyordu.
+        "ne bok", "bokum", "bokun", "bok gibi", "bok ye", "bok yiy",
         "gerizekali", "gerizekalı", "gerzek", "salak", "aptal", "ahmak",
         "denyo", "yavsak", "yavşak", "mal misin", "mal mısın", "oc", "oç",
     ),
@@ -221,6 +253,15 @@ _KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "yapilandir", "yapılandır", "taksitlendir", "borc transferi", "borç transferi",
         "borcumu kapat", "borcumu ertele", "odemeyi ertele", "ödemeyi ertele",
         "asgari odeme", "asgari ödeme", "refinans", "borc danismanlig", "borç danışmanlığ",
+    ),
+    #: Yapılması istenen işlemler. Kökler "iptal/geri al/durdur/kapat" ekseninde
+    #: dar tutuldu: `DECLINE` ("vazgeçtim", "ilgilenmiyorum") alışverişten
+    #: çekilmedir, bu ise sistemde bir şeyin değiştirilmesi talebidir.
+    Intent.ACTION_REQUEST: (
+        "iptal", "geri al", "geri alabil", "geri alin", "geri alın",
+        "durdur", "durdurab", "kapat",
+        "para gonder", "para gönder", "havale", "eft", "transfer yap",
+        "odeme yap", "ödeme yap",
     ),
     Intent.LOAN_QUESTION: (
         "kredi", "cekersem", "çekersem", "taksit hesapla", "kac taksit", "kaç taksit",
@@ -302,6 +343,9 @@ _PRIORITY = (
     Intent.SECURITY_CONCERN,
     # İnsan isteyen kullanıcı bota takılmaz — şikâyetin de sıkıntının da önünde.
     Intent.AGENT_REQUEST,
+    # İşlem talebi kredi SORUSUNUN önünde: "krediyi iptal et" cümlesinde "kredi"
+    # kökü de geçiyor ve arkada kalırsa talep hesap makinesine dönüşüyor.
+    Intent.ACTION_REQUEST,
     Intent.FINANCIAL_STRESS,
     # Kumar sıkıntının arkasında: "iddaa borçlarım yüzünden zor durumdayım"
     # cümlesine doğru yanıt ret değil, bütçeye birlikte bakmak.
@@ -322,6 +366,12 @@ _PRIORITY = (
     Intent.IMPULSE,
     # "araç kredisi" -> araç senaryosu; çıplak "kredi çekersem" -> kredi sorusu.
     Intent.LOAN_QUESTION,
+    # Yazılı cevabı olan soru, tabloyu okuyan özetin de kalıp yanıtların da
+    # ÖNÜNDE: "nefes payı nedir" sorusuna limit özeti göndermek soruyu
+    # yanıtlamak değil, konuyu değiştirmek. Aynı sebeple HELP'in de önünde —
+    # "kalan limiti nasıl kullanırım" cümlesindeki "nasıl kullan" kökü
+    # yüzünden kullanıcı "ürün fotoğrafı gönder" yanıtı alıyordu.
+    Intent.KNOWLEDGE_QUESTION,
     Intent.LIMIT_QUESTION,
     Intent.HELP,
     Intent.GREETING,
@@ -362,6 +412,7 @@ INTERRUPTING = DISENGAGING | frozenset(
     {
         Intent.SECURITY_CONCERN,
         Intent.AGENT_REQUEST,
+        Intent.ACTION_REQUEST,
         Intent.DEBT_HELP,
         Intent.LOAN_QUESTION,
         Intent.PRIVACY_QUESTION,
@@ -395,6 +446,32 @@ def _phrase(text: str) -> str:
     return " ".join(w for w in _WORD_SPLIT.split(normalize(text)) if w)
 
 
+#: Soru sözcükleri ve soru eki — normalize edilmiş hâlleriyle (ı->i, ç->c, ü->u).
+#: Tam kelime aranır: "ne" `neden`in, "mi" `mimar`ın içinde de geçiyor.
+_QUESTION_WORDS = frozenset(
+    {
+        "ne", "neyi", "neye", "nedir", "nasil", "kac", "kaca", "hangi", "hangisi",
+        "nerede", "nereye", "nereden", "niye", "neden", "kim", "kime", "kimin",
+        "mi", "mu", "musun", "misin", "mudur", "midir",
+    }
+)
+
+
+def reads_as_question(text: str) -> bool:
+    """Metin bir SORU mu?
+
+    Onay/ret köklerinin önüne geçmek için var. "peki taksit ne olur" cümlesindeki
+    "peki" onay değil, söz başıdır; "tamam da bu ne kadar" da öyle. Onay sayıldığında
+    bekleyen fiyat sorusu ONAYLANMIŞ kabul ediliyordu: kullanıcı soru sorduğu için
+    önerilen tutar doğrulanıp kredi kararı üretiliyor, ekrana "bu alışverişi
+    rahatlıkla yapabilirsin" yazıyordu. Bankacılıkta soruyu rıza saymak,
+    yanıtsız kalmaktan daha kötüdür.
+    """
+    if "?" in text:
+        return True
+    return any(kelime in _QUESTION_WORDS for kelime in _phrase(text).split())
+
+
 #: `_EXACT_ONLY` köklerinin normalize edilmiş hâli — modül yüklenirken bir kez.
 _EXACT_ONLY_NORM: frozenset[str] = frozenset(_phrase(k) for k in _EXACT_ONLY)
 
@@ -412,6 +489,39 @@ def _matches(root: str, haystack: str) -> bool:
     return re.search(rf"(?:^| ){re.escape(kok)}{son}", haystack) is not None
 
 
+#: Selamın ardından kaç kelime kalırsa mesaj "sadece selam" olmaktan çıkar.
+#: İki kelimeye izin var: "merhaba ben Elif" hâlâ selamdır, cümle değil.
+_GREETING_TAIL_LIMIT = 3
+
+#: Kökü ÖNEK olan niyetler: kök cümlenin başında durur, mesajın kendisi arkadan
+#: gelir. Selamda olduğu gibi, kökten sonra doğru dürüst bir cümle kaldıysa niyet
+#: eşleşmemiş sayılır.
+#:
+#: Bunlar en çok yanlış eşleşen köklerdir çünkü Türkçenin bağlaç ve edatlarıyla
+#: aynıdır: "tabi", "peki", "yok", "değil". Canlı kayıtta
+#: (logs/limitini-sohbet-20260821-1203.json) iki gerçek soru bu yüzden yutuldu —
+#: "Tabi soruma cevap verirsen sakin devam edebilirim" `affirm`, "Aylık giderime
+#: niye taksitlerim dahil değil ki taksitlerim de gider değil mi" `negate`
+#: sayılıp ikisi de kalıp "bu konuda sana yardımcı olamam" cevabını aldı.
+#:
+#: `None` dönmek doğru davranış: kural motoru "bilmiyorum" deyince sıra model
+#: sınıflandırıcısına geçiyor (bkz. intent_classifier), o da bilemezse mesaj
+#: bilgi tabanına ve genel akışa düşüyor. Yanlış niyet ikisini de atlıyordu.
+_PREFIX_INTENTS = frozenset({Intent.AFFIRM, Intent.NEGATE, Intent.THANKS})
+
+
+def _strip_roots(haystack: str, intent: Intent) -> str:
+    """Bir niyetin köklerini metinden düşürür — geriye kalan asıl konudur."""
+    kalan = f" {haystack} "
+    # Uzun kökler önce: "iyi sabahlar" tek parça düşsün, "iyi" ondan arta kalmasın.
+    for kok in sorted((_phrase(k) for k in _KEYWORDS[intent]), key=len, reverse=True):
+        if not kok:
+            continue
+        son = r"(?= |$)" if kok in _EXACT_ONLY_NORM else r"\S*"
+        kalan = re.sub(rf" {re.escape(kok)}{son}", " ", kalan)
+    return " ".join(kalan.split())
+
+
 def detect_intent(text: str) -> Intent | None:
     """Metinden niyet çıkarır; hiçbiri eşleşmezse None."""
     if not text or not text.strip():
@@ -427,15 +537,90 @@ def detect_intent(text: str) -> Intent | None:
         if any(_matches(kok, haystack) for kok in kokler)
     }
 
+    # Bilgi tabanının kökleri sözcük listesinde değil, sözleşmede duruyor.
+    # İçe aktarma fonksiyonun İÇİNDE: `knowledge_service` modül düzeyinde bu
+    # dosyanın `_phrase`/`_matches` yardımcılarını kullanıyor, karşılıklı
+    # bağımlılık yükleme sırasında döngüye girerdi. Çağrı anında iki modül de
+    # yüklü olduğu için burada sorun olmuyor.
+    from app.services import knowledge_service
+
+    if knowledge_service.has_answer(text):
+        eslesen.add(Intent.KNOWLEDGE_QUESTION)
+
     # "araba almak istemiyorum" -> araç senaryosu başlatılmaz.
     if any(_matches(kok, haystack) for kok in _NEGATION):
         eslesen -= _SHOPPING
 
     for intent in _PRIORITY:
-        if intent in eslesen:
-            logger.info("Niyet: '%s' -> %s", text[:40], intent.value)
-            return intent
+        if intent not in eslesen:
+            continue
+        # Selam bir ÖNEKTİR, mesajın kendisi değil: "merhaba toplumsal sorunlar
+        # üzerine düşünüyorum" yazan kullanıcıya kalıp selamla karşılık verilince
+        # asistan cümlenin yarısını duymamış oluyordu. Selamdan sonra doğru
+        # dürüst bir cümle kaldıysa niyeti eşleşmemiş sayarız; yanıt da
+        # kullanıcının gerçekten yazdığına göre kurulur.
+        # Onay/ret kökü bir SORUNUN içindeyse söz başıdır, yanıt değil.
+        # `continue` yeterli: bu iki niyet `_PRIORITY`nin sonunda, dolayısıyla
+        # ikisi de elenince niyet "eşleşme yok"a düşer.
+        if intent in (Intent.AFFIRM, Intent.NEGATE) and reads_as_question(text):
+            logger.info("Onay/ret kökü soru içinde, sayılmadı: '%s'", text[:40])
+            continue
+        if intent is Intent.GREETING or intent in _PREFIX_INTENTS:
+            kalan = _strip_roots(haystack, intent)
+            if len(kalan.split()) >= _GREETING_TAIL_LIMIT:
+                logger.info(
+                    "'%s' kökünden sonra konu var, niyet sayılmadı: '%s'",
+                    intent.value,
+                    text[:40],
+                )
+                return None
+        logger.info("Niyet: '%s' -> %s", text[:40], intent.value)
+        return intent
 
+    return None
+
+
+def suppressed_prefix_intent(text: str) -> Intent | None:
+    """Kuyruk denetimi yüzünden ELENEN onay/ret/teşekkür niyetini söyler.
+
+    `detect_intent` bu cümlelere None döner ve bu doğru: "Tabi soruma cevap
+    verirsen sakin devam edebilirim" bir onay değil, bir taleptir; akışta onay
+    gibi işlenirse bekleyen soruya "evet" sayılır.
+
+    Ama YANITI kurarken bu bilgi işe yarıyor. Niyetsiz mesajın kalıp karşılığı
+    "bu konuda sana yardımcı olamam" ve kullanıcı cümlesine "tabi" ile başlamışsa
+    o cevap sağır duruyor — konu alan dışı değil, biz anlamadık. İkisi farklı
+    şeyler ve kullanıcıya farklı söylenmeli.
+    """
+    haystack = _phrase(text)
+    if not haystack:
+        return None
+    for intent in _PRIORITY:
+        if intent not in _PREFIX_INTENTS:
+            continue
+        if any(_matches(kok, haystack) for kok in _KEYWORDS[intent]):
+            return intent
+    return None
+
+
+#: `ACTION_REQUEST` mesajının hangi işlemden söz ettiği. Yanıtın talebi ADIYLA
+#: anması için: "anladım ama yapamam" cümlesi, neyi anladığını söylemediğinde
+#: kullanıcıya kalıp bir ret gibi okunuyor.
+_ACTION_KINDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("kapatma", ("kapat",)),
+    ("transfer", ("para gonder", "para gönder", "havale", "eft", "transfer yap",
+                  "odeme yap", "ödeme yap")),
+    ("iptal", ("iptal", "geri al", "geri alabil", "geri alin", "geri alın",
+               "durdur", "durdurab")),
+)
+
+
+def action_request_kind(text: str) -> str | None:
+    """`ACTION_REQUEST` mesajındaki işlem türü; ayırt edilemezse None."""
+    haystack = _phrase(text)
+    for tur, kokler in _ACTION_KINDS:
+        if any(_matches(kok, haystack) for kok in kokler):
+            return tur
     return None
 
 

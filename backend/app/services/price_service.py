@@ -1,13 +1,35 @@
 """Araç fiyat servisi.
 
-Fiyatlar iki kaynaktan gelir:
+Kaynak sırası (`resolve`):
 
+0. **Canlı emsal ilan araması** (SerpAPI · organik arama + ilan sitesi süzgeci)
+   -> `MARKET`. Sorgu marka + model + **MODEL YILI** içerir. En iyi dayanak bu:
+   tek bir model yılına ait, bugünün ilanlarından.
 1. `contracts/price-data/vehicle_prices.json` — script'le önceden üretilmiş tablo.
    Kayıtların bir kısmı gerçek ilan verisinden (Kaggle, ~53.500 ilan; marka+model
    bazında 25-75. persentil), geri kalanı model tahmini. Her kaydın `source`
-   alanı hangisi olduğunu söyler. Çalışma anında hiçbir web/LLM çağrısı yapılmaz.
+   alanı hangisi olduğunu söyler.
 2. Koddaki çekirdek tablo — JSON yoksa ya da bir modeli kapsamıyorsa.
-   JSON'daki kayıt koddaki aynı anahtarı **ezer**: gerçek veri kazanır.
+
+**Tablo neden tek başına yetmiyor.** Tablonun anahtarı marka+model; model yılı
+yok. Oysa 2. el fiyatını en çok belirleyen şey model yılı: aynı model on yıl
+boyunca satılıyor ve fiyatı üç katına kadar açılıyor. Canlı kayıtta
+(logs/limitini-sohbet-20260821-1209.json) 2017 model, 1.500.000 TL'lik bir
+Mercedes-Benz B-Class'a tablodaki "Mercedes - Benz B" satırı yüzünden
+"720.000 – 1.051.000 TL" dendi. O satır yanlış hesaplanmış değil; 2005-2018
+arası bütün B-Class ilanlarının 25-75. persentili ve bandın ağırlığını en eski
+kasalar veriyor. Marka+model anahtarıyla bu düzeltilemez — yıl, sorgunun
+kendisine girmek zorunda.
+
+Aynı araca düşen kayıtlar **birleştirilir**, biri diğerini ezmez: 2. el bandını
+gerçek ilan verisi belirler, sıfır bandı yalnızca tahmin katmanında olduğu için
+oradan korunur (bkz. `_birlestir`).
+
+Anahtar üretimi tek bir yerde: `canonical_key`. İki katman marka ve modeli
+farklı yazıyor — ilan seti "Mercedes - Benz" + "B", tahmin katmanı ve VLM
+"Mercedes-Benz" + "B-Class". Ham normalleştirme bunları üç ayrı anahtara
+bölüyordu: Mercedes-Benz B-Class canlıda "elimde fiyat verisi yok" alıyordu,
+oysa tabloda 720.000-1.051.000 TL'lik gerçek ilan satırı duruyordu.
 
 Kullanıcıya her zaman "tahmini aralık" olarak sunulur (halüsinasyon yönetimi
 kuralı: tek fiyat değil aralık + kullanıcı doğrulaması).
@@ -20,6 +42,10 @@ rakamlarıydı, o aracın değil.
 
 Üretimi biten modellerin sıfır fiyatı **yoktur**: newMin/newMax null kalır ve
 sıfır/2. el sorusu hiç sorulmaz.
+
+Dayanağı ne olursa olsun tutar kullanıcıya **doğrulatılır** (bkz.
+`flow.vehicle_next_step`). Aralık bir çıpadır; kilometre, hasar kaydı ve
+donanım fotoğraftan okunamaz.
 """
 
 from __future__ import annotations
@@ -32,7 +58,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from app.models.vehicle import PriceBasis, PriceRange, VehicleCategory
+from app.models.vehicle import PriceBasis, PriceRange, VehicleAnalysis, VehicleCategory
 
 logger = logging.getLogger(__name__)
 
@@ -82,14 +108,21 @@ _MODEL_PRICES: dict[tuple[str, str], ModelPrice] = {
 
 #: Model bilinmiyorsa gövde tipine göre kaba aralık — yalnızca İPUCU olarak.
 #: Kullanıcıya "bu aracın fiyatı" diye sunulmaz (bkz. PriceBasis.CATEGORY).
+#:
+#: Bantlar daraltıldı: 2. el tarafı 2,75-3,50 kat genişlikteydi (SUV'da
+#: 1.000.000 - 3.500.000 TL). O genişlikte bir ipucu soruyu kolaylaştırmıyor,
+#: yalnızca ekranı dolduruyor — "kabaca 1 ile 3,5 milyon arası" diyen bir cümle
+#: kullanıcıya hiçbir şey söylemez. Her bandın GEOMETRİK ORTASI korunarak
+#: sıfır 1,5 kat, 2. el 1,9 kat genişliğe çekildi: tahminin kendisi değişmedi,
+#: yalnızca etrafındaki belirsizlik payı gerçekçi bir yere indi.
 _CATEGORY_PRICES: dict[VehicleCategory, tuple[float, float, float, float]] = {
-    VehicleCategory.HATCHBACK: (1_200_000, 2_000_000, 500_000, 1_400_000),
-    VehicleCategory.SEDAN: (1_800_000, 3_200_000, 750_000, 2_200_000),
-    VehicleCategory.STATION_WAGON: (2_000_000, 3_400_000, 850_000, 2_400_000),
-    VehicleCategory.SUV: (2_500_000, 5_000_000, 1_000_000, 3_500_000),
-    VehicleCategory.COUPE: (3_000_000, 6_000_000, 1_200_000, 4_000_000),
-    VehicleCategory.PICKUP: (2_200_000, 3_800_000, 900_000, 2_600_000),
-    VehicleCategory.VAN: (1_900_000, 3_200_000, 800_000, 2_200_000),
+    VehicleCategory.HATCHBACK: (1_250_000, 1_900_000, 600_000, 1_150_000),
+    VehicleCategory.SEDAN: (1_950_000, 2_950_000, 950_000, 1_750_000),
+    VehicleCategory.STATION_WAGON: (2_150_000, 3_200_000, 1_050_000, 1_950_000),
+    VehicleCategory.SUV: (2_900_000, 4_350_000, 1_350_000, 2_600_000),
+    VehicleCategory.COUPE: (3_450_000, 5_200_000, 1_600_000, 3_000_000),
+    VehicleCategory.PICKUP: (2_350_000, 3_550_000, 1_100_000, 2_100_000),
+    VehicleCategory.VAN: (2_000_000, 3_000_000, 950_000, 1_850_000),
 }
 
 #: Marka biliniyor ama model bilinmiyorsa kategori aralığına uygulanacak çarpan
@@ -137,15 +170,16 @@ _BRAND_ALIASES: dict[str, str] = {
 }
 
 #: Model adı varyasyonları -> tablodaki anahtar.
+#:
+#: "3 Serisi"/"3 Series", "C-Class"/"C" gibi seri-sözcüğü farkları BURADA
+#: DEĞİL, `_GENERIC_MODEL_WORDS` ile yapısal olarak çözülür — o sözcükler
+#: anahtardan düşer. Elle alias yalnızca sözcük düşürmenin çözemediği adlar
+#: için: kısaltmalar ve lisans üretimi model adları.
 _MODEL_ALIASES: dict[str, str] = {
     "131": "murat 131",
     "murat131": "murat 131",
     "murat 131 sln": "murat 131",
     "124": "murat 124",
-    "serie 3": "3 series",
-    "3 serisi": "3 series",
-    "5 serisi": "5 series",
-    "c class": "c-class",
     "chr": "c-hr",
 }
 
@@ -184,17 +218,114 @@ def _norm(value: str | None) -> str:
     return re.sub(r"\s+", " ", stripped).strip()
 
 
+#: Model adında gövde/seri belirten genel sözcükler. Tablo iki katmanlı ve iki
+#: katman bunları farklı yazıyor: tahmin katmanı İngilizce ("B-Class",
+#: "3 Series"), gerçek ilan katmanı ya çıplak ("B") ya da Türkçe ("3 Serisi").
+#: Anahtardan düşürülünce üçü de aynı satıra gider.
+_GENERIC_MODEL_WORDS = frozenset(
+    {"class", "klasse", "sinif", "sinifi", "serisi", "series", "serie"}
+)
+
+
+def _strip_generic(value: str | None) -> str:
+    """`_norm` + ayraç sadeleştirme + genel sözcüklerin düşürülmesi.
+
+    Ayraç sadeleştirmesi hem markada hem modelde gerekiyor: ilan seti markayı
+    "Mercedes - Benz" yazıyor, VLM "Mercedes-Benz" diyor, tahmin katmanı
+    "Mercedes" diyor. Boşluklu/boşluksuz tire ayrımı üç yazımı üç ayrı
+    anahtara bölüyordu.
+    """
+    sade = re.sub(r"\s*-\s*", " ", _norm(value))
+    parcalar = [p for p in sade.split() if p not in _GENERIC_MODEL_WORDS]
+    # Model adı tamamen genel sözcüklerden ibaretse ("Class") elde bir şey kalsın.
+    return " ".join(parcalar) if parcalar else sade
+
+
+#: Alias tabloları insanın okuyabileceği biçimde yazılıyor ("mercedes-benz");
+#: anahtar üretiminde hem alias'ın kendisi hem aranan değer aynı sadeleştirmeden
+#: geçmeli, yoksa alias hiç tutmaz.
+_CANON_BRAND_ALIASES = {_strip_generic(k): _strip_generic(v) for k, v in _BRAND_ALIASES.items()}
+_CANON_MODEL_ALIASES = {_strip_generic(k): _strip_generic(v) for k, v in _MODEL_ALIASES.items()}
+
+
+def canonical_key(brand: str | None, model: str | None) -> tuple[str, str]:
+    """Marka+model için tablo anahtarı — hem okurken hem tabloyu kurarken aynısı.
+
+    Tabloyu üreten script de bunu kullanır (bkz.
+    scripts/fiyat_tablosu_gercek_veriden_uret.py): iki katman aynı anahtarı
+    üretmezse gerçek ilan verisi tahmin katmanının üstüne binemez, iki ayrı
+    satır olarak kalır ve arama ikisini de ıskalar.
+    """
+    marka = _strip_generic(brand)
+    marka = _CANON_BRAND_ALIASES.get(marka, marka)
+    model_ = _strip_generic(model)
+    return marka, _CANON_MODEL_ALIASES.get(model_, model_)
+
+
+#: `source` değeri: aralık gerçek ilan dağılımından türetilmiş.
+_GERCEK = "gercek_ilan"
+
+#: `source` değeri: iki bant iki ayrı katmandan geliyor (2. el gerçek ilandan,
+#: sıfır model tahmininden). Arayüz "gerçek ilan verisi" notunu iki bandın
+#: altına birden yazdığı için karışığa o etiketi vermek yanıltıcı olurdu.
+_KARMA = "karma"
+
+
+def _oncelikli(*adaylar: ModelPrice) -> ModelPrice:
+    """Gerçek ilan verisine dayanan katman kazanır; yoksa ilk aday."""
+    for aday in adaylar:
+        if aday.source == _GERCEK:
+            return aday
+    return adaylar[0]
+
+
+def _birlestir(eski: ModelPrice | None, yeni: ModelPrice) -> ModelPrice:
+    """Aynı araca düşen iki katmanı birleştirir — ezmez.
+
+    Tablo katmanlı: geniş kapsamlı model tahmini (sıfır + 2. el bandı) ve onun
+    üstüne binen gerçek ilan verisi (ilan seti 2. el olduğu için çoğunlukla
+    yalnızca 2. el bandı). Anahtarlar sadeleştikten sonra ikisi aynı satıra
+    düşüyor. Düz ezme, "Mercedes C" gerçek ilan satırı geldiğinde tahmin
+    katmanındaki SIFIR bandını da silerdi — oysa o bandın tek kaynağı orası.
+    """
+    if eski is None:
+        return yeni
+
+    ikinci_el = _oncelikli(yeni, eski)
+    sifir_adaylari = tuple(p for p in (yeni, eski) if p.new_min is not None)
+    sifir = _oncelikli(*sifir_adaylari) if sifir_adaylari else ikinci_el
+
+    kaynaklar = {ikinci_el.source}
+    if sifir.new_min is not None:
+        kaynaklar.add(sifir.source)
+
+    return ModelPrice(
+        used_min=ikinci_el.used_min,
+        used_max=ikinci_el.used_max,
+        new_min=sifir.new_min,
+        new_max=sifir.new_max,
+        # "Üretimi bitti" bilgisi yalnızca koddaki çekirdek tabloda var; ilan
+        # satırı onu taşımadığı için ezmede sessizce kayboluyordu.
+        production_ended=yeni.production_ended or eski.production_ended,
+        source=kaynaklar.pop() if len(kaynaklar) == 1 else _KARMA,
+    )
+
+
 @lru_cache
 def _model_prices() -> dict[tuple[str, str], ModelPrice]:
     """Fiyat tablosu: koddaki çekirdek + varsa önceden üretilmiş JSON.
 
     JSON, script'le tek sefer üretilir (bkz. config.vehicle_price_table_path);
-    çalışma anında hiçbir web/LLM çağrısı yapılmaz. JSON'daki kayıtlar koddaki
-    aynı anahtarı ezer — güncel/gerçek veri kazanır.
+    çalışma anında hiçbir web/LLM çağrısı yapılmaz. Aynı anahtara düşen
+    kayıtlar `_birlestir` ile birleştirilir: 2. el bandını gerçek ilan verisi
+    belirler, sıfır bandı yalnızca tahmin katmanında olduğu için korunur.
     """
     from app.config import get_settings
 
-    tablo = dict(_MODEL_PRICES)
+    tablo: dict[tuple[str, str], ModelPrice] = {}
+    for (marka, model), fiyat in _MODEL_PRICES.items():
+        tablo[canonical_key(marka, model)] = fiyat
+
     yol_ayari = get_settings().vehicle_price_table_path
     if not yol_ayari:
         return tablo
@@ -207,19 +338,22 @@ def _model_prices() -> dict[tuple[str, str], ModelPrice]:
     try:
         veri = json.loads(yol.read_text(encoding="utf-8"))
         for kayit in veri["entries"]:
-            anahtar = (_norm(kayit["brand"]), _norm(kayit["model"]))
+            anahtar = canonical_key(kayit["brand"], kayit["model"])
             # Sıfır fiyatı null olabilir ve bu üretimin bitmesinden BAĞIMSIZDIR:
             # ilan setinde çoğu modelin yalnızca 2. el verisi var (213 kayıttan
             # 155'i). productionEndedYear ise ayrı bir bilgi — "showroom'da yok"
             # demek; kart onu ayrıca yazıyor.
             bitis = kayit.get("productionEndedYear")
-            tablo[anahtar] = ModelPrice(
-                used_min=float(kayit["usedMin"]),
-                used_max=float(kayit["usedMax"]),
-                new_min=_opsiyonel(kayit.get("newMin")),
-                new_max=_opsiyonel(kayit.get("newMax")),
-                production_ended=bitis,
-                source=kayit.get("source", "mock"),
+            tablo[anahtar] = _birlestir(
+                tablo.get(anahtar),
+                ModelPrice(
+                    used_min=float(kayit["usedMin"]),
+                    used_max=float(kayit["usedMax"]),
+                    new_min=_opsiyonel(kayit.get("newMin")),
+                    new_max=_opsiyonel(kayit.get("newMax")),
+                    production_ended=bitis,
+                    source=kayit.get("source", "mock"),
+                ),
             )
         logger.info(
             "Fiyat tablosu yüklendi: %d kayıt (%s, üretim: %s)",
@@ -248,7 +382,11 @@ def _brand_ranges() -> dict[str, tuple[float, float]]:
     try:
         veri = json.loads(yol.read_text(encoding="utf-8"))
         return {
-            _norm(k["brand"]): (float(k["usedMin"]), float(k["usedMax"]))
+            # Anahtar model tarafıyla AYNI sadeleştirmeden geçmeli: ilan seti
+            # "Mercedes - Benz" yazıyor, VLM "Mercedes-Benz" diyor. Burada
+            # ham `_norm` kullanıldığı için marka yedeği Mercedes'te hiç
+            # devreye girmiyordu.
+            canonical_key(k["brand"], None)[0]: (float(k["usedMin"]), float(k["usedMax"]))
             for k in veri.get("brands", [])
         }
     except (ValueError, KeyError, TypeError) as exc:
@@ -262,12 +400,16 @@ def reset_price_table() -> None:
     _brand_ranges.cache_clear()
 
 
+#: Marka hatasını affeden model eşleşmesi için en kısa model adı. Anahtardan
+#: "Class"/"Series" düştükten sonra bazı modeller tek harfe iniyor ("B", "C",
+#: "S"); tek harf bir markayı ayırt etmez — "B-Class" arayan bir Volkswagen
+#: sorgusunun Mercedes B satırına düşmesi bu eşiğin engellediği şey.
+_AYIRT_EDICI_MODEL_UZUNLUGU = 3
+
+
 def _lookup(brand: str | None, model: str | None) -> ModelPrice | None:
     """Marka+model için bilinen satırı bulur; alias ve marka hatası toleranslı."""
-    b = _norm(brand)
-    m = _norm(model)
-    b = _BRAND_ALIASES.get(b, b)
-    m = _MODEL_ALIASES.get(m, m)
+    b, m = canonical_key(brand, model)
 
     tablo = _model_prices()
     if (b, m) in tablo:
@@ -275,6 +417,8 @@ def _lookup(brand: str | None, model: str | None) -> ModelPrice | None:
 
     # Model adı tek başına yeterince ayırt ediciyse markadaki hatayı affet:
     # "Fiat Murat 131" de "Tofaş Murat 131" de aynı araç.
+    if len(m) < _AYIRT_EDICI_MODEL_UZUNLUGU:
+        return None
     eslesen = [fiyat for (_, model_key), fiyat in tablo.items() if model_key == m]
     if len(eslesen) == 1:
         logger.info("Fiyat: marka '%s' tabloda yok, model '%s' üzerinden eşleşti.", brand, model)
@@ -320,7 +464,7 @@ def get_price_range(
     # Model bulunamadı. Markanın GERÇEK ilan dağılımı varsa onu kullan —
     # kategori × elle ayarlanmış çarpandan her zaman daha iyi. (VLM "Murat 131"
     # der, ilan seti "Doğan/Şahin/Kartal" tutar; marka aralığı ikisini de kurtarır.)
-    marka_araligi = _brand_ranges().get(_norm(brand))
+    marka_araligi = _brand_ranges().get(canonical_key(brand, None)[0])
     if marka_araligi is not None:
         used_min, used_max = marka_araligi
         logger.info("Fiyat: '%s %s' modeli yok; marka ilan aralığı kullanıldı.", brand, model)
@@ -330,7 +474,7 @@ def get_price_range(
             usedMin=used_min,
             usedMax=used_max,
             basis=PriceBasis.BRAND,
-            source="gercek_ilan",
+            source=_GERCEK,
         )
 
     base = _CATEGORY_PRICES.get(category)
@@ -338,7 +482,7 @@ def get_price_range(
         logger.info("Fiyat aralığı üretilemedi: brand=%s model=%s cat=%s", brand, model, category)
         return None
 
-    factor = _BRAND_MULTIPLIERS.get(_BRAND_ALIASES.get(_norm(brand), _norm(brand)), 1.0)
+    factor = _BRAND_MULTIPLIERS.get(canonical_key(brand, None)[0], 1.0)
     new_min, new_max, used_min, used_max = (round(v * factor, -3) for v in base)
     logger.info(
         "Fiyat: '%s %s' tabloda yok; yalnızca '%s' gövde tipi ipucu üretildi.",
@@ -352,3 +496,67 @@ def get_price_range(
         basis=PriceBasis.CATEGORY,
     )
 
+
+# --- Canlı emsal ilan araması -------------------------------------------
+
+
+#: Sorgunun kuyruğu. "model" sözcüğü yıl ile birleşince ("2017 model") Türkçe
+#: ilan başlıklarının birebir yazımı; "ikinci el fiyatları" ise arama motorunu
+#: galeri/ilan toplama sayfalarına yönlendiriyor. Ölçümde bu kuyruk olmadan
+#: sonuçların çoğu marka tanıtım sayfası oluyordu.
+_SORGU_KUYRUGU = "ikinci el fiyatları"
+
+
+def build_vehicle_query(analysis: VehicleAnalysis) -> str | None:
+    """Emsal ilan araması için Türkçe sorgu üretir.
+
+    Marka ve model olmadan sorgu kurulmaz: "2017 model ikinci el fiyatları"
+    bütün pazarı tarar ve dönen persentil hiçbir aracın fiyatı olmaz.
+
+    Model yılı varsa sorguya girer — bu modülün var oluş sebebi o. Yoksa sorgu
+    yine kurulur ama dönen aralık yıl karışımıdır; `resolve` bu durumda
+    aralığın `modelYear` alanını boş bırakır ve akış kullanıcıya yılı sorar.
+    """
+    if not (analysis.brand and analysis.model):
+        return None
+
+    parcalar = [analysis.brand.strip(), analysis.model.strip()]
+    if analysis.modelYear:
+        parcalar.append(f"{analysis.modelYear} model")
+    parcalar.append(_SORGU_KUYRUGU)
+    return " ".join(p for p in parcalar if p)
+
+
+def resolve(analysis: VehicleAnalysis, settings=None) -> PriceRange | None:
+    """Araç için fiyat aralığını çözer. Kaynak sırası modül docstring'inde.
+
+    Canlı arama başarısız olursa (anahtar yok, kota doldu, yetersiz örneklem)
+    sessizce tabloya düşülür — akış durmaz, yalnızca dayanak zayıflar.
+    """
+    from app.config import get_settings
+    from app.services import serpapi_client
+
+    settings = settings or get_settings()
+
+    sorgu = build_vehicle_query(analysis)
+    if sorgu:
+        alinti = serpapi_client.search_listing_prices(sorgu, settings)
+        if alinti is not None:
+            logger.info(
+                "Fiyat: '%s' -> %d ilan, %.0f-%.0f TL (canlı emsal).",
+                sorgu, alinti.sample_size, alinti.min, alinti.max,
+            )
+            return PriceRange(
+                # İlan seti tanımı gereği 2. el: sıfır bandı buradan çıkmaz.
+                newMin=None,
+                newMax=None,
+                usedMin=alinti.min,
+                usedMax=alinti.max,
+                basis=PriceBasis.MARKET,
+                source="ilan_aramasi",
+                modelYear=analysis.modelYear,
+                sampleSize=alinti.sample_size,
+                query=alinti.query,
+            )
+
+    return get_price_range(analysis.brand, analysis.model, analysis.vehicleCategory)

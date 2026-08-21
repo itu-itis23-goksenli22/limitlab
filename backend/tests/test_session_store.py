@@ -168,3 +168,81 @@ def test_pending_offers_reads_across_stored_sessions():
     )
 
     assert [s.session_id for s in session_store.pending_offers()] == ["a"]
+
+
+def test_a_loan_session_round_trips_without_an_analysis():
+    """Kredi oturumunda tanınacak bir nesne yok — `analysis` alanı da yok.
+
+    Şema seçimi tür başına yapılmasaydı kredi oturumu ürün şemasıyla
+    doğrulanmaya çalışılıp sessizce düşerdi.
+    """
+    session_store.save(
+        session_store.LoanSession(session_id="k1", amount=50_000, profile_id="dar")
+    )
+
+    geri = session_store.get("k1")
+    assert isinstance(geri, session_store.LoanSession)
+    assert geri.amount == 50_000
+    assert geri.profile_id == "dar"
+
+
+def test_a_loan_session_with_an_unanswered_offer_is_pending():
+    """Kredi teklifi de yanıtsız kalabilir — yarım kalan sohbet bildirimi görsün."""
+    session_store.save(
+        session_store.LoanSession(session_id="k2", amount=50_000, decision=_decision())
+    )
+
+    assert [s.session_id for s in session_store.pending_offers()] == ["k2"]
+
+
+# --- Dosya arka ucu -----------------------------------------------------
+
+
+def _dosya_deposu(tmp_path, monkeypatch):
+    """Oturumları diske yazan depoyu kurar ve ayar önbelleğini temizler."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("SESSION_STORE_PATH", str(tmp_path / "oturumlar.json"))
+    get_settings.cache_clear()
+    session_store.reset_backend()
+
+
+def test_a_session_survives_the_process_restarting(tmp_path, monkeypatch):
+    """Geliştirme sunucusu yeniden başlayınca oturum kaybolmamalı.
+
+    `uvicorn --reload` her `.py` kaydında süreci yeniden başlatıyor. Bellek içi
+    depoda bu, sohbetin ortasında bağlamın silinmesi demekti: kullanıcı fotoğraf
+    gönderiyor, biri kodu kaydediyor ve asistan bir sonraki mesajda az önce
+    aldığı fotoğrafı yeniden istiyordu (bkz. logs/limitini-sohbet-20260821-1412.json).
+    """
+    _dosya_deposu(tmp_path, monkeypatch)
+    session_store.save(session_store.LoanSession(session_id="s1", amount=25_000))
+
+    session_store.reset_backend()  # <- süreç yeniden başladı
+
+    geri = session_store.get("s1")
+    assert isinstance(geri, session_store.LoanSession)
+    assert geri.amount == 25_000
+
+
+def test_the_file_store_starts_empty_when_the_file_is_corrupt(tmp_path, monkeypatch):
+    """Bozuk dosya oturum kaybıdır, çökme değil: sohbet yeni oturumla sürer."""
+    yol = tmp_path / "oturumlar.json"
+    yol.write_text("{yarim yazilmis", encoding="utf-8")
+    _dosya_deposu(tmp_path, monkeypatch)
+
+    assert session_store.get("s1") is None
+    session_store.save(session_store.LoanSession(session_id="s1", amount=1))
+    assert session_store.get("s1") is not None
+
+
+def test_an_expired_session_is_not_returned(tmp_path, monkeypatch):
+    """TTL dolduğunda kayıt okunmaz — Redis'teki `ex` ile aynı davranış."""
+    import time
+
+    _dosya_deposu(tmp_path, monkeypatch)
+    session_store.save(session_store.LoanSession(session_id="s1", amount=1))
+
+    sonra = time.time() + session_store.SESSION_TTL_SECONDS + 1
+    monkeypatch.setattr(time, "time", lambda: sonra)
+    assert session_store.get("s1") is None

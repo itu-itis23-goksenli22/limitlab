@@ -39,13 +39,43 @@ def test_analyze_returns_bmw_for_demo_photo(client: TestClient):
     assert body["sessionId"]
 
 
-def test_analyze_asks_condition_when_model_is_certain(client: TestClient):
-    """Model emin olduğunda orchestrator sıfır/2. el tercihini sorar."""
+def test_analyze_asks_the_model_year_first(client: TestClient):
+    """Model emin olsa bile ilk soru model yılı.
+
+    Fiyatı en çok belirleyen girdi bu ve VLM her fotoğraftan çıkaramıyor.
+    Sırada önce olmasının sebebi yanıtın fiyat aralığını yeniden çözmesi.
+    """
     body = _upload(client).json()
 
     assert body["needsClarification"] is True
+    assert body["clarificationField"] == "year"
+    assert "kaç model" in body["clarificationQuestion"]
+
+
+def test_condition_is_asked_after_the_model_year(client: TestClient):
+    """Yıl yanıtlanınca sıfır/2. el tercihi sorulur — sıra bozulmamalı."""
+    sid = _upload(client).json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "year", "value": "2019"}
+    ).json()
+
+    assert body["analysis"]["modelYear"] == 2019
     assert body["clarificationField"] == "condition"
     assert "ikinci el" in body["clarificationQuestion"]
+
+
+def test_unknown_model_year_does_not_block_the_flow(client: TestClient):
+    """"Bilmiyorum" akışı tıkamaz ve aynı soru tekrar sorulmaz."""
+    sid = _upload(client).json()["sessionId"]
+
+    body = client.post(
+        "/api/v1/vehicle/clarify",
+        json={"sessionId": sid, "field": "year", "value": "bilmiyorum"},
+    ).json()
+
+    assert body["analysis"]["modelYear"] is None
+    assert body["clarificationField"] != "year"
 
 
 def test_analyze_includes_new_and_used_price_ranges(client: TestClient):
@@ -106,7 +136,7 @@ def test_clarify_model_completes_the_prediction(client: TestClient):
 
     assert body["analysis"]["confidence"] == "high"
     assert body["analysis"]["needsClarification"] is False
-    assert body["clarificationField"] == "condition"
+    assert body["clarificationField"] == "year"
     assert body["price"]["newMin"] == 3_450_000
 
 
@@ -319,6 +349,240 @@ def test_brand_fallback_logic_runs_against_the_real_table(monkeypatch):
         price_service.reset_price_table()
 
 
+@pytest.fixture
+def gercek_tablo(monkeypatch):
+    """Üretilmiş JSON tabloyu bu test süresince açar.
+
+    conftest tabloyu kapatıyor (koddaki çekirdekle koşmak sayıları sabit
+    tutuyor), bu yüzden tablo okuma/eşleştirme mantığı testlerde hiç
+    koşmuyordu — canlıda kaçan hatalar tam olarak orada yaşıyor.
+    """
+    from app.config import get_settings
+    from app.services import price_service
+
+    monkeypatch.setenv("VEHICLE_PRICE_TABLE_PATH", "contracts/price-data/vehicle_prices.json")
+    get_settings.cache_clear()
+    price_service.reset_price_table()
+    yield price_service
+    get_settings.cache_clear()
+    price_service.reset_price_table()
+
+
+def test_vlm_naming_reaches_the_listing_row(gercek_tablo):
+    """VLM'in yazımıyla ilan setinin yazımı aynı satıra düşmeli.
+
+    Canlıda yakalanan hata: Mercedes-Benz B-Class fotoğrafı "bu model için
+    elimde fiyat verisi yok" alıyor, kullanıcıya gövde tipi bandı (800.000 –
+    2.240.000 TL) soruluyordu. Oysa tabloda o aracın gerçek ilan satırı vardı;
+    iki katman markayı ve modeli farklı yazdığı için üç ayrı anahtara
+    bölünmüştü: ilan seti "Mercedes - Benz" + "B", VLM "Mercedes-Benz" +
+    "B-Class", tahmin katmanı "Mercedes" + "B-Class".
+    """
+    from app.models.vehicle import PriceBasis, VehicleCategory
+
+    fiyat = gercek_tablo.get_price_range("Mercedes-Benz", "B-Class", VehicleCategory.HATCHBACK)
+
+    assert fiyat is not None
+    assert fiyat.basis is PriceBasis.MODEL, "gövde tipi tahminine düşmüş"
+    assert fiyat.source == "gercek_ilan"
+    assert fiyat.usedMax < 2_000_000, "bu bant B-Class'ın değil, 'bir hatchback'in"
+
+
+@pytest.mark.parametrize(
+    ("brand", "model"),
+    [
+        ("Mercedes-Benz", "B-Class"),   # ilan seti: "Mercedes - Benz" + "B"
+        ("Mercedes-Benz", "E-Class"),   # ilan seti: "Mercedes - Benz" + "E"
+        ("Mercedes", "C-Class"),        # tahmin katmanı yazımı
+        ("BMW", "1 Series"),            # ilan seti: "1 Serisi"
+        ("BMW", "3 Series"),            # ilan seti: "3 Serisi"
+        ("BMW", "3 Serisi"),            # kullanıcının yazabileceği hâli
+    ],
+)
+def test_class_and_series_spellings_all_hit_a_model_row(gercek_tablo, brand, model):
+    """"B-Class"/"B", "3 Series"/"3 Serisi" aynı araçtır.
+
+    Bu farklar elle alias'la değil, seri sözcüğünün anahtardan düşürülmesiyle
+    çözülüyor; alias listesi her yeni model için büyümek zorunda kalırdı.
+    """
+    from app.models.vehicle import PriceBasis, VehicleCategory
+
+    fiyat = gercek_tablo.get_price_range(brand, model, VehicleCategory.SEDAN)
+
+    assert fiyat is not None
+    assert fiyat.basis is PriceBasis.MODEL, f"{brand} {model} modele özel satıra düşmedi"
+
+
+def test_layers_are_merged_not_overwritten(gercek_tablo):
+    """Aynı araca düşen iki katman birleşir: 2. el ilandan, sıfır tahminden.
+
+    İlan seti ikinci el; çoğu modelde sıfır bandı yok. Gerçek satır tahmin
+    satırını düz ezseydi "sıfır" bandı tamamen kaybolur, sıfır/2. el sorusu
+    hiç sorulamazdı.
+    """
+    from app.models.vehicle import VehicleCategory
+
+    fiyat = gercek_tablo.get_price_range("Mercedes-Benz", "C-Class", VehicleCategory.SEDAN)
+
+    assert fiyat is not None
+    assert fiyat.has_used and fiyat.has_new, "iki banttan biri birleştirmede düşmüş"
+    assert fiyat.usedMax < fiyat.newMin, "2. el bandı sıfırın üstüne çıkmamalı"
+    assert fiyat.source == "karma", (
+        "iki bant iki ayrı katmandan geliyorsa 'gerçek ilan verisi' etiketi yanıltıcı"
+    )
+
+
+def test_merge_keeps_the_discontinued_year(gercek_tablo):
+    """"Üretimden kalkmış" bilgisi yalnızca koddaki çekirdekte var.
+
+    İlan satırı bu alanı taşımıyor; düz ezmede sessizce kayboluyordu ve kart
+    "sıfırı bulunmuyor" notunu yazamıyordu.
+    """
+    from app.models.vehicle import VehicleCategory
+
+    sahin = gercek_tablo.get_price_range("Tofaş", "Şahin", VehicleCategory.SEDAN)
+
+    assert sahin is not None
+    assert sahin.source == "gercek_ilan", "2. el bandı gerçek ilan verisinden gelmeli"
+    assert sahin.productionEndedYear == 2007
+    assert not sahin.has_new
+
+
+def test_brand_fallback_matches_the_listing_spelling(gercek_tablo):
+    """Modeli tabloda olmayan bir Mercedes, markanın ilan dağılımına düşmeli.
+
+    Marka yedeği ham normalleştirmeyle aranıyordu: ilan setindeki
+    "Mercedes - Benz" ile VLM'in "Mercedes-Benz"i eşleşmiyor, akış marka
+    verisini atlayıp gövde tipi tahminine iniyordu.
+    """
+    from app.models.vehicle import PriceBasis, VehicleCategory
+
+    fiyat = gercek_tablo.get_price_range("Mercedes-Benz", "GLC", VehicleCategory.SUV)
+
+    assert fiyat is not None
+    assert fiyat.basis is PriceBasis.BRAND
+    assert fiyat.source == "gercek_ilan"
+
+
+def test_short_model_names_do_not_match_across_brands(gercek_tablo):
+    """Seri sözcüğü düşünce bazı modeller tek harfe iniyor ("B", "C", "S").
+
+    Marka hatasını affeden model eşleşmesi tek harfte çalışmamalı: bir
+    Volkswagen sorgusu Mercedes B satırına düşmemeli.
+    """
+    from app.models.vehicle import PriceBasis, VehicleCategory
+
+    fiyat = gercek_tablo.get_price_range("Volkswagen", "B-Class", VehicleCategory.HATCHBACK)
+
+    assert fiyat is not None
+    assert fiyat.basis is not PriceBasis.MODEL, "tek harflik model markalar arası eşleşmiş"
+
+
+# --- Bant genişliği politikası -----------------------------------------
+
+
+def _bant(usedMin, usedMax, basis):
+    from app.models.vehicle import PriceRange
+
+    return PriceRange(usedMin=usedMin, usedMax=usedMax, basis=basis)
+
+
+def test_a_wide_band_is_not_offered_as_the_price():
+    """Gerçek veri olması yetmez; bant çıpa olacak kadar dar da olmalı.
+
+    "BMW 7 Serisi 890.000 - 2.450.000 TL" gerçek ilan verisidir ama üst sınır
+    altın 2,75 katı: kullanıcıya hiçbir şey söylemez, yalnızca kesinlik
+    izlenimi bırakır.
+    """
+    from app.models.vehicle import PriceBasis
+
+    genis = _bant(890_000, 2_450_000, PriceBasis.MODEL)
+
+    assert genis.is_too_wide
+    assert not genis.is_trustworthy
+    assert genis.trustworthy is False, "zarfa yazılan alan da düşmeli"
+
+
+def test_a_narrow_band_is_still_offered():
+    from app.models.vehicle import PriceBasis
+
+    dar = _bant(720_000, 1_051_000, PriceBasis.MODEL)
+
+    assert not dar.is_too_wide
+    assert dar.is_trustworthy
+
+
+def test_market_bands_are_exempt_from_the_width_rule():
+    """Emsal bandı tek bir model yılına ait; genişse piyasa gerçekten geniştir.
+
+    Orada daraltmak bilgi saklamak olurdu — genişlik denetimi yıl katlamasına
+    karşı, piyasanın kendi dağılımına karşı değil.
+    """
+    from app.models.vehicle import PriceBasis
+
+    emsal = _bant(800_000, 2_400_000, PriceBasis.MARKET)
+
+    assert not emsal.is_too_wide
+    assert emsal.is_trustworthy
+
+
+def test_wide_band_is_named_not_hidden(gercek_tablo):
+    """Geniş bant "elimde veri yok" diye sunulmaz — sayı söylenir.
+
+    Demote edilen bandı gizlemek, elimizde duran gerçek veriyi saklamak
+    olurdu; kesin bilgi gibi çizmek ise olmayan bir kesinliği ima ederdi.
+    """
+    from app.models.vehicle import Confidence, VehicleAnalysis, VehicleCategory
+    from app.services import conversation
+
+    analiz = VehicleAnalysis(
+        brand="BMW", model="7 Serisi", vehicleCategory=VehicleCategory.SEDAN,
+        confidence=Confidence.HIGH, needsClarification=False,
+    )
+    fiyat = gercek_tablo.get_price_range("BMW", "7 Serisi", VehicleCategory.SEDAN)
+    assert fiyat is not None and fiyat.is_too_wide
+
+    mesaj = conversation.build_analysis_message(analiz, fiyat)
+    soru = conversation.build_vehicle_price_question(analiz, fiyat)
+
+    assert "890.000" in mesaj and "2.450.000" in mesaj, "aralık saklanmamalı"
+    assert "elimde fiyat verisi yok" not in mesaj, "veri var, yalnızca geniş"
+    assert "çok geniş" in mesaj
+    assert "890.000" in soru and "ne kadara bakıyorsun" in soru
+
+
+def test_brand_band_width_reason_is_not_about_model_years(gercek_tablo):
+    """Marka bandı yılları değil MODELLERİ katlıyor; gerekçe onu söylemeli."""
+    from app.models.vehicle import Confidence, PriceBasis, VehicleAnalysis, VehicleCategory
+    from app.services import conversation
+
+    analiz = VehicleAnalysis(
+        brand="Mercedes-Benz", model="GLC", vehicleCategory=VehicleCategory.SUV,
+        confidence=Confidence.HIGH, needsClarification=False,
+    )
+    fiyat = gercek_tablo.get_price_range("Mercedes-Benz", "GLC", VehicleCategory.SUV)
+    assert fiyat is not None and fiyat.basis is PriceBasis.BRAND and fiyat.is_too_wide
+
+    mesaj = conversation.build_analysis_message(analiz, fiyat)
+
+    assert "bütün modelleri" in mesaj
+    assert "üretim yıllarını" not in mesaj, "marka bandının gerekçesi yıl değil"
+
+
+def test_category_hints_are_not_absurdly_wide():
+    """Gövde tipi ipucu kaba olabilir ama "1 ile 3,5 milyon arası" bilgi değil."""
+    from app.models.vehicle import VehicleCategory
+    from app.services.price_service import get_price_range
+
+    for kategori in VehicleCategory:
+        if kategori is VehicleCategory.UNKNOWN:
+            continue
+        fiyat = get_price_range("Zzz", "Yyy", kategori)
+        assert fiyat is not None
+        assert fiyat.usedMax / fiyat.usedMin <= 2.0, f"{kategori.value} 2. el bandı çok geniş"
+        assert fiyat.newMax / fiyat.newMin <= 1.6, f"{kategori.value} sıfır bandı çok geniş"
+
+
 def test_price_table_data_covers_the_luxury_segment():
     """Üretilmiş tablo (repoda commit'li veri) lüks segmenti içermeli."""
     import json
@@ -356,7 +620,9 @@ def test_response_carries_the_chosen_condition(client: TestClient):
     ).json()
 
     assert body["condition"] == "new"
-    assert body["needsClarification"] is False
+    # Tercih zarfta taşınıyor; akış kaldığı yerden (yanıtlanmamış yıl sorusu)
+    # devam ediyor — seçim yapmak sıradaki soruyu düşürmez.
+    assert body["clarificationField"] == "year"
 
 
 # --- Fiyat kaynağı: bilinmeyeni uydurma --------------------------------
@@ -416,15 +682,18 @@ def test_unknown_model_asks_for_the_price_instead_of_inventing_one(client: TestC
     """Regresyon: tabloda olmayan araç gövde tipi rakamlarını kendi fiyatı gibi gösteriyordu."""
     sid = _analysed(client, "Chery", "Tiggo 8")
 
-    body = client.post(
+    client.post(
         "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Tiggo 8"}
+    )
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "year", "value": "2021"}
     ).json()
 
     # Aralık hâlâ üretiliyor ama "gövde tipi tahmini" olarak işaretli: arayüz onu
     # bu aracın fiyatı gibi çizmiyor, orchestrator da kullanıcıya soruyor.
     assert body["price"]["basis"] == "category"
     assert body["clarificationField"] == "price"
-    assert "fiyat verisi yok" in body["message"]
+    assert "fiyat verisi yok" in body["clarificationQuestion"]
     # Uydurulmuş rakamlar mesaja sızmamalı.
     assert "1.800.000" not in body["message"]
 
@@ -433,8 +702,11 @@ def test_unknown_category_produces_no_price_at_all(client: TestClient):
     """Gövde tipi de bilinmiyorsa hiçbir sayı üretilmez."""
     sid = _analysed(client, "Chery", "Tiggo 8", fixture="blurry_car.png")
 
-    body = client.post(
+    client.post(
         "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "model", "value": "Tiggo 8"}
+    )
+    body = client.post(
+        "/api/v1/vehicle/clarify", json={"sessionId": sid, "field": "year", "value": "2021"}
     ).json()
 
     assert body["price"] is None
@@ -459,7 +731,7 @@ def test_known_model_still_shows_both_ranges(client: TestClient):
 
     assert body["price"]["basis"] == "model"
     assert body["price"]["newMin"] is not None
-    assert body["clarificationField"] == "condition"
+    assert body["clarificationField"] == "year"
 
 
 # --- Fiyat kademeleri: model > marka > kategori -------------------------
@@ -500,14 +772,23 @@ def test_brand_range_is_real_data_but_still_confirmed(uretilmis_tablo):
     assert not fiyat.has_new, "marka aralığı yalnızca 2. el ilanlarından"
 
 
-def test_exact_model_skips_the_price_question():
+def test_table_range_is_confirmed_because_it_ignores_the_model_year():
+    """Tablo satırı modelin BÜTÜN yıllarını tek banda katlar; kesin sunulamaz.
+
+    Regresyon (logs/limitini-sohbet-20260821-1209.json): 2017 model, 1.500.000
+    TL'lik bir Mercedes-Benz B-Class'a tablodaki 720.000-1.051.000 TL bandı
+    kesin bilgi gibi söylendi ve tutar hiç doğrulatılmadı — o satır 2005-2018
+    arası bütün kasaların persentiliydi.
+    """
     from app.models.vehicle import PriceBasis, VehicleCategory
     from app.services.price_service import get_price_range
 
     fiyat = get_price_range("BMW", "3 Series", VehicleCategory.SEDAN)
 
     assert fiyat.basis is PriceBasis.MODEL
-    assert not fiyat.needs_confirmation
+    assert fiyat.is_trustworthy, "gerçek veri gizlenmemeli"
+    assert fiyat.needs_confirmation, "yıl bilgisiz band kesin bilgi gibi sunulamaz"
+    assert fiyat.modelYear is None
 
 
 def test_used_only_listing_has_no_new_price(uretilmis_tablo):

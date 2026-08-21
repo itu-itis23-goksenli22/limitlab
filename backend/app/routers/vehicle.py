@@ -46,9 +46,7 @@ def analyze(
     except VLMError as exc:
         logger.error("VLM çağrısı başarısız: %s", exc)
         raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
-    price = price_service.get_price_range(
-        analysis.brand, analysis.model, analysis.vehicleCategory
-    )
+    price = price_service.resolve(analysis, settings)
 
     session = VehicleSession(
         session_id=sessionId or session_store.new_session_id(),
@@ -71,7 +69,10 @@ def analyze(
 
 
 @router.post("/clarify", response_model=VehicleAnalyzeResponse)
-def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
+def clarify(
+    payload: VehicleClarifyRequest,
+    settings: Settings = Depends(get_settings),
+) -> VehicleAnalyzeResponse:
     """Kullanıcının clarification yanıtını oturuma işler.
 
     brand/model yanıtı geldiğinde tahmin kesinleşir ve fiyat aralığı yeniden hesaplanır;
@@ -86,6 +87,11 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
 
     if payload.field is ClarificationField.PRICE:
         return flow.apply_vehicle_price(session, flow.parse_amount(value))
+
+    if payload.field is ClarificationField.YEAR:
+        if flow.reads_as_unknown(value):
+            return flow.drop_vehicle_year_question(session)
+        return flow.apply_vehicle_year(session, flow.parse_year(value), settings)
 
     if payload.field is ClarificationField.CONDITION:
         secim = value.lower()
@@ -118,9 +124,7 @@ def clarify(payload: VehicleClarifyRequest) -> VehicleAnalyzeResponse:
         analysis.clarificationField = ClarificationField.MODEL
         analysis.clarificationQuestion = f"{analysis.brand} için model bilgisini yazar mısın?"
 
-    session.price = price_service.get_price_range(
-        analysis.brand, analysis.model, analysis.vehicleCategory
-    )
+    flow.refresh_vehicle_price(session, settings)
     session_store.save(session)
 
     message = conversation.build_brand_updated_message(analysis)

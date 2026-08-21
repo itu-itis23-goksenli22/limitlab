@@ -97,6 +97,24 @@ def set_intent(intent: str | None) -> None:
         iz.intent = intent
 
 
+def set_profile_id(profile_id: str | None) -> None:
+    """Turun etkin personasını iz kaydına yazar.
+
+    Oturum açılmadan da gerekiyor: "limitim ne kadar" sorusunun yanıtı
+    kullanıcının gelirine göre kuruluyor ama fotoğrafsız turlarda ortada oturum
+    olmadığı için kayıtta persona boş kalıyordu.
+    """
+    iz = _current.get()
+    if iz is not None and profile_id:
+        iz.profileId = profile_id
+
+
+def current_profile_id() -> str | None:
+    """`set_profile_id` ile yazılan persona; yazılmadıysa None."""
+    iz = _current.get()
+    return iz.profileId if iz is not None else None
+
+
 def record(call: PromptCall) -> None:
     """Bir model çağrısını (ya da yapılmayan çağrıyı) kaydeder."""
     iz = _current.get()

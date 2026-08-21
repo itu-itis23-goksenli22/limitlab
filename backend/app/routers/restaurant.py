@@ -50,11 +50,13 @@ def analyze(
         logger.error("VLM çağrısı başarısız: %s", exc)
         raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
 
-    session = session_store.save(
-        RestaurantSession(
-            session_id=sessionId or session_store.new_session_id(), analysis=analysis
-        )
+    session = RestaurantSession(
+        session_id=sessionId or session_store.new_session_id(), analysis=analysis
     )
+    # Kişi başı aralık modelin hafızasından değil semt tablosundan gelsin —
+    # kaydetmeden ÖNCE, çünkü save() o anki hâli serileştiriyor.
+    flow.refresh_restaurant_prices(session)
+    session_store.save(session)
 
     logger.info(
         "restaurant/analyze: session=%s mekan=%s semt=%s kişi=%s",

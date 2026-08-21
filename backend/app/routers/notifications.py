@@ -41,11 +41,14 @@ class DismissRequest(BaseModel):
 
 def _build(session) -> PendingNotification:
     tutar = session.decision.metrics.requested_amount
+    # Kredi oturumunda ortada bir alışveriş yok, kullanıcının kendi verdiği bir
+    # tutar var; aynı cümleyi kurmak yanlış olurdu.
+    konu = "kredi" if isinstance(session, session_store.LoanSession) else "alışveriş"
     return PendingNotification(
         sessionId=session.session_id,
         title="Yarım kalan bir konuşman var",
         body=(
-            f"{format_try(tutar)} tutarındaki alışveriş için hazırladığım teklif hâlâ "
+            f"{format_try(tutar)} tutarındaki {konu} için hazırladığım teklif hâlâ "
             "duruyor. Bakmak ister misin?"
         ),
     )

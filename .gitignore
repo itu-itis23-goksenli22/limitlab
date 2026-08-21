@@ -9,6 +9,9 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# Geliştirme sunucusunun oturum deposu (bkz. session_store._FileBackend).
+.sessions.json
+.sessions.json.tmp
 .ruff_cache/
 .mypy_cache/
 
@@ -37,6 +40,14 @@ logs/
 # Türetilmiş contracts/price-data/vehicle_prices.json commit edilir, ham veri edilmez.
 contracts/price-data/raw/
 contracts/price-data/raw2026/
+
+# Kıyas setinin fotoğrafları: aynı gerekçe (19 MB + mağaza görsellerinin
+# yeniden dağıtım hakkı belirsiz). İndeks ve açıklama commit edilir
+# (test_data/dataset.json, test_data/README.md), görseller edilmez.
+test_data/urun/
+
+# Ölçüm betiğinin çıktısı: backend/scripts/fiyat_isabet_olc.py üretir.
+fiyat_isabet_sonuc.json
 *.swp
 
 # pptx üretimi sırasında açılan geçici şablon dizini

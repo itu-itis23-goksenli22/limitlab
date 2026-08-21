@@ -126,7 +126,7 @@ def test_system_prompt_comes_from_the_contract_document():
 
     system = gonderilen[0]["messages"][0]["content"]
     assert "SADECE geçerli bir JSON" in system
-    assert "CLARIFICATION KURALLARI" in system
+    assert "SORU SORMA" in system
 
 
 def test_guided_json_carries_the_contract_schema():
