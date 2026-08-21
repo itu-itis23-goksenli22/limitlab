@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Limitini Konuştur — Kapanış Sunumu</title>
+
+<!-- Görsele basılacağı için font seçiminde PowerPoint kısıtı yok:
+     Bricolage Grotesque (başlık) + Instrument Sans (gövde) + IBM Plex Mono. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   SABİT TUVAL — 1920x1080
+   Slaytlar tarayıcı penceresine göre değil, sabit bir tuvale çizilir.
+   Playwright bu tuvali birebir yakalar; ölçek sürprizi olmaz.
+   =========================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    background: #1b2430;
+    font-family: "Instrument Sans", -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.slide {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    margin: 0 auto 28px;
+}
+
+/* Zemin: şablonun kendi görselleri. Kurumsal kimlik birebir korunuyor. */
+.slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    z-index: 0;
+}
+/* Koyu slaytlar: şablonun tam sayfa degrade zeminleri. */
+.zemin-mavi::before  { background-image: url("zemin/image3.png"); }
+.zemin-mavi2::before { background-image: url("zemin/image1.png"); }
+
+/* Açık slaytlar: şablonun leke görseli SAĞ ÜST köşede küçük bir aksan.
+   Önce tam sayfa denendi, lekeler metni örttü; sonra %58 köşe denendi,
+   demo slaytlarının sağ sütununa ve merdivene bindi. Sağ üst her slaytta
+   boş (başlık sola hizalı), bu yüzden çarpışmayan tek köşe orası.
+   Opaklık düşük: olası bir örtüşmede metin yine okunur kalsın. */
+.zemin-beyaz::before,
+.zemin-beyaz2::before,
+.zemin-beyaz3::before,
+.zemin-beyaz4::before {
+    background-image: url("zemin/image4.png");
+    background-size: 27%;
+    background-repeat: no-repeat;
+    background-position: top right;
+    opacity: .72;
+}
+/* Boyutu hafif değiştirerek slaytlar birbirinin kopyası gibi durmasın. */
+.zemin-beyaz2::before { background-size: 23%; }
+.zemin-beyaz3::before { background-size: 30%; }
+.zemin-beyaz4::before { background-size: 25%; }
+
+.ic {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 88px 108px 128px;
+}
+
+/* ===========================================
+   PALET — Yapı Kredi Teknoloji
+   =========================================== */
+:root {
+    --mavi:       #0C65FF;
+    --mavi-koyu:  #063A96;
+    --mavi-derin: #04246B;
+    --mavi-tint:  #EAF2FF;
+    --mavi-soluk: #B7D3FF;
+    --camgobegi:  #22E0E8;
+    --ink:        #10161F;
+    --ink-soft:   #4C5764;
+    --gri:        #9AA3AE;
+}
+:root {
+    --ok:     #0E7A44;
+    --uyari:  #9A6600;
+    --hata:   #B3231B;
+}
+
+/* ===========================================
+   TİPOGRAFİ
+   =========================================== */
+.etiket {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 20px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--mavi);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+.etiket::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(12,101,255,.35), transparent);
+}
+.koyu .etiket { color: var(--camgobegi); }
+.koyu .etiket::after { background: linear-gradient(90deg, rgba(34,224,232,.45), transparent); }
+
+h1 {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 800;
+    font-size: 132px;
+    line-height: .92;
+    letter-spacing: -.04em;
+    color: #fff;
+}
+h2 {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 800;
+    font-size: 62px;
+    line-height: 1.04;
+    letter-spacing: -.03em;
+    color: var(--mavi-derin);
+    margin-bottom: 26px;
+    max-width: 24ch;
+}
+.koyu h2 { color: #fff; }
+
+.giris {
+    font-size: 27px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 62ch;
+    margin-bottom: 34px;
+}
+.koyu .giris { color: var(--mavi-soluk); }
+
+/* ===========================================
+   KAPAK
+   =========================================== */
+.kapak-ic { justify-content: space-between; }
+.kapak-marka { display: flex; align-items: center; gap: 22px; }
+.kapak-marka svg { width: 104px; height: auto; color: #fff; }
+.kapak-marka span {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 19px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--camgobegi);
+    line-height: 1.6;
+}
+.kapak-alt {
+    font-size: 34px;
+    line-height: 1.35;
+    color: #DCEBFF;
+    max-width: 30ch;
+    margin-top: 30px;
+    font-weight: 400;
+}
+.kunye {
+    display: flex;
+    gap: 68px;
+    border-top: 1px solid rgba(255,255,255,.22);
+    padding-top: 28px;
+}
+.kunye div { display: flex; flex-direction: column; gap: 7px; }
+.kunye dt {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 16px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--camgobegi);
+}
+.kunye dd { font-size: 23px; color: #fff; font-weight: 500; }
+
+/* ===========================================
+   KARTLAR — dolu mavi, hakim renk
+   =========================================== */
+.kartlar { display: grid; gap: 26px; }
+.k3 { grid-template-columns: repeat(3, 1fr); }
+.k4 { grid-template-columns: repeat(4, 1fr); }
+
+.kart {
+    background: var(--mavi);
+    border-radius: 20px;
+    padding: 34px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.kart h3 {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 600;
+    font-size: 31px;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    color: #fff;
+}
+.kart p { font-size: 21px; line-height: 1.5; color: var(--mavi-soluk); }
+.kart .rozet {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 15px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--camgobegi);
+}
+
+/* Açık varyant */
+.kart--acik { background: var(--mavi-tint); }
+.kart--acik h3 { color: var(--mavi-derin); }
+.kart--acik p  { color: var(--ink-soft); }
+.kart--acik .rozet { color: var(--mavi); }
+
+/* Beyaz varyant (koyu zemin üstünde) */
+.kart--beyaz { background: #fff; }
+.kart--beyaz h3 { color: var(--mavi-derin); }
+.kart--beyaz p  { color: var(--ink-soft); }
+
+.kart--hata h3 { color: var(--hata); }
+.kart--iyi  h3 { color: var(--ok); }
+.kart--orta h3 { color: var(--uyari); }
+
+/* ===========================================
+   METRİKLER — büyük rakam
+   =========================================== */
+.metrikler { display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; }
+.metrik {
+    background: var(--mavi-tint);
+    border-radius: 18px;
+    padding: 26px 20px;
+    text-align: center;
+}
+.metrik b {
+    display: block;
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 800;
+    font-size: 72px;
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: var(--mavi);
+}
+.metrik span {
+    display: block;
+    margin-top: 10px;
+    font-size: 18px;
+    line-height: 1.35;
+    color: var(--ink-soft);
+}
+.koyu .metrik { background: rgba(255,255,255,.12); }
+.koyu .metrik b { color: #fff; }
+.koyu .metrik span { color: var(--mavi-soluk); }
+
+/* ===========================================
+   NUMARALI ADIM LİSTESİ
+   =========================================== */
+.adimlar { display: flex; flex-direction: column; gap: 22px; }
+.adim { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
+.adim .no {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--mavi);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 20px;
+    font-weight: 500;
+    flex: none;
+}
+.adim b {
+    display: block;
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 600;
+    font-size: 27px;
+    color: var(--mavi-derin);
+    margin-bottom: 5px;
+    letter-spacing: -.015em;
+}
+.adim p { font-size: 21px; line-height: 1.45; color: var(--ink-soft); }
+.koyu .adim .no { background: #fff; color: var(--mavi); }
+.koyu .adim b { color: #fff; }
+.koyu .adim p { color: var(--mavi-soluk); }
+
+/* ===========================================
+   MERDİVEN
+   =========================================== */
+.merdiven { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: end; height: 400px; }
+.basamak {
+    background: #fff;
+    border-radius: 20px;
+    padding: 30px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.basamak:nth-child(1) { height: 66%; }
+.basamak:nth-child(2) { height: 78%; }
+.basamak:nth-child(3) { height: 90%; }
+.basamak:nth-child(4) { height: 100%; }
+.basamak .no {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 18px;
+    color: #fff;
+}
+.basamak h3 {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 600;
+    font-size: 28px;
+    letter-spacing: -.02em;
+}
+.basamak p { font-size: 20px; line-height: 1.45; color: var(--ink-soft); }
+
+/* ===========================================
+   ÖNCESİ / SONRASI
+   =========================================== */
+.ikili { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; height: 100%; }
+.panel { border-radius: 22px; padding: 40px 38px; display: flex; flex-direction: column; }
+.panel--eski { background: #EDEFF2; }
+.panel--yeni { background: var(--mavi); }
+.panel .baslik {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 18px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    margin-bottom: 26px;
+}
+.panel--eski .baslik { color: var(--gri); }
+.panel--yeni .baslik { color: var(--camgobegi); }
+.panel--eski .rakam {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 800;
+    font-size: 96px;
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: #A8B0BB;
+    margin: 8px 0 24px;
+}
+.panel--eski .ust { font-size: 24px; color: var(--gri); }
+.panel--eski .aciklama { font-size: 21px; line-height: 1.55; color: #6D7784; margin-top: auto; }
+
+/* ===========================================
+   DEMO — telefon çerçevesi
+   =========================================== */
+.demo { display: grid; grid-template-columns: auto 1fr; gap: 64px; align-items: center; height: 100%; }
+.telefonlar { display: flex; gap: 26px; }
+.telefon {
+    width: 340px;
+    border-radius: 34px;
+    overflow: hidden;
+    box-shadow: 0 26px 70px rgba(4,36,107,.22), 0 3px 10px rgba(4,36,107,.12);
+    background: #fff;
+}
+.telefon img { width: 100%; display: block; }
+.telefon--kucuk { width: 290px; }
+
+/* ===========================================
+   MİMARİ
+   =========================================== */
+.mimari { display: flex; flex-direction: column; gap: 14px; }
+.kat {
+    border-radius: 18px;
+    padding: 26px 32px;
+}
+.kat--acik { background: var(--mavi-tint); }
+.kat--dolu { background: var(--mavi); }
+.kat h3 {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 600;
+    font-size: 28px;
+    letter-spacing: -.02em;
+    color: var(--mavi-derin);
+    margin-bottom: 6px;
+}
+.kat--dolu h3 { color: #fff; }
+.kat p { font-size: 20px; line-height: 1.45; color: var(--ink-soft); }
+.kat--dolu p { color: var(--mavi-soluk); }
+.ok-asagi {
+    width: 0; height: 0;
+    margin: 0 auto;
+    border-left: 11px solid transparent;
+    border-right: 11px solid transparent;
+    border-top: 13px solid var(--mavi-soluk);
+}
+.servisler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.servis {
+    background: var(--mavi-tint);
+    border-radius: 16px;
+    padding: 22px 20px;
+    text-align: center;
+}
+.servis b {
+    display: block;
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 600;
+    font-size: 23px;
+    color: var(--mavi-derin);
+    letter-spacing: -.015em;
+}
+.servis span { display: block; margin-top: 5px; font-size: 18px; color: var(--ink-soft); }
+
+/* ===========================================
+   ALTLIK
+   =========================================== */
+.altlik {
+    position: absolute;
+    z-index: 2;
+    left: 108px; right: 108px; bottom: 42px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 16px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--gri);
+}
+.altlik .no { color: var(--mavi); font-size: 19px; }
+.koyu .altlik { color: rgba(255,255,255,.5); }
+.koyu .altlik .no { color: var(--camgobegi); }
+
+.marka-altlik { display: flex; align-items: center; gap: 12px; }
+.marka-altlik svg { width: 46px; height: auto; color: var(--gri); }
+.koyu .marka-altlik svg { color: rgba(255,255,255,.75); }
+
+.vurgu {
+    font-family: "Bricolage Grotesque", serif;
+    font-weight: 600;
+    font-size: 30px;
+    line-height: 1.35;
+    color: var(--mavi-derin);
+    border-left: 4px solid var(--mavi);
+    padding-left: 22px;
+    margin-top: 30px;
+    letter-spacing: -.02em;
+}
+.koyu .vurgu { color: #fff; border-color: var(--camgobegi); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="yk" viewBox="0 0 66.238 33.555">
+    <path fill="currentColor" d="M65.46 10.928C61.861.6 51.571.029 50.515 0a18.918 18.918 0 0 0-13.557 5.295 24.157 24.157 0 0 0-3.843 4.773 24.089 24.089 0 0 0-3.834-4.773A18.936 18.936 0 0 0 15.715 0C14.662.029 4.371.6.782 10.928a15.679 15.679 0 0 0 .919 12c1.9 4.059 6.426 7.369 11.2 7.034a9.8 9.8 0 0 0 8.657-5.838 8.442 8.442 0 0 0-1.9-9.3 3.388 3.388 0 0 1-.587 2.545 3.763 3.763 0 0 1-4.6 1.24 3.057 3.057 0 0 1-2-3.356 3.574 3.574 0 0 1 2.21-2.748c2.093-.906 4.02-.446 5.908 1.351 3.08 3.448 3.442 8.673 4.909 12.639 1.038 3.264 2.682 6.1 6.279 6.915a5.88 5.88 0 0 0 1.341.145 5.785 5.785 0 0 0 1.339-.145c3.6-.812 5.243-3.651 6.281-6.915 1.466-3.966 1.828-9.191 4.919-12.639 1.878-1.8 3.805-2.257 5.9-1.351a3.571 3.571 0 0 1 2.21 2.748 3.045 3.045 0 0 1-2.006 3.356 3.768 3.768 0 0 1-4.6-1.24 3.382 3.382 0 0 1-.587-2.545 8.476 8.476 0 0 0-1.9 9.3 9.8 9.8 0 0 0 8.656 5.838c4.774.335 9.3-2.975 11.2-7.034a15.685 15.685 0 0 0 .931-12m-7.268 12.321a7.027 7.027 0 0 1-7.453 1.419 5.064 5.064 0 0 1-2.769-3.2c1.986 1.974 5.565 2.982 8.853-.479 0 0 3.072-2.848 1.33-8.214-.87-2.655-4.118-4.863-6.828-5.137a10.327 10.327 0 0 0-10.474 4.416c-3.11 4.8-3.5 10.14-5.752 15.478a2.222 2.222 0 0 1-3.969 0c-2.249-5.338-2.641-10.681-5.75-15.478A10.322 10.322 0 0 0 14.9 7.637c-2.7.274-5.955 2.482-6.828 5.137-1.74 5.366 1.331 8.214 1.331 8.214 3.287 3.462 6.866 2.453 8.862.479a5.1 5.1 0 0 1-2.779 3.2 7.026 7.026 0 0 1-7.452-1.419A10.342 10.342 0 0 1 5.6 12.165c1.55-4.591 6.194-6.895 9.891-7.185 4.372-.385 10.407 2.3 12.823 6.872.558 1.057 1.741 3.785 1.741 3.785h6.132s1.174-2.728 1.74-3.785C40.332 7.278 46.367 4.6 50.74 4.98c3.7.29 8.342 2.594 9.885 7.185a10.322 10.322 0 0 1-2.433 11.084"/>
+  </symbol>
+</svg>
+
+<!-- ============================ 1 — KAPAK ============================ -->
+<section class="slide koyu zemin-mavi" id="s1">
+  <div class="ic kapak-ic">
+    <div class="kapak-marka">
+      <svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>
+      <span>Yapı Kredi Teknoloji<br>Staj Projesi</span>
+    </div>
+    <div>
+      <p class="etiket">Kapanış Sunumu · Ağustos 2026</p>
+      <h1>Limitini<br>Konuştur</h1>
+      <p class="kapak-alt">Statik “Hazır Limitim” ekranını, fotoğraf ve metinle
+        konuşulabilen bir alabilirlik asistanına dönüştürdük.</p>
+    </div>
+    <dl class="kunye">
+      <div><dt>Ekip</dt><dd>4 kişilik staj ekibi</dd></div>
+      <div><dt>Süre</dt><dd>4 hafta</dd></div>
+      <div><dt>Senaryo</dt><dd>Ürün · Restoran · Araç</dd></div>
+      <div><dt>Canlı</dt><dd>proje-xi-five.vercel.app</dd></div>
+    </dl>
+  </div>
+  <div class="altlik"><span>Staj Projesi — resmî banka materyali değildir</span><span class="no">01</span></div>
+</section>
+
+<!-- ============================ 2 — PROBLEM ============================ -->
+<section class="slide zemin-beyaz" id="s2">
+  <div class="ic">
+    <p class="etiket">Başlangıç noktası</p>
+    <h2>Ekran bir sayı gösteriyor,<br>kullanıcı başka bir şey soruyor</h2>
+    <div class="ikili" style="margin-top:8px">
+      <div class="panel panel--eski">
+        <span class="baslik">Bugün</span>
+        <span class="ust">Hazır Limitim</span>
+        <span class="rakam">32.000 TL</span>
+        <p class="aciklama">Ekranda bu kadar var. Ürünün fiyatını bulmak, bütçeye
+          uyup uymadığını hesaplamak ve hangi ödeme seçeneğinin doğru olduğuna
+          karar vermek kullanıcıya kalıyor.</p>
+      </div>
+      <div class="panel panel--yeni">
+        <span class="baslik">Limitini Konuştur</span>
+        <div class="adimlar" style="margin-top:4px">
+          <div class="adim"><span class="no">1</span><div><b>Fotoğraf</b><p>kullanıcı gördüğü şeyi gönderir</p></div></div>
+          <div class="adim"><span class="no">2</span><div><b>Tanıma</b><p>ne olduğu ve tahmini fiyatı</p></div></div>
+          <div class="adim"><span class="no">3</span><div><b>Doğrulama</b><p>fiyatı kullanıcı onaylar</p></div></div>
+          <div class="adim"><span class="no">4</span><div><b>Gerekçeli karar</b><p>eşiklerle ve teklifle birlikte</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">02</span></div>
+</section>
+
+<!-- ============================ 3 — ÜÇ SENARYO ============================ -->
+<section class="slide zemin-beyaz2" id="s3">
+  <div class="ic">
+    <p class="etiket">Çalışan prototip</p>
+    <h2>Üç senaryo, tek sohbet penceresi</h2>
+    <p class="giris">Kullanıcı senaryo seçmiyor. Asistan önce yazılana bakıyor,
+      çıkmazsa fotoğrafa bakıyor, o da olmazsa soruyor.</p>
+    <div class="kartlar k3" style="margin-bottom:30px">
+      <div class="kart"><span class="rozet">Senaryo A · Must</span><h3>Ürün</h3>
+        <p>Mağazadaki ürünün fotoğrafı. Tanıma, fiyat doğrulaması ve alabilirlik kararı.</p></div>
+      <div class="kart"><span class="rozet">Senaryo B · Should</span><h3>Restoran</h3>
+        <p>Mekân ve semt tahmini. Kişi başı ortalamadan toplam hesap.</p></div>
+      <div class="kart"><span class="rozet">Senaryo C · Could</span><h3>Araç</h3>
+        <p>Marka-model tahmini. Sıfır/2. el fiyat ve taşıt kredisi taksiti.</p></div>
+    </div>
+    <div class="metrikler">
+      <div class="metrik"><b>3/3</b><span>senaryo uçtan uca</span></div>
+      <div class="metrik"><b>408</b><span>otomatik test</span></div>
+      <div class="metrik"><b>213</b><span>araç modeli</span></div>
+      <div class="metrik"><b>7</b><span>demo personası</span></div>
+      <div class="metrik"><b>53</b><span>commit</span></div>
+    </div>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">03</span></div>
+</section>
+
+<!-- ============================ 4 — DEMO ARAÇ ============================ -->
+<section class="slide zemin-beyaz3" id="s4">
+  <div class="ic">
+    <p class="etiket">Demo · Senaryo C</p>
+    <div class="demo">
+      <div class="telefonlar"><div class="telefon"><img src="img/demo-arac.png" alt=""></div></div>
+      <div>
+        <h2 style="font-size:56px">Araç</h2>
+        <div class="adimlar">
+          <div class="adim"><span class="no">1</span><div><b>Gerçek bir ilan fotoğrafı</b><p>Model, aracı Opel Astra olarak tanıdı — hazır bir cevap değil, arkada gerçek model çağrısı var.</p></div></div>
+          <div class="adim"><span class="no">2</span><div><b>Sıfır ve 2. el ayrı</b><p>Aralıklar 53.514 gerçek ilandan üretilmiş tablodan geliyor.</p></div></div>
+          <div class="adim"><span class="no">3</span><div><b>Tek sayı değil, aralık</b><p>“Tahmini” olduğu ekranda açıkça yazıyor.</p></div></div>
+          <div class="adim"><span class="no">4</span><div><b>Sıfır mı, 2. el mi</b><p>Ayrı adımda sorulur — fotoğraftan kilometre okunmaz.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">04</span></div>
+</section>
+
+<!-- ============================ 5 — DEMO RESTORAN ============================ -->
+<section class="slide zemin-beyaz4" id="s5">
+  <div class="ic">
+    <p class="etiket">Demo · Senaryo B</p>
+    <div class="demo">
+      <div class="telefonlar"><div class="telefon"><img src="img/demo-restoran.png" alt=""></div></div>
+      <div>
+        <h2 style="font-size:56px">Restoran</h2>
+        <div class="adimlar">
+          <div class="adim"><span class="no">1</span><div><b>Mekânı tabelasından tanıdı</b><p>Huqqa. Gerçek bir mekân fotoğrafı, gerçek model çıktısı.</p></div></div>
+          <div class="adim"><span class="no">2</span><div><b>Gerekçesini söylüyor</b><p>Işıklı tabela, girişte vale, cephe aydınlatması — neye baktığı görünür.</p></div></div>
+          <div class="adim"><span class="no">3</span><div><b>Kişi başı tahmin</b><p>Sonra semti doğrulatıyor; kişi sayısını soruyor.</p></div></div>
+          <div class="adim"><span class="no">4</span><div><b>Yanlış semt, yanlış fiyat</b><p>Bu yüzden semt her zaman sorulur — model emin olsa bile.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">05</span></div>
+</section>
+
+<!-- ============================ 6 — DEMO ÜRÜN ============================ -->
+<section class="slide zemin-beyaz" id="s6">
+  <div class="ic">
+    <p class="etiket">Demo · Senaryo A</p>
+    <div class="demo">
+      <div class="telefonlar">
+        <div class="telefon telefon--kucuk"><img src="img/demo-urun-tanima.png" alt=""></div>
+        <div class="telefon telefon--kucuk"><img src="img/demo-urun-karar.png" alt=""></div>
+      </div>
+      <div>
+        <h2 style="font-size:56px">Ürün</h2>
+        <div class="adimlar">
+          <div class="adim"><span class="no">1</span><div><b>Uydurmadı, “tanıyamadım” dedi</b><p>Yüklenen görsel bir çizimdi. Model bunu fark etti ve marka uydurmak yerine sordu.</p></div></div>
+          <div class="adim"><span class="no">2</span><div><b>Fiyatı kullanıcıya sordu</b><p>Hesap her zaman onaylanan fiyatla yapılır, modelin tahminiyle değil.</p></div></div>
+          <div class="adim"><span class="no">3</span><div><b>Karar gerekçesiyle döner</b><p>Taksit/gelir %2, eşiğimiz %30 — kullanıcı hangi kurala göre değerlendirildiğini görüyor.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">06</span></div>
+</section>
+
+<!-- ============================ 7 — MİMARİ ============================ -->
+<section class="slide zemin-beyaz2" id="s7">
+  <div class="ic">
+    <p class="etiket">Mimari</p>
+    <h2>Sözleşme önce, sağlayıcı sonra</h2>
+    <p class="giris">Dört kişi paralel çalışacaktı ve elimizde gerçek model adresi yoktu.
+      Önce ortak JSON sözleşmesini sabitledik; herkes aynı kontrata karşı kod yazdı,
+      kimse diğerini beklemedi.</p>
+    <div class="mimari">
+      <div class="kat kat--acik">
+        <h3>Arayüz — React</h3>
+        <p>Sohbet · fotoğraf yükleme · karar kartı · teklif listesi · persona seçici</p>
+      </div>
+      <div class="ok-asagi"></div>
+      <div class="kat kat--dolu">
+        <h3>Yönlendirici — FastAPI</h3>
+        <p>Senaryoyu seçer · sıradaki soruyu belirler · cevabı kurar</p>
+      </div>
+      <div class="ok-asagi"></div>
+      <div class="servisler">
+        <div class="servis"><b>Görsel model</b><span>fotoğrafı okur · değiştirilebilir</span></div>
+        <div class="servis"><b>Fiyat servisi</b><span>213 model, gerçek ilan verisi</span></div>
+        <div class="servis"><b>Karar motoru</b><span>üç eşik, kural tabanlı</span></div>
+        <div class="servis"><b>Kredi servisi</b><span>saf Python, bağımsız test</span></div>
+      </div>
+    </div>
+    <p class="vurgu">Model sağlayıcısı tek bir dosyanın arkasında — bankanın kendi
+      sunucusuna geçiş o dosyayı değiştirmekle oluyor.</p>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">07</span></div>
+</section>
+
+<!-- ============================ 8 — SORUMLU BANKACILIK ============================ -->
+<section class="slide koyu zemin-mavi2" id="s8">
+  <div class="ic">
+    <p class="etiket">Ayırt edici taraf</p>
+    <h2>Sorumlu bankacılık — “hayır” diyebilmek</h2>
+    <p class="giris" style="margin-bottom:26px">Bir bankacılık asistanının en kritik anı,
+      cevabın hayır olduğu andır. Merdiven şu sırayla denenir; hiçbiri yetmezse
+      borç büyütülmez.</p>
+    <div class="merdiven">
+      <div class="basamak">
+        <span class="no" style="background:#0E7A44">1</span>
+        <h3 style="color:#0E7A44">Hazır limit</h3>
+        <p>Tutar mevcut limitin içindeyse en basit çözüm budur.</p>
+      </div>
+      <div class="basamak">
+        <span class="no" style="background:#0C65FF">2</span>
+        <h3 style="color:#063A96">Limit artırımı</h3>
+        <p>Bütçe uygun ama limit yetmiyorsa ön onaylı artırım.</p>
+      </div>
+      <div class="basamak">
+        <span class="no" style="background:#0C65FF">3</span>
+        <h3 style="color:#063A96">İhtiyaç kredisi</h3>
+        <p>Limit ürünleri yetmiyorsa cevap “alamazsın” değil, “bu ürünle olur”.</p>
+      </div>
+      <div class="basamak">
+        <span class="no" style="background:#9A6600">4</span>
+        <h3 style="color:#9A6600">Birikim planı</h3>
+        <p>Hiçbiri yetmezse dürüst ret — ve faiz ödemeden birikim önerisi.</p>
+      </div>
+    </div>
+    <p class="vurgu">“Alamazsın” demiyoruz: “rahat ödeyebileceğini söyleyemem.”</p>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">08</span></div>
+</section>
+
+<!-- ============================ 9 — ÖĞRENİLENLER ============================ -->
+<section class="slide zemin-beyaz3" id="s9">
+  <div class="ic">
+    <p class="etiket">Öğrenilenler</p>
+    <h2>Testlerin yakalayamadığı üç hata</h2>
+    <p class="giris">Öğrendiğimiz en değerli şey: yeşil testler “doğru çalışıyor”
+      anlamına gelmiyor. Üçünde de test paketi tamamen yeşildi.</p>
+    <div class="kartlar k3">
+      <div class="kart kart--acik kart--hata">
+        <span class="rozet">1 · En öğreticisi</span>
+        <h3>İki paket, zıt doğru</h3>
+        <p>Arayüzün kendi karar motoru kopyası backend'den farklı cevap veriyordu.
+          350.000 TL için biri “uygun”, diğeri “alamazsın” diyordu.</p>
+        <p style="margin-top:auto"><b>Neden görünmedi:</b> arayüz testi yanlış
+          davranışı doğruluyordu.</p>
+      </div>
+      <div class="kart kart--acik kart--hata">
+        <span class="rozet">2 · Sessiz maskeleme</span>
+        <h3>Maskelenen arıza</h3>
+        <p>Gerçek bir restoran fotoğrafı analiz edilemiyordu. Sebep model değil,
+          token sınırıydı: yanıt kesiliyor, JSON bozuluyordu.</p>
+        <p style="margin-top:auto"><b>Ders:</b> güvenli geri dönüş gerçek arızayı
+          gizleyebilir.</p>
+      </div>
+      <div class="kart kart--acik kart--hata">
+        <span class="rozet">3 · Yanlış teşhis</span>
+        <h3>Veri vardı, script atıyordu</h3>
+        <p>“Veri sette yok” dedik — yanlıştı. 687 ilan sette duruyordu; üretici
+          script iki ayrı filtreyle eliyordu.</p>
+        <p style="margin-top:auto"><b>Sonuç:</b> gerçek veriden gelen model sayısı
+          18'den 180'e çıktı.</p>
+      </div>
+    </div>
+    <p class="vurgu">Test yazmak yetmiyor — testin neyi doğruladığını da sorgulamak gerekiyor.</p>
+  </div>
+  <div class="altlik"><span class="marka-altlik"><svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>Limitini Konuştur</span><span class="no">09</span></div>
+</section>
+
+<!-- ============================ 10 — KAPANIŞ ============================ -->
+<section class="slide koyu zemin-mavi" id="s10">
+  <div class="ic kapak-ic">
+    <div class="kapak-marka">
+      <svg viewBox="0 0 66.238 33.555"><use href="#yk"/></svg>
+      <span>Yapı Kredi Teknoloji<br>Staj Projesi</span>
+    </div>
+    <div>
+      <p class="etiket">Sırada ne var</p>
+      <h1 style="font-size:96px">Teşekkürler</h1>
+      <div class="kartlar k3" style="margin-top:44px">
+        <div class="kart kart--beyaz"><span class="rozet" style="color:#0C65FF">1 · Öncelikli</span>
+          <h3>Paylaşımlı oturum</h3><p>Bulut ortamındaki kopmaları bitirir. Kod hazır, tek eksik bağlamak.</p></div>
+        <div class="kart kart--beyaz"><span class="rozet" style="color:#0C65FF">2</span>
+          <h3>Sohbet modeli</h3><p>Altyapı ve koruma hazır; gerçek modelle bir kez koşulması gerekiyor.</p></div>
+        <div class="kart kart--beyaz"><span class="rozet" style="color:#0C65FF">3</span>
+          <h3>Değerlendirme koşusu</h3><p>28 senaryo gerçek fotoğraflarla — “kaçını doğru tanıdı” tablosu.</p></div>
+      </div>
+    </div>
+    <p style="font-size:26px;color:#DCEBFF">
+      Limitini Konuştur · proje-xi-five.vercel.app</p>
+  </div>
+  <div class="altlik"><span>Staj Projesi</span><span class="no">10</span></div>
+</section>
+
+</body>
+</html>

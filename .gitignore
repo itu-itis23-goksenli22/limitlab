@@ -53,3 +53,6 @@ fiyat_isabet_sonuc.json
 # pptx üretimi sırasında açılan geçici şablon dizini
 docs/sunum/.calisma/
 docs/sunum/__pycache__/
+
+# LibreOffice kilit dosyaları
+.~lock.*#
