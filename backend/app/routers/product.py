@@ -51,7 +51,7 @@ def analyze(
         raise HTTPException(502, str(exc) + " Birazdan tekrar dener misin?") from exc
 
     # Fiyat modelin tahmininden DEĞİL, emsal ilanlardan çözülür.
-    price = product_price_service.resolve(analysis, settings)
+    price = product_price_service.resolve(analysis, settings, image_bytes=data)
 
     session = session_store.save(
         ProductSession(

@@ -118,6 +118,20 @@ class Settings(BaseSettings):
     text_max_tokens: int = 800
     """Düşünme token'ları da bu bütçeden düşüyor (bkz. gemini_thinking_budget)."""
 
+    # --- Niyet tespiti ----------------------------------------------------
+    intent_provider: Literal["rule", "vllm", "gemini"] = "rule"
+    """rule  : yalnızca anahtar kelime motoru — dış çağrı yok (varsayılan).
+    vllm  : on-prem sohbet modeli — hedef mimari.
+    gemini: geçici gerçek model; kullanıcı mesajı banka DIŞINA gider.
+
+    Model seçilse bile kural motoru ÖNCE çalışır; model yalnızca kural
+    eşleşmediğinde çağrılır (bkz. services/intent_classifier.py). Böylece
+    güvenlik, kumar, küfür gibi kritik niyetler sözlükten gelmeye devam eder."""
+
+    intent_timeout_seconds: float = 4.0
+    """Niyet tespiti sohbetin önünde duruyor: yavaş yanıt beklemektense
+    niyetsiz devam etmek daha iyi. Metin üretiminden kısa tutuldu."""
+
     # --- Gemini (geçici) --------------------------------------------------
     gemini_api_key: str = ""
     gemini_model: str = "gemini-flash-latest"
@@ -149,19 +163,51 @@ class Settings(BaseSettings):
     """Boşsa oturumlar bellekte tutulur (tek süreç). Serverless dağıtımda
     (Vercel) zorunlu: her istek farklı instance'a düşebilir."""
 
+    session_store_path: str = ".sessions.json"
+    """REDIS_URL yokken oturumların yazıldığı dosya. Boşsa bellekte tutulur.
+
+    Varsayılanın DOSYA olmasının sebebi geliştirme sunucusu: `uvicorn --reload`
+    her `.py` kaydında süreci yeniden başlatıyor ve bellek içi sözlük siliniyor.
+    Kullanıcı fotoğrafı gönderiyor, biri kodu kaydediyor, bir sonraki mesajda
+    oturum "bulunamadı" oluyor ve asistan az önce aldığı fotoğrafı yeniden
+    istiyor. Canlı kayıtların HEPSİNDE bu iz var: sessionId sabit kalıyor ama
+    sessionKind ikinci turda None'a düşüyor
+    (bkz. logs/limitini-sohbet-20260821-1412.json).
+
+    Testler bunu `SESSION_STORE_PATH=""` ile kapatır: paketin diske oturum
+    yazmasına gerek yok, tek süreçte koşuyor."""
+
     # --- Emsal fiyat araması (SerpAPI) -------------------------------------
     serpapi_api_key: str = ""
-    """Boşsa ürün fiyatı canlı aranmaz; koddaki statik tabloya düşülür.
+    """Boşsa ürün VE araç fiyatı canlı aranmaz; statik tablolara düşülür.
 
-    DİKKAT: Bu, çalışma anında banka DIŞINA yapılan bir çağrıdır ve
-    `price_service`teki "çalışma anında hiçbir web çağrısı yapılmaz" kuralının
-    bilinçli istisnasıdır. Gerekçe: araçta satılan model sayısı sınırlı olduğu
-    için tablo önceden üretilebiliyor; perakende ürün evreni önceden
-    taranamayacak kadar büyük ve TL fiyatları enflasyonla hızla eskiyor
-    (bkz. docs/arastirma.md § LLP — emsal ilan adımı).
+    DİKKAT: Bu, çalışma anında banka DIŞINA yapılan bir çağrıdır.
 
-    Giden veri YALNIZCA metin sorgusudur ("beyaz siyah kalın taban spor
-    ayakkabı"); fotoğraf gönderilmez."""
+    Başlangıçta yalnızca ürün kolu vardı; gerekçe "araçta satılan model sayısı
+    sınırlı olduğu için tablo önceden üretilebiliyor" idi. Canlı kayıt
+    (logs/limitini-sohbet-20260821-1209.json) bu gerekçeyi çürüttü: araç
+    evreni model değil, model × MODEL YILI. Tek satıra katlanmış "Mercedes-Benz
+    B" 2005-2018 arası bütün kasaları kapsıyor ve 2017 model bir araca %40
+    düşük fiyat veriyor. Araç kolu da bu yüzden canlı arıyor
+    (bkz. price_service.resolve).
+
+    Giden veri YALNIZCA metin sorgusudur ("Mercedes-Benz B Serisi 2017 model
+    ikinci el fiyatları"); fotoğraf gönderilmez."""
+    serpapi_lens_enabled: bool = True
+    """Görsel arama (Google Lens) açık mı.
+
+    Açıkken fotoğraf SerpAPI'ye YÜKLENİR ve tersine görsel aramayla AYNI ürünün
+    ilanları bulunur. Metin sorgusu "benzer ürünler"in fiyatını veriyor, bu ise
+    ürünün kendisininkini: ölçümde BOA BA0354 metinle 800-1.766 TL, Lens'le
+    ilanın kendisi (1.500 TL) bulundu.
+
+    Gizlilik: fotoğraf zaten her turda Gemini'ye gidiyor (bkz. gemini_client);
+    bu, görselin gittiği İKİNCİ sağlayıcı demek. Herkese açık bir URL'de
+    barındırma YOK — SerpAPI'ye yüklenir, dönen kimlik 10 dakikada düşer.
+    Kapatmak için SERPAPI_LENS_ENABLED=false; o zaman metin sorgusuna düşülür."""
+    serpapi_lens_min_results: int = 3
+    """Tam eşleşmede daha az ilan yeterli: bunlar AYNI ürünün farklı satıcıları,
+    "benzer ürün" değil. Metin aramasındaki 5 eşiği burada gereksiz katı."""
     serpapi_base_url: str = "https://serpapi.com"
     serpapi_timeout_seconds: float = 8.0
     serpapi_country: str = "tr"
@@ -170,6 +216,11 @@ class Settings(BaseSettings):
     """Aralık üretmek için gereken en az ilan sayısı. Altında kalırsa emsal
     güvenilmez sayılır ve fiyat kullanıcıya sorulur — az sayıda ilandan
     persentil çıkarmak uydurmaktır."""
+    serpapi_vehicle_min_results: int = 4
+    """Araç kolunun eşiği. Ürününkinden düşük olması bilinçli: Google Shopping
+    tek sayfada 60 kart döndürüyor, organik arama 20 sonuç ve bunların ancak
+    yarısı ilan sitesi. Buna karşılık her fiyat noktası daha bilgili — örneklem
+    "benzer ürünler" değil, AYNI marka + model + model yılının ilanları."""
     serpapi_cache_size: int = 256
     """Aynı sorgu tekrar aranmaz. Demo aynı fotoğrafları defalarca yüklüyor;
     önbellek olmadan her tekrar ücretli bir çağrı demek."""

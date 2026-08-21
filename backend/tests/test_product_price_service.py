@@ -311,3 +311,90 @@ def test_sorgu_uretilemezse_de_iz_birakir():
         iz = trace.current()
 
     assert [p for p in iz.prompts if p.step == "price_lookup"]
+
+
+# --- Görsel eşleşme (Lens) ---------------------------------------------
+# Metin sorgusu "benzer ürünlerin" aralığını veriyordu; ölçümde ayrılmış
+# örneklemde %64 kapsama. Lens ürünün KENDİSİNİ buluyor: BOA BA0354 fotoğrafı
+# için satıcının kendi ilanı 1.500 TL ile dönüyor.
+
+
+def lens_arayan(eslesme: list[dict], *, yakala: list | None = None) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if yakala is not None:
+            yakala.append(request)
+        if request.url.path == "/image":
+            return httpx.Response(200, json={"image_id": "test-kimlik"})
+        return httpx.Response(200, json={"exact_matches": eslesme})
+
+    return httpx.Client(transport=httpx.MockTransport(handler), base_url="https://serpapi.com")
+
+
+def lens_ilan(fiyat: float, baslik: str = "BA0354 spor ayakkabı") -> dict:
+    """Lens biçimi: fiyat düz metin değil sözlük."""
+    return {"title": baslik,
+            "price": {"value": f"₺{fiyat:,.0f}", "extracted_value": fiyat, "currency": "₺"}}
+
+
+def test_gorsel_eslesme_ayni_urunun_ilanlarindan_aralik_uretir():
+    ilanlar = [lens_ilan(f) for f in (1500, 1550, 1600, 1650, 1700, 1750)]
+
+    q = serpapi_client.lens_prices(b"sahte-jpeg", ayarlar(), lens_arayan(ilanlar))
+
+    assert q is not None
+    assert q.sample_size == 6
+    # Aynı ürünün satıcıları: aralık dar olmalı. Metin aramasında aynı ürün
+    # 800-1.766 TL gibi iki kata yakın bir banda düşüyordu.
+    assert q.max / q.min < 1.3
+    assert q.median == 1625
+    assert q.query == "[görsel eşleşme]"
+
+
+def test_gorsel_eslesme_metin_sorgusunun_onune_gecer(monkeypatch):
+    quote = serpapi_client.MarketQuote(min=1300, max=2280, median=1655,
+                                       sample_size=18, query="[görsel eşleşme]")
+    monkeypatch.setattr(serpapi_client, "lens_prices", lambda *a, **k: quote)
+    monkeypatch.setattr(serpapi_client, "search_prices",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("metne düşülmemeli")))
+
+    fiyat = pps.resolve(analiz(), ayarlar(), image_bytes=b"sahte-jpeg")
+
+    assert fiyat.basis is ProductPriceBasis.EXACT
+    assert fiyat.source == "google_lens"
+    # Tam eşleşmede tek tutar medyandır: aynı ürünün tipik raf fiyatı.
+    assert fiyat.point == 1655
+
+
+def test_gorsel_yoksa_metin_sorgusuna_dusulur(monkeypatch):
+    """Clarification turlarında fotoğraf elimizde yok (oturumda saklanmıyor)."""
+    monkeypatch.setattr(serpapi_client, "lens_prices",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("çağrılmamalı")))
+    monkeypatch.setattr(serpapi_client, "search_prices", lambda *a, **k: None)
+
+    fiyat = pps.resolve(analiz(brand="BOA", confidence="medium"), ayarlar())
+
+    assert fiyat.basis is ProductPriceBasis.BRAND
+
+
+def test_lens_kapaliyken_gorsel_yuklenmez():
+    istekler: list = []
+    ilanlar = [lens_ilan(f) for f in (1500, 1600, 1700)]
+    s = Settings(serpapi_api_key="test-anahtar", serpapi_lens_enabled=False)
+
+    assert serpapi_client.lens_prices(b"sahte", s, lens_arayan(ilanlar, yakala=istekler)) is None
+    assert istekler == [], "kapalıyken hiçbir istek gitmemeli"
+
+
+def test_yetersiz_gorsel_eslesmede_metne_dusulur():
+    ilanlar = [lens_ilan(1500)]  # eşik 3
+
+    assert serpapi_client.lens_prices(b"sahte", ayarlar(), lens_arayan(ilanlar)) is None
+
+
+def test_lens_hatasi_akisi_dusurmez():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "sunucu hatası"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://serpapi.com")
+
+    assert serpapi_client.lens_prices(b"sahte", ayarlar(), client) is None

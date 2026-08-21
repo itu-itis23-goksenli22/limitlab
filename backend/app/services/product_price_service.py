@@ -13,6 +13,9 @@ aynı disiplini ürüne getirir.
 
 Kaynak sırası:
 
+0. **Tersine görsel arama** (SerpAPI · Google Lens) -> `EXACT`.
+   Fotoğrafın kendisiyle AYNI ürünün ilanları. En isabetli kaynak; yalnızca
+   analiz anında (fotoğraf elimizdeyken) çalışır.
 1. **Canlı emsal araması** (SerpAPI · Google Shopping TR) -> `MARKET`.
    Bugünün ilan fiyatlarının 25-75. persentili. Neden canlı: araçta satılan model
    sayısı sınırlı olduğu için tablo önceden üretilebiliyordu; perakende ürün
@@ -195,9 +198,16 @@ def build_query(analysis: ProductAnalysis) -> str | None:
 
 
 def resolve(
-    analysis: ProductAnalysis, settings: Settings | None = None
+    analysis: ProductAnalysis,
+    settings: Settings | None = None,
+    image_bytes: bytes | None = None,
 ) -> ProductPriceRange | None:
     """Ürün için fiyat aralığını çözer. Kaynak sırası modül docstring'inde.
+
+    `image_bytes` verilirse ÖNCE tersine görsel arama denenir: metin sorgusu
+    "benzer ürünlerin" aralığını verirken görsel arama ürünün KENDİSİNİ buluyor.
+    Fotoğraf yalnızca analiz anında elimizde; oturumda saklanmıyor (bkz.
+    session_store), dolayısıyla clarification turlarında metne düşülür.
 
     None dönmesi hata değil: "elimde bu ürünün fiyatı yok" demektir ve akış
     fiyatı kullanıcıya sorar.
@@ -205,6 +215,19 @@ def resolve(
     from app.config import get_settings
 
     settings = settings or get_settings()
+
+    if image_bytes:
+        alinti = serpapi_client.lens_prices(image_bytes, settings)
+        if alinti is not None:
+            return ProductPriceRange(
+                min=alinti.min,
+                max=alinti.max,
+                basis=ProductPriceBasis.EXACT,
+                source="google_lens",
+                sampleSize=alinti.sample_size,
+                median=alinti.median,
+                query=alinti.query,
+            )
 
     sorgu = build_query(analysis)
     if sorgu:

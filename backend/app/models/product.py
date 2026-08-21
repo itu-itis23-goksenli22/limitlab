@@ -37,9 +37,12 @@ class ProductPriceBasis(str, Enum):
     ve modelin hafızasından çıkan tahmin "bu ürünün fiyatı" diye sunuluyordu.
     """
 
+    EXACT = "exact"
+    """Tersine görsel aramayla (Google Lens) AYNI ürünün ilanları bulundu.
+    En sağlam kaynak: benzer ürünün değil, bu ürünün bugünkü fiyatı."""
     MARKET = "market"
-    """Canlı emsal ilanlardan (Google Shopping) türetildi. En sağlam kaynak:
-    bugünün TL fiyatı, modelin hafızası değil."""
+    """Canlı emsal ilanlardan (Google Shopping metin sorgusu) türetildi.
+    Benzer ürünlerin aralığı — bu ürünün kendisi değil."""
     MODEL = "model"
     """Bu marka+model için statik tabloda satır var."""
     BRAND = "brand"
@@ -94,7 +97,18 @@ class ProductPriceRange(BaseModel):
 
     @property
     def point(self) -> float:
-        """Kullanıcıya "yaklaşık şu kadar, doğru mu?" diye sorulacak tek tutar."""
+        """Kullanıcıya "yaklaşık şu kadar, doğru mu?" diye sorulacak tek tutar.
+
+        Dayanağa göre değişir, çünkü örneklemin anlamı değişiyor:
+
+        - `EXACT`: ilanlar AYNI ürünün farklı satıcıları. Medyan burada "tipik
+          raf fiyatı" demek ve orta noktadan iyi (BA0354'te medyan +%10, orta
+          nokta +%19).
+        - Diğerleri: örneklem "benzer ürünler"; medyan gürültü. Ayrılmış
+          örneklemde medyan %38, orta nokta %29 sapma verdi.
+        """
+        if self.basis is ProductPriceBasis.EXACT and self.median is not None:
+            return self.median
         return self.midpoint
 
 

@@ -45,10 +45,27 @@ def format_range(low: float | None, high: float | None) -> str:
     return f"{format_try(low)} – {format_try(high)}"
 
 
+def _genislik_sebebi(price: PriceRange, analysis: VehicleAnalysis) -> str:
+    """Bandın neden geniş olduğunu dayanağına göre söyler.
+
+    İki sebep birbirine karıştırılmamalı: MODEL bandı tek bir modelin bütün
+    üretim YILLARINI katlıyor, BRAND bandı ise markanın bütün MODELLERİNİ.
+    Tek bir cümleyle ikisini birden anlatmak yanlış sebep söylemek olurdu.
+    """
+    if price.basis is PriceBasis.BRAND:
+        marka = analysis.brand or "markanın"
+        return f"{marka} ilanlarının tamamını, bütün modelleri birden kapsıyor"
+    return "modelin bütün üretim yıllarını kapsıyor"
+
+
 def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) -> str:
     """Fotoğraf analizinden sonra gösterilecek ilk mesaj."""
     if analysis.brand and analysis.model:
-        baslik = f"{analysis.brand} {analysis.model} olarak tahmin edildi."
+        # Yıl biliniyorsa başlıkta durur: aşağıdaki aralık o yılın ilanlarından
+        # geliyor ve hangi araca ait olduğu görünmezse aralık "bir B-Class'ın
+        # fiyatı" diye okunuyor.
+        yil = f"{analysis.modelYear} " if analysis.modelYear else ""
+        baslik = f"{yil}{analysis.brand} {analysis.model} olarak tahmin edildi."
     elif analysis.brand:
         baslik = f"{analysis.brand} marka bir araç olarak tahmin edildi."
     else:
@@ -62,6 +79,16 @@ def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) 
     if price is None:
         return baslik
 
+    # Gerçek veri VAR ama bant çıpa olamayacak kadar geniş. Burada "elimde
+    # fiyat verisi yok" demek yalan olurdu — sayı duruyor, yalnızca o kadar
+    # geniş ki tek başına bir şey söylemiyor. Aralığı saklamadan söylüyoruz.
+    if price.is_too_wide and price.has_used:
+        return (
+            f"{baslik}\nElimdeki aralık {format_range(price.usedMin, price.usedMax)} — "
+            f"bu araç için çok geniş, çünkü {_genislik_sebebi(price, analysis)}. "
+            "Çıpa diye sunmak yerine fiyatı sana sorayım."
+        )
+
     # Elimizde bu modelin fiyatı yoksa gövde tipi tahminini "bu aracın fiyatı"
     # diye sunmuyoruz — sıradaki adım zaten kullanıcıya sormak.
     if not price.is_trustworthy:
@@ -74,6 +101,17 @@ def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) 
             "Model bazında değişebilir, o yüzden fiyatı senden alayım."
         )
 
+    if price.basis is PriceBasis.MARKET:
+        # Emsal aralığı hangi model yılına ait olduğunu SÖYLEYEREK sunulur.
+        # Yıl yazılmazsa aralık yine "bir B-Class'ın fiyatı" gibi okunuyor —
+        # düzeltilmeye çalışılan hatanın ta kendisi.
+        kapsam = f"{price.modelYear} model, satıştaki" if price.modelYear else "Satıştaki"
+        return (
+            f"{baslik}\n{kapsam} {price.sampleSize} ilana göre 2. el aralığı: "
+            f"{format_range(price.usedMin, price.usedMax)}.\n"
+            + build_vehicle_anchor_note(price)
+        )
+
     satirlar = [baslik]
     if price.has_new:
         satirlar.append(f"Sıfır fiyat aralığı: {format_range(price.newMin, price.newMax)}")
@@ -84,16 +122,44 @@ def build_analysis_message(analysis: VehicleAnalysis, price: PriceRange | None) 
         )
     if price.has_used:
         satirlar.append(f"2. el fiyat aralığı: {format_range(price.usedMin, price.usedMax)}")
-    satirlar.append("Bunlar tahmini aralıklardır.")
+    satirlar.append(
+        "Bu aralık modelin bütün yıllarını kapsıyor; model yılına göre değişir."
+    )
     return "\n".join(satirlar)
 
 
 def build_vehicle_price_question(analysis: VehicleAnalysis, price: PriceRange | None) -> str:
-    """Bu model için verimiz yoksa fiyatı uydurmak yerine kullanıcıya sorarız.
+    """Fiyat her koşulda kullanıcıya doğrulatılır — ürün akışındaki kuralın aynısı.
 
-    Ürün akışındaki kuralın aynısı: alabilirlik hesabı doğrulanmış fiyat üzerinden.
+    Aralığın dayanağı sorunun DİLİNİ belirler. Emsal ilanlardan gelen bir bandı
+    "elimde veri yok" diye sunmak bilgiyi saklardı; kategori tahminini "şu
+    bandda mı?" diye sunmak ise yanlış bir çıpayı onaylatırdı.
     """
     arac = " ".join(filter(None, [analysis.brand, analysis.model])) or "Bu araç"
+
+    if price is not None and price.basis is PriceBasis.MARKET:
+        return (
+            f"İlanlar {format_range(price.usedMin, price.usedMax)} bandında. "
+            "Baktığın aracın fiyatı ne kadar?"
+        )
+
+    if price is not None and price.is_trustworthy and price.has_used:
+        return (
+            f"{arac} ilanları genelde {format_range(price.usedMin, price.usedMax)} "
+            "bandında ama bu aralık bütün model yıllarını kapsıyor — "
+            "sen ne kadara bakıyorsun?"
+        )
+
+    # Gerçek veri var ama bant geniş: sayıyı ipucu olarak veriyoruz, "verim
+    # yok" demiyoruz. İkisini ayırmazsak ya bilgiyi saklıyoruz ya da elimizde
+    # olmayan bir kesinliği ima ediyoruz.
+    if price is not None and price.is_too_wide and price.has_used:
+        ipucu = format_range(price.usedMin, price.usedMax)
+        return (
+            f"{arac} için elimdeki aralık {ipucu} gibi çok geniş — "
+            f"{_genislik_sebebi(price, analysis)}. Sen ne kadara bakıyorsun?"
+        )
+
     if price is not None and price.has_used:
         ipucu = format_range(price.usedMin, price.usedMax)
         return (
@@ -101,6 +167,151 @@ def build_vehicle_price_question(analysis: VehicleAnalysis, price: PriceRange | 
             f"kabaca {ipucu} bandında — sen ne kadara bakıyorsun?"
         )
     return f"{arac} için elimde fiyat verisi yok. Ne kadara bakıyorsun?"
+
+
+def build_vehicle_anchor_note(
+    price: PriceRange, condition: VehicleCondition | None = None
+) -> str:
+    """Hesabın hangi rakamdan yürüdüğünü söyler ve düzeltme kapısını açık bırakır.
+
+    Fiyat sorusunun yerini bu cümle aldı. Soru, tahminin kendisini iptal
+    ediyordu (bkz. `PriceRange.needs_confirmation`); ama rakamı sessizce
+    kullanmak da 1209 kaydındaki hatanın tekrarı olurdu. İkisinin ortası:
+    rakamı SÖYLE, neye dayandığını söyle, düzeltilebileceğini söyle.
+
+    Kilometre/hasar uyarısı duruyor — kaybolmaması gereken şey oydu, soru değil.
+    """
+    cipa = price.anchor_for(condition)
+    if cipa is None:
+        return "Bu bir çıpa; kilometre ve hasar kaydı fiyatı değiştirir."
+
+    dayanak = (
+        f"{price.sampleSize} ilanın ortası"
+        if price.basis is PriceBasis.MARKET and price.sampleSize
+        else "bu bandın ortası"
+    )
+    return (
+        f"Hesabı {format_try(cipa)} üzerinden yaptım ({dayanak}); kilometre ve "
+        "hasar kaydı fiyatı değiştirir. Baktığın aracın fiyatı farklıysa yaz, "
+        "hesabı ona göre yenileyeyim."
+    )
+
+
+def build_vehicle_price_updated_message(price: float) -> str:
+    """Kullanıcı çıpayı kendi rakamıyla değiştirdiğinde."""
+    return (
+        f"{format_try(price)} olarak aldım; hesabı bu tutardan yeniledim."
+    )
+
+
+def build_vehicle_range_accepted_message(price: PriceRange, anchor: float) -> str:
+    """Kullanıcı "fiyatı da o aralıkta" dediğinde.
+
+    Canlı kayıtta (logs/limitini-sohbet-20260821-1412.json) bu cümle bekleyen
+    fiyat sorusuna verilmiş bir yanıttı ama sayı içermediği için akış tıkandı ve
+    kullanıcıdan yeniden fotoğraf istendi. Aralığı onaylamak geçerli bir yanıt:
+    ortasını alıp hesabı yürütürüz.
+    """
+    return (
+        f"Tamam, aralığın ortasını — {format_try(anchor)} — esas aldım. "
+        "Kesin fiyatı öğrenirsen yaz, hesabı yenileyeyim."
+    )
+
+
+def build_vehicle_resume_message(session) -> str:
+    """Araç oturumu açıkken kullanıcı yine araçtan söz etti: nerede kaldığımızı söyleriz.
+
+    "Aracın fotoğrafını yükleyebilirsin" demek burada asistanı sağır gösteriyor —
+    fotoğraf zaten yüklendi ve hesap ekranda duruyor.
+    """
+    a = session.analysis
+    arac = " ".join(filter(None, [str(a.modelYear) if a.modelYear else "", a.brand, a.model]))
+    baslik = f"{arac} üzerinden ilerliyoruz." if arac.strip() else "Aynı araç üzerinden ilerliyoruz."
+
+    if session.confirmed_price is not None:
+        return f"{baslik} Hesap {format_try(session.confirmed_price)} üzerinden kurulu."
+    cipa = session.price.anchor_for(session.condition) if session.price else None
+    if cipa is not None:
+        return (
+            f"{baslik} Hesabı {format_try(cipa)} üzerinden kurdum; "
+            "başka bir rakam düşünüyorsan yaz, yenileyeyim."
+        )
+    return f"{baslik} Fiyatı yazarsan hesabı çıkarırım."
+
+
+def build_resume_message() -> str:
+    """Ürün/mekân oturumu açıkken aynı konu tekrar açıldı."""
+    return "Aynı konu üzerinden ilerliyoruz — kaldığımız yerden devam edelim."
+
+
+def build_session_expired_message() -> str:
+    """İstemcinin taşıdığı oturum sunucuda yok: TTL doldu ya da süreç yenilendi.
+
+    Sessizce sıfırdan başlamak kullanıcıya "beni duymadı" gibi görünüyor —
+    canlı kayıtta (logs/limitini-sohbet-20260821-1412.json) fotoğrafını yükleyen
+    kullanıcı "yükledim ya" demek zorunda kaldı. Sebebi söylemek, hatayı
+    kullanıcının üstünde bırakmaktan iyi.
+    """
+    return (
+        "Önceki sohbetin bağlamını kaybettim — fotoğrafı yeniden gönderirsen "
+        "kaldığımız yerden devam ederiz."
+    )
+
+
+def build_condition_assumed_message() -> str:
+    """Sıfır/2. el sorusuna seçim gelmedi: varsayım söylenir, soru düşer."""
+    return (
+        "Sıfır mı 2. el mi seçmedin, ben 2. el üzerinden ilerliyorum. "
+        "Sıfır düşünüyorsan yazman yeterli."
+    )
+
+
+def build_price_retry_message() -> str:
+    """Fiyat soruldu ama gelen yanıtta rakam yok — soru yerinde duruyor.
+
+    `build_loan_amount_retry_message`in ürün/araç karşılığı. Eskiden bu durum
+    422 dönüyordu: sohbetin ortasında hata zarfı.
+    """
+    return "Tutarı rakamla yazarsan hesabı çıkarırım — örneğin 850.000."
+
+
+def build_price_given_up_message() -> str:
+    """Fiyat sorusu iki kez rakamsız yanıtlandı: soru düşer, sohbet kilitlenmez."""
+    return (
+        "Fiyatı sonra da konuşabiliriz; aklına bir rakam geldiğinde yazman yeterli. "
+        "Bu arada limitini ya da taksit hesabını sorabilirsin."
+    )
+
+
+def build_vehicle_year_question(analysis: VehicleAnalysis) -> str:
+    """Model yılı sorusu — fiyat aralığını en çok bu yanıt değiştirir."""
+    arac = " ".join(filter(None, [analysis.brand, analysis.model])) or "Bu araç"
+    return (
+        f"{arac} kaç model? Fiyat en çok model yılına göre değişiyor, "
+        "o yüzden aralığı yıla göre çıkarayım."
+    )
+
+
+def build_vehicle_year_updated_message(
+    analysis: VehicleAnalysis, price: PriceRange | None
+) -> str:
+    """Kullanıcı yılı yazdıktan sonraki mesaj: yeni aralık hemen görünsün."""
+    arac = " ".join(filter(None, [analysis.brand, analysis.model])) or "Araç"
+    baslik = f"{analysis.modelYear} {arac} olarak aldım."
+    if price is None or not price.is_trustworthy or not price.has_used:
+        return baslik
+    if price.basis is PriceBasis.MARKET:
+        # Yıl gelince emsal bandı bu aracın bandına dönüşüyor, yani çıpa da
+        # burada doğuyor: hesabın hangi rakamdan yürüdüğü aynı mesajda yazmalı.
+        return (
+            f"{baslik}\nSatıştaki {price.sampleSize} ilana göre 2. el aralığı: "
+            f"{format_range(price.usedMin, price.usedMax)}.\n"
+            + build_vehicle_anchor_note(price)
+        )
+    return (
+        f"{baslik}\nO yıl için emsal ilan bulamadım; elimdeki genel aralık "
+        f"{format_range(price.usedMin, price.usedMax)}."
+    )
 
 
 def build_condition_message(
@@ -162,7 +373,12 @@ def build_product_message(
         )
         return "\n".join(satirlar)
 
-    if price.basis is ProductPriceBasis.MARKET:
+    if price.basis is ProductPriceBasis.EXACT:
+        satirlar.append(
+            f"Aynı ürünü satan {price.sampleSize} ilan buldum; fiyat aralığı: "
+            f"{format_range(price.min, price.max)}."
+        )
+    elif price.basis is ProductPriceBasis.MARKET:
         satirlar.append(
             f"Satıştaki benzer {price.sampleSize} ilana göre fiyat aralığı: "
             f"{format_range(price.min, price.max)}."
@@ -412,20 +628,58 @@ def build_debt_help_message(profile) -> str:
     )
 
 
-def build_loan_amount_question() -> str:
-    """Kredi sorusunda tutar yoksa."""
+#: Kredi akışının bekleyen sorusu. Metnin İÇİNDE değil, `clarificationQuestion`
+#: alanında taşınır: düz yanıtın gövdesine gömülen soruyu metin üretici kendi
+#: `question` alanına ayırıyor ve soru arayüze hiç ulaşmıyordu (bkz. composer 6. kural).
+LOAN_AMOUNT_QUESTION = "Ne kadarlık bir tutar düşünüyorsun? Rakamı yazman yeterli."
+
+
+def build_loan_amount_message() -> str:
+    """Kredi sorusunda tutar yoksa söylenen cümle; soru ayrı alanda gider."""
+    return "Kredi tutarını senin için hesaplayabilirim."
+
+
+def build_loan_amount_retry_message() -> str:
+    """Tutar soruldu ama gelen yanıtta rakam yok.
+
+    "Bu konuda yardımcı olamam" demek burada yanlış: bir cümle önce hesaplamayı
+    biz teklif ettik. Soru yerinde duruyor, yalnızca biçim hatırlatılıyor.
+    """
+    return "Tutarı rakamla yazarsan hesabı hemen çıkarırım — örneğin 25.000."
+
+
+def build_loan_amount_too_small_message(minimum: float) -> str:
+    """Rakam geldi ama kredi tutarı sayılmayacak kadar küçük.
+
+    Ayrı metin: "rakamla yazar mısın?" demek burada kullanıcıyı yanıltır,
+    rakamı zaten yazmıştır.
+    """
     return (
-        "Hesaplayabilirim — ne kadarlık bir tutar düşünüyorsun? Rakamı yazman yeterli."
+        f"Kredi hesabını en az {format_try(minimum)} tutarından çıkarabiliyorum. "
+        "Daha küçük bir harcamayı konuşmak istersen fotoğrafını gönderebilirsin."
     )
 
 
-def build_loan_question_message(amount: float, decision: AffordabilityDecision) -> str:
+def build_loan_amount_given_up_message() -> str:
+    """Tutar sorusu iki kez rakamsız yanıtlandı: soru düşer, sohbet kilitlenmez."""
+    return (
+        "Kredi tutarını sonra da konuşabiliriz — aklına bir rakam geldiğinde yazman "
+        "yeterli. Dilersen almak istediğin şeyin fotoğrafını gönder, hesabı onun "
+        "üzerinden çıkaralım."
+    )
+
+
+def build_loan_question_message(
+    amount: float, decision: AffordabilityDecision, name: str | None = None
+) -> str:
     """Fotoğrafsız kredi sorusunun yanıtı: karar motorunun kendi gerekçeleriyle.
 
     Ürün akışındaki metnin aynısı değil — ortada bir ürün yok, tutar kullanıcının
     kendi verdiği rakam. Gerekçeler yine kural motorundan gelir; burada uydurma yok.
+    Teklifler bu metne YAZILMAZ: karar kartıyla birlikte ayrı kartlar olarak
+    çiziliyor (bkz. chat._decide_loan).
     """
-    satirlar = [f"{format_try(amount)} için hesap şöyle:", "", decision.headline]
+    satirlar = [address(name, f"{format_try(amount)} için hesap şöyle:"), "", decision.headline]
     satirlar += [f"• {gerekce}" for gerekce in decision.reasons]
     return "\n".join(satirlar)
 
@@ -490,3 +744,54 @@ def build_fallback_message() -> str:
         "Bu konuda sana yardımcı olamam — ben harcama, bütçe ve limit tarafındayım. "
         "Aklında bir alışveriş varsa hesabını birlikte çıkarabiliriz."
     )
+
+
+# --- Bilgi soruları ----------------------------------------------------
+
+
+def build_knowledge_message(answer: str, name: str | None = None) -> str:
+    """Bilgi tabanından gelen cevap — metin sözleşmede yazılı, burada uydurulmaz.
+
+    Cevabın kendisi `contracts/knowledge-base.json` içinde durur ve rakamları
+    aktif personadan doldurulmuş hâlde gelir (bkz. knowledge_service.render).
+    Burada yalnızca hitap eklenir.
+    """
+    return address(name, answer)
+
+
+def build_no_knowledge_message() -> str:
+    """Soru alanın İÇİNDE ama yazılı cevabı yok.
+
+    `build_fallback_message` burada yanlış olurdu: o cümle "ben harcama, bütçe ve
+    limit tarafındayım" diyerek konuyu alan dışına atıyor. Kullanıcı tam da o
+    alanı sorduğunda bunu duymak, sorusunun duyulmadığı anlamına geliyor —
+    logdaki kullanıcı aynı soruyu üç kez sordu, ikisinde bu cümleyi aldı
+    (logs/limitini-sohbet-20260821-1203.json).
+
+    Bilmediğini söylemek ile alan dışı ilan etmek farklı şeyler; burada
+    birincisini yapıyoruz ve neyi anlatabildiğimizi söylüyoruz.
+    """
+    return (
+        "Bunu tam olarak yanıtlayacak bilgim yok, uydurmak istemiyorum.\n"
+        "Limitini, nefes payını, taksitlerin nasıl hesaba katıldığını ya da bir "
+        "alışverişin bütçene uyup uymadığını sorarsan anlatabilirim."
+    )
+
+
+def build_unprompted_affirm_message() -> str:
+    """Ortada bekleyen soru yokken gelen "evet"/"tamam"/"tabi".
+
+    Eskiden `build_fallback_message`e düşüyordu: kullanıcı "tabi soruma cevap
+    verirsen sakin devam edebilirim" yazdığında "bu konuda sana yardımcı olamam"
+    yanıtını aldı. Onay bir konu değil; anlamadığımızı söyleyip devam ederiz.
+    """
+    return "Onayını aldım ama neyi onayladığımız net değil — neye bakalım?"
+
+
+def build_unprompted_negate_message() -> str:
+    """Ortada bekleyen soru yokken gelen "hayır"/"değil".
+
+    Ret de bir konu değil. Kullanıcı büyük ihtimalle bir şeyi düzeltiyor;
+    kapıyı kapatmak yerine neyi düzelttiğini sorarız.
+    """
+    return "Anladım — neyi düzeltmem gerekiyor?"
